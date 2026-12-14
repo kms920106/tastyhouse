@@ -19,7 +19,7 @@ description: docs/tasks 의 api-verify.md(curl) → playwright.md(MCP Playwright
 3. UI 단계가 대상이면 `mcp__playwright__*` 도구가 보이는지 확인해. 안 보이면 UI 단계는 건너뛰고 `claude mcp list`로 `playwright` 상태를 확인해 원인(`Pending approval` 등)을 보고해. API 단계는 그대로 진행해. 이 경우 UI 이슈 파일은 만들지 마.
 
 ## 1. 공통 준비 (한 번만)
-1. 두 문서의 "사전 조건"을 읽어 필요한 backend 모듈(`web-api` 8080 / `admin-api` 8090 / `ceo-api` 8100)·개발 서버(web 3000 / admin 3010 / ceo 3020)·계정·시드 데이터를 **합쳐서** 파악해. 계정은 해당 앱 `frontend/{web,admin,ceo}/.env.local`의 `E2E_USERNAME`·`E2E_PASSWORD`를 쓰고 값은 출력하지 마.
+1. 두 문서의 "사전 조건"을 읽어 필요한 backend 모듈(`web-api` 8080 / `admin-api` 8090 / `ceo-api` 8100)·개발 서버(web 3000 / admin 3010 / ceo 3020)·계정·시드 데이터를 **합쳐서** 파악해. 계정은 해당 앱 `frontend/{web,admin,ceo}/.env.local`의 `E2E_USERNAME`·`E2E_PASSWORD`를 쓰고, 로그인은 아래 "로그인 규칙"을 따라 **이 세션이 직접** 해.
 2. 스키마 변경(`*.sql`)은 **직접 실행하지 마**. 미적용이면 사람이 적용해야 한다고 보고하고 멈춰.
 3. **쓰기 요청(POST·PUT·PATCH·DELETE) 또는 UI의 저장·삭제 조작 전에 `backend/.env`의 `DB_URL`이 로컬 DB인지 확인해.** 로컬이 아니면 쓰기 시나리오를 실행하지 말고 보고한 뒤 멈춰. 비밀번호·토큰 값은 출력하거나 파일에 적지 마.
 4. **backend는 필요한 모듈마다 한 번만 `내리기 → 빌드 → 띄우기`** 해.
@@ -29,6 +29,14 @@ description: docs/tasks 의 api-verify.md(curl) → playwright.md(MCP Playwright
    nohup java -jar {모듈}/build/libs/{모듈}-0.0.1-SNAPSHOT.jar > /tmp/{모듈}.log 2>&1 &
    ```
    기동 성공은 로그의 `Started {Xxx}ApiApplication` 마커로 판정해. 빌드가 테스트 실패로 깨지면 검증을 멈추고 테스트 출력을 보고해. 이 jar를 API 단계와 UI 단계가 **함께 쓰므로 UI 단계에서 다시 빌드하지 마.** 실행 중인 jar를 덮어쓰며 빌드하지 마.
+
+### 로그인 규칙 (사용자에게 로그인을 요청하지 마)
+**`E2E_USERNAME`·`E2E_PASSWORD`는 로컬 DB 전용 테스트 계정이라 대화·도구 호출에 값이 보여도 괜찮아.** "계정 값이 대화에 노출된다"는 이유로 **사용자에게 브라우저 로그인을 부탁하거나 로그인 단계를 건너뛰지 마.** 로그인은 이 세션의 몫이야.
+1. 해당 앱의 `.env.local`에서 두 키만 읽어: `grep -E '^E2E_(USERNAME|PASSWORD)=' frontend/{앱}/.env.local` (Bash. 앱은 시나리오가 요구하는 `web`/`admin`/`ceo`).
+2. 읽은 값을 `mcp__playwright__browser_navigate`로 로그인 화면을 연 뒤 `browser_fill_form`(또는 `browser_type`)으로 입력하고 제출 버튼을 `browser_click`으로 눌러. Playwright 스니펫(`browser_run_code_unsafe`)은 파일을 못 읽으니 값은 Bash로 읽어 도구 인자로 넘겨. 임시 서버·파일로 값을 우회 전달하려 하지 마.
+3. 앱마다 계정이 다르니 앱을 바꿀 때마다 그 앱의 `.env.local`로 다시 로그인해. 세션 쿠키는 `th_{web,admin,ceo}_` 접두사로 분리돼 있어 앱 전환 시 쿠키를 지울 필요는 없어.
+4. 로그인이 실패하면(계정 불일치·잠김·서버 미기동) 사용자에게 로그인을 부탁하지 말고, 원인(응답 코드·화면 메시지, 비밀번호 값 제외)을 보고에 적어 그 UI 시나리오를 "로그인 실패로 미수행"으로 표시해.
+5. 최종 보고·이슈 파일·`docs/` 문서에는 계정 값을 **옮겨 적지 마**(대화 중 도구 인자로만 쓰고 산출물에는 남기지 않아).
 
 ## 2. API 단계 (`api-verify.md`)
 1. 인증이 필요한 시나리오의 토큰은 Java 컨트롤러의 실제 로그인 엔드포인트를 읽어 발급받아. 스펙은 설계안이라 어긋날 수 있으니 경로·필드는 컨트롤러·응답 record와 대조해.
