@@ -3,6 +3,7 @@ package com.tastyhouse.infrastructure.jpa.coupon.persistence;
 import java.util.Optional;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.coupon.model.MemberCoupon;
@@ -26,8 +27,13 @@ class MemberCouponPersistenceAdapter implements MemberCouponLoadPort, MemberCoup
     }
 
     @Override
-    public Optional<MemberCoupon> findById(MemberCouponId id) {
-        return memberCouponJpaRepository.findById(id.value()).map(MemberCouponMapper::toDomain);
+    public Optional<MemberCoupon> findByIdForUpdate(MemberCouponId id) {
+        MemberCouponJpaEntity entity = queryFactory
+            .selectFrom(memberCouponJpaEntity)
+            .where(memberCouponJpaEntity.id.eq(id.value()))
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetchOne();
+        return Optional.ofNullable(entity).map(MemberCouponMapper::toDomain);
     }
 
     @Override

@@ -217,7 +217,7 @@ public class PaymentConfirmationService {
         Payment payment = paymentLoadPort.findByIdForUpdate(paymentId)
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PAYMENT_NOT_FOUND));
 
-        Order order = orderTransitionService.load(payment.getOrderId());
+        Order order = orderTransitionService.loadForUpdate(payment.getOrderId());
         if (!shopId.equals(order.getShopId())) {
             throw new ResourceNotFoundException(ApplicationErrorCode.PAYMENT_NOT_FOUND);
         }

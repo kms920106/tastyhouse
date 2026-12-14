@@ -55,6 +55,12 @@ class PaymentEventListener {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onPaymentCancelled(PaymentCancelledEvent event) {
+        if (event.memberCouponId() != null) {
+            couponIssueService.restoreCoupon(event.memberCouponId());
+            log.info("결제 취소 쿠폰 복원 — memberId={}, memberCouponId={}",
+                event.memberId().value(), event.memberCouponId().value());
+        }
+
         if (event.usedPoint() > 0) {
             pointLedgerService.refundPoints(event.memberId(), event.usedPoint());
             log.info("결제 취소 포인트 환급 — memberId={}, usedPoint={}", event.memberId().value(), event.usedPoint());
@@ -64,12 +70,6 @@ class PaymentEventListener {
             pointLedgerService.reclaimEarnedPoints(event.memberId(), event.earnedPoint());
             log.info("결제 취소 적립 포인트 회수 — memberId={}, earnedPoint={}",
                 event.memberId().value(), event.earnedPoint());
-        }
-
-        if (event.memberCouponId() != null) {
-            couponIssueService.restoreCoupon(event.memberCouponId());
-            log.info("결제 취소 쿠폰 복원 — memberId={}, memberCouponId={}",
-                event.memberId().value(), event.memberCouponId().value());
         }
     }
 

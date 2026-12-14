@@ -492,6 +492,7 @@ class PaymentConfirmationServiceTest {
         assertThat(target.pgOrderId()).isEqualTo("pg-order-1");
         assertThat(target.amount()).isEqualTo(21000);
         assertThat(fixture.paymentPersistence.lastSaved).isNull();
+        assertThat(fixture.orderPersistence.lockedLoads).isZero();
     }
 
     @Test
@@ -512,7 +513,7 @@ class PaymentConfirmationServiceTest {
     }
 
     @Test
-    @DisplayName("현장결제 완료: 결제를 완료하고 적립 포인트를 주문에 반영한 뒤 주문을 확정한다")
+    @DisplayName("현장결제 완료: 결제·주문을 잠금 조회로 읽어 결제를 완료하고 적립 포인트를 주문에 반영한 뒤 주문을 확정한다")
     void completeOnSitePayment_appliesEarnedPointAndConfirmsOrder() {
         Fixture fixture = Fixture.withPendingPayment(OrderStatus.PENDING, PaymentMethod.CASH_ON_SITE);
 
@@ -520,6 +521,8 @@ class PaymentConfirmationServiceTest {
 
         assertThat(fixture.paymentPersistence.lockedLoadCount).isEqualTo(1);
         assertThat(fixture.paymentPersistence.unlockedLoadCount).isZero();
+        assertThat(fixture.orderPersistence.lockedLoads).isEqualTo(1);
+        assertThat(fixture.orderPersistence.unlockedLoads).isZero();
         assertThat(fixture.paymentPersistence.lastSaved.getPaymentStatus()).isEqualTo(PaymentStatus.COMPLETED);
         assertThat(fixture.orderPersistence.lastSaved.getOrderStatus()).isEqualTo(OrderStatus.CONFIRMED);
 
@@ -588,6 +591,7 @@ class PaymentConfirmationServiceTest {
         assertThatThrownBy(() -> fixture.service.open(MEMBER_ID, ORDER_ID, PaymentMethod.CREDIT_CARD))
             .isInstanceOf(BusinessException.class)
             .hasMessageContaining(ApplicationErrorCode.PAYMENT_ALREADY_IN_PROGRESS.getDefaultMessage());
+        assertThat(fixture.orderPersistence.lockedLoads).isZero();
     }
 
     private static Payment paymentIn(PaymentStatus paymentStatus) {

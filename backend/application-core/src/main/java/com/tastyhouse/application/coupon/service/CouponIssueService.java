@@ -68,7 +68,7 @@ public class CouponIssueService {
     }
 
     public CouponUseResult useCoupon(MemberCouponId memberCouponId, MemberId memberId, int orderAmountAfterProductDiscount) {
-        MemberCoupon memberCoupon = memberCouponLoadPort.findById(memberCouponId)
+        MemberCoupon memberCoupon = memberCouponLoadPort.findByIdForUpdate(memberCouponId)
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.MEMBER_COUPON_NOT_FOUND));
 
         if (!memberCoupon.getMemberId().equals(memberId)) {
@@ -95,7 +95,7 @@ public class CouponIssueService {
     }
 
     public void restoreCoupon(MemberCouponId memberCouponId) {
-        Optional<MemberCoupon> found = memberCouponLoadPort.findById(memberCouponId);
+        Optional<MemberCoupon> found = memberCouponLoadPort.findByIdForUpdate(memberCouponId);
         if (found.isEmpty()) {
             log.warn("복원할 회원 쿠폰이 없어 건너뜀 — memberCouponId={}", memberCouponId.value());
             return;

@@ -277,7 +277,7 @@ class PaymentCancellationServiceTest {
     }
 
     @Test
-    @DisplayName("취소 반영: 결제 행을 트랜잭션 첫 조회에서 잠금 조회로 읽어 같은 결제의 PG 승인 시도 기록과 직렬화한다")
+    @DisplayName("취소 반영: 결제 행을 트랜잭션 첫 조회에서 잠금 조회로 읽고, 그 뒤 주문도 잠금 조회로 읽는다")
     void applyCancellation_loadsPaymentWithLock() {
         Fixture fixture = Fixture.with(PaymentStatus.COMPLETED, OrderStatus.CONFIRMED);
 
@@ -286,10 +286,12 @@ class PaymentCancellationServiceTest {
         assertThat(fixture.orderPersistence.lockedLoadsAtFirstOrderLoad).isEqualTo(1);
         assertThat(fixture.paymentPersistence.lockedLoads).isEqualTo(1);
         assertThat(fixture.paymentPersistence.plainLoads).isZero();
+        assertThat(fixture.orderPersistence.lockedLoads).isEqualTo(1);
+        assertThat(fixture.orderPersistence.plainLoads).isZero();
     }
 
     @Test
-    @DisplayName("취소 준비: PG 왕복 전 사전 확인은 결제 행을 잠그지 않는다")
+    @DisplayName("취소 준비: PG 왕복 전 사전 확인은 결제·주문 행을 잠그지 않는다")
     void prepareCancellation_doesNotLockPayment() {
         Fixture fixture = Fixture.with(PaymentStatus.COMPLETED, OrderStatus.CONFIRMED);
 
@@ -297,10 +299,11 @@ class PaymentCancellationServiceTest {
 
         assertThat(fixture.paymentPersistence.lockedLoads).isZero();
         assertThat(fixture.paymentPersistence.plainLoads).isEqualTo(1);
+        assertThat(fixture.orderPersistence.lockedLoads).isZero();
     }
 
     @Test
-    @DisplayName("환불 요청: 결제 행을 잠금 조회로 읽어 같은 결제의 동시 요청을 직렬화한다")
+    @DisplayName("환불 요청: 결제 행을 잠금 조회로 읽어 같은 결제의 동시 요청을 직렬화하고, 주문은 저장하지 않으므로 잠그지 않는다")
     void requestRefund_loadsPaymentWithLock() {
         Fixture fixture = Fixture.with(PaymentStatus.COMPLETED, OrderStatus.PREPARING);
 
@@ -309,6 +312,7 @@ class PaymentCancellationServiceTest {
         assertThat(fixture.paymentRefundPersistence.lockedLoadsAtFirstSumQuery).isEqualTo(1);
         assertThat(fixture.orderPersistence.lockedLoadsAtFirstOrderLoad).isEqualTo(1);
         assertThat(fixture.paymentPersistence.lockedLoads).isEqualTo(1);
+        assertThat(fixture.orderPersistence.lockedLoads).isZero();
         assertThat(fixture.paymentPersistence.plainLoads).isZero();
     }
 
@@ -532,6 +536,8 @@ class PaymentCancellationServiceTest {
         private final FakePaymentPersistence paymentPersistence;
         private Order lastSaved;
         private Integer lockedLoadsAtFirstOrderLoad;
+        private int plainLoads;
+        private int lockedLoads;
 
         private FakeOrderPersistence(Order stored, FakePaymentPersistence paymentPersistence) {
             this.stored = stored;
@@ -540,15 +546,22 @@ class PaymentCancellationServiceTest {
 
         @Override
         public Optional<Order> findByIdIncludingDeleted(OrderId orderId) {
-            if (lockedLoadsAtFirstOrderLoad == null) {
-                lockedLoadsAtFirstOrderLoad = paymentPersistence.lockedLoads;
-            }
+            plainLoads++;
+            recordFirstOrderLoad();
             return Optional.of(stored);
         }
 
         @Override
         public Optional<Order> findByIdIncludingDeletedForUpdate(OrderId orderId) {
+            lockedLoads++;
+            recordFirstOrderLoad();
             return Optional.of(stored);
+        }
+
+        private void recordFirstOrderLoad() {
+            if (lockedLoadsAtFirstOrderLoad == null) {
+                lockedLoadsAtFirstOrderLoad = paymentPersistence.lockedLoads;
+            }
         }
 
         @Override

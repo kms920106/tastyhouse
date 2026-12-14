@@ -81,7 +81,7 @@ class PaymentCancellationService {
         boolean pgCancelRequiredAtPrepare
     ) {
         Payment payment = loadPaymentForUpdate(paymentId);
-        Order order = orderTransitionService.loadOwnedBy(
+        Order order = orderTransitionService.loadOwnedByForUpdate(
             payment.getOrderId(), memberId, ApplicationErrorCode.PAYMENT_ACCESS_DENIED
         );
 

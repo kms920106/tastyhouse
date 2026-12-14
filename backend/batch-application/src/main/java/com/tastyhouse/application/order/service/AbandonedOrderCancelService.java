@@ -78,13 +78,13 @@ class AbandonedOrderCancelService implements CancelAbandonedOrderUseCase {
     }
 
     private void returnBenefits(Order order) {
+        if (order.getMemberCouponId() != null) {
+            couponIssueService.restoreCoupon(order.getMemberCouponId());
+        }
+
         int usedPoint = order.getUsedPoint() == null ? 0 : order.getUsedPoint();
         if (usedPoint > 0) {
             pointLedgerService.refundPoints(order.getMemberId(), usedPoint, POINT_REFUND_REASON);
-        }
-
-        if (order.getMemberCouponId() != null) {
-            couponIssueService.restoreCoupon(order.getMemberCouponId());
         }
     }
 

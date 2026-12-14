@@ -9,7 +9,7 @@ import com.tastyhouse.domain.member.vo.MemberId;
 
 public interface MemberCouponLoadPort {
 
-    Optional<MemberCoupon> findById(MemberCouponId id);
+    Optional<MemberCoupon> findByIdForUpdate(MemberCouponId id);
 
     boolean existsByMemberIdAndCouponId(MemberId memberId, CouponId couponId);
 }

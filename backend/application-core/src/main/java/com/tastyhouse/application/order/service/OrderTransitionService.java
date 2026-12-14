@@ -55,7 +55,7 @@ public class OrderTransitionService {
     }
 
     public void changeStatus(OrderId orderId, OrderStatus status) {
-        changeStatus(load(orderId), status);
+        changeStatus(loadForUpdate(orderId), status);
     }
 
     public void changeStatus(Order order, OrderStatus status) {
@@ -74,7 +74,7 @@ public class OrderTransitionService {
     }
 
     public void delete(OrderId orderId) {
-        Order order = load(orderId);
+        Order order = loadForUpdate(orderId);
         order.delete();
         orderSavePort.save(order);
     }

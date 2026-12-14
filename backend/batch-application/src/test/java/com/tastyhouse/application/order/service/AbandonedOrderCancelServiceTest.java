@@ -58,7 +58,7 @@ class AbandonedOrderCancelServiceTest {
     );
 
     @Test
-    @DisplayName("결제가 없으면 주문을 취소하고 포인트 환급·쿠폰 복원을 한다")
+    @DisplayName("결제가 없으면 주문을 취소하고 쿠폰 복원·포인트 환급을 한다")
     void cancelsOrderWithoutPayment() {
         Order order = order(OrderStatus.PENDING, 500, MEMBER_COUPON_ID);
         given(Optional.empty(), order);
@@ -104,6 +104,18 @@ class AbandonedOrderCancelServiceTest {
         verify(orderTransitionService).cancel(order);
         verify(pointLedgerService).refundPoints(MEMBER_ID, 500, REFUND_REASON);
         verify(couponIssueService).restoreCoupon(MEMBER_COUPON_ID);
+    }
+
+    @Test
+    @DisplayName("혜택 반환은 쿠폰을 먼저 복원한 뒤 포인트를 환급한다(주문 생성과 같은 쿠폰 → 포인트 잠금 순서)")
+    void restoresCouponBeforeRefundingPoints() {
+        given(Optional.empty(), order(OrderStatus.PENDING, 500, MEMBER_COUPON_ID));
+
+        service.cancelAbandonedOrder(ORDER_ID.value());
+
+        InOrder ordered = inOrder(couponIssueService, pointLedgerService);
+        ordered.verify(couponIssueService).restoreCoupon(MEMBER_COUPON_ID);
+        ordered.verify(pointLedgerService).refundPoints(MEMBER_ID, 500, REFUND_REASON);
     }
 
     @Test

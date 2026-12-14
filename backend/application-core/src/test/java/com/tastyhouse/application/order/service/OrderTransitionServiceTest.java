@@ -100,7 +100,7 @@ class OrderTransitionServiceTest {
     }
 
     @Test
-    @DisplayName("상태를 전이하고 명시적으로 저장한다")
+    @DisplayName("상태 변경은 주문을 잠금 조회로 읽어 전이하고 명시적으로 저장한다")
     void changeStatus_transitionsAndSaves() {
         Fixture fixture = new Fixture();
 
@@ -108,6 +108,8 @@ class OrderTransitionServiceTest {
 
         assertThat(fixture.orderPersistence.saved).hasSize(1);
         assertThat(fixture.orderPersistence.saved.getFirst().getOrderStatus()).isEqualTo(OrderStatus.CONFIRMED);
+        assertThat(fixture.orderPersistence.lockedLoads).isEqualTo(1);
+        assertThat(fixture.orderPersistence.plainLoads).isZero();
     }
 
     @Test
@@ -188,7 +190,7 @@ class OrderTransitionServiceTest {
     }
 
     @Test
-    @DisplayName("삭제는 soft delete 후 저장한다")
+    @DisplayName("삭제는 주문을 잠금 조회로 읽어 soft delete 후 저장한다")
     void delete_softDeletesAndSaves() {
         Fixture fixture = new Fixture();
 
@@ -196,6 +198,8 @@ class OrderTransitionServiceTest {
 
         assertThat(fixture.orderPersistence.saved).hasSize(1);
         assertThat(fixture.orderPersistence.saved.getFirst().isDeleted()).isTrue();
+        assertThat(fixture.orderPersistence.lockedLoads).isEqualTo(1);
+        assertThat(fixture.orderPersistence.plainLoads).isZero();
     }
 
     private static final class Fixture {
@@ -231,9 +235,11 @@ class OrderTransitionServiceTest {
         private Order stored;
         private final List<Order> saved = new ArrayList<>();
         private int lockedLoads;
+        private int plainLoads;
 
         @Override
         public Optional<Order> findByIdIncludingDeleted(OrderId orderId) {
+            plainLoads++;
             return Optional.ofNullable(stored);
         }
 

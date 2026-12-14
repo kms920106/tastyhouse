@@ -113,13 +113,14 @@ class PaymentEventListenerTest {
         }
 
         @Test
-        @DisplayName("주문에 쓴 쿠폰이 있으면 포인트 처리 뒤 쿠폰을 복원한다")
-        void restoresCouponWhenUsed() {
-            listener.onPaymentCancelled(cancelledEvent(500, 0, MemberCouponId.of(504L)));
+        @DisplayName("주문에 쓴 쿠폰이 있으면 쿠폰을 먼저 복원한 뒤 포인트 환급·적립 회수를 한다(주문 생성과 같은 쿠폰 → 포인트 잠금 순서)")
+        void restoresCouponBeforePoints() {
+            listener.onPaymentCancelled(cancelledEvent(500, 300, MemberCouponId.of(504L)));
 
             InOrder ordered = inOrder(pointLedgerService, couponIssueService);
-            ordered.verify(pointLedgerService).refundPoints(MemberId.of(501L), 500);
             ordered.verify(couponIssueService).restoreCoupon(MemberCouponId.of(504L));
+            ordered.verify(pointLedgerService).refundPoints(MemberId.of(501L), 500);
+            ordered.verify(pointLedgerService).reclaimEarnedPoints(MemberId.of(501L), 300);
         }
 
         @Test
