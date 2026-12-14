@@ -673,7 +673,7 @@ reference 구현: `api-common-module/` 전체와 이를 `implementation`으로 �
 
 | 항목 | 현재 |
 |---|---|
-| domain 에러코드 | `domain.exception.DomainErrorCode` 154개 |
+| domain 에러코드 | `domain.exception.DomainErrorCode` 155개 |
 | core 에러코드 | `application.shared.exception.ApplicationErrorCode` 85개 |
 | 앱 에러코드 | 같은 패키지(split package) `WebErrorCode` 88 · `AdminErrorCode` 28 · `CeoErrorCode` 65 · `BatchErrorCode` 1 — 각 `{앱}-application` 모듈 |
 | api 에러코드 | `apicommon.exception.ApiErrorCode`(`RATE_LIMIT_EXCEEDED`·`ACCESS_DENIED`·`AUTH_REQUIRED`) |

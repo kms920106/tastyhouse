@@ -75,9 +75,10 @@ public class CouponIssueService {
             throw new ApplicationException(ApplicationErrorCode.COUPON_ACCESS_DENIED);
         }
 
-        Coupon coupon = couponLoadPort.findActiveById(memberCoupon.getCouponId())
+        Coupon coupon = couponLoadPort.findByIdIncludingDeleted(memberCoupon.getCouponId())
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.COUPON_INFO_NOT_FOUND));
 
+        coupon.validateUsableAt(LocalDateTime.now());
         coupon.validateMinOrderAmount(orderAmountAfterProductDiscount);
         int discountAmount = coupon.calculateDiscount(orderAmountAfterProductDiscount);
 

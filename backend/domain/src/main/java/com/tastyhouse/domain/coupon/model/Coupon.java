@@ -250,6 +250,15 @@ public class Coupon {
         return (maxDiscountAmount != null) ? Math.min(calculated, maxDiscountAmount) : calculated;
     }
 
+    public void validateUsableAt(LocalDateTime now) {
+        if (deleted) {
+            throw new DomainException(DomainErrorCode.COUPON_NOT_AVAILABLE);
+        }
+        if (useStartAt != null && now.isBefore(useStartAt)) {
+            throw new DomainException(DomainErrorCode.COUPON_NOT_YET_USABLE);
+        }
+    }
+
     public void validateMinOrderAmount(int orderAmount) {
         if (orderAmount < minOrderAmount) {
             throw new DomainException(DomainErrorCode.ORDER_MINIMUM_AMOUNT_NOT_MET);

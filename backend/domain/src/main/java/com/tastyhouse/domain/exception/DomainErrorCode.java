@@ -14,6 +14,7 @@ public enum DomainErrorCode implements ErrorCodeSpec {
     ORDER_AMOUNT_NOT_CONSISTENT(400, "ORDER_AMOUNT_NOT_CONSISTENT", "주문 금액 합계가 일치하지 않습니다."),
 
     COUPON_NOT_AVAILABLE(400, "COUPON_NOT_AVAILABLE", "사용할 수 없는 쿠폰입니다."),
+    COUPON_NOT_YET_USABLE(400, "COUPON_NOT_YET_USABLE", "아직 사용 기간이 시작되지 않은 쿠폰입니다."),
     COUPON_DISCOUNT_TYPE_UNKNOWN(400, "COUPON_DISCOUNT_TYPE_UNKNOWN", "알 수 없는 할인 유형입니다."),
     COUPON_DISCOUNT_AMOUNT_INVALID(400, "COUPON_DISCOUNT_AMOUNT_INVALID", "할인 금액은 1 이상이어야 합니다."),
     COUPON_DISCOUNT_RATE_INVALID(400, "COUPON_DISCOUNT_RATE_INVALID", "할인율은 1 이상 100 이하여야 합니다."),

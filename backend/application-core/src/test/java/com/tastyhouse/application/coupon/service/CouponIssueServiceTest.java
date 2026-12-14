@@ -19,6 +19,8 @@ import com.tastyhouse.application.coupon.port.out.write.CouponLoadPort;
 import com.tastyhouse.application.coupon.port.out.write.MemberCouponLoadPort;
 import com.tastyhouse.application.coupon.port.out.write.MemberCouponSavePort;
 import com.tastyhouse.application.shared.event.DomainEventPublisher;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -51,7 +53,7 @@ class CouponIssueServiceTest {
     void useCoupon_loadsMemberCouponWithLock() {
         MemberCoupon unused = memberCoupon(false);
         when(memberCouponLoadPort.findByIdForUpdate(MEMBER_COUPON_ID)).thenReturn(Optional.of(unused));
-        when(couponLoadPort.findActiveById(COUPON_ID)).thenReturn(Optional.of(amountCoupon()));
+        when(couponLoadPort.findByIdIncludingDeleted(COUPON_ID)).thenReturn(Optional.of(amountCoupon()));
 
         CouponUseResult result = service.useCoupon(MEMBER_COUPON_ID, OWNER_ID, 20000);
 
@@ -65,11 +67,51 @@ class CouponIssueServiceTest {
     @DisplayName("잠금 조회가 이미 사용된 최신 상태를 돌려주면 COUPON_NOT_AVAILABLE로 거절하고 저장하지 않는다")
     void useCoupon_rejectsCouponAlreadyUsedByConcurrentOrder() {
         when(memberCouponLoadPort.findByIdForUpdate(MEMBER_COUPON_ID)).thenReturn(Optional.of(memberCoupon(true)));
-        when(couponLoadPort.findActiveById(COUPON_ID)).thenReturn(Optional.of(amountCoupon()));
+        when(couponLoadPort.findByIdIncludingDeleted(COUPON_ID)).thenReturn(Optional.of(amountCoupon()));
 
         assertThatThrownBy(() -> service.useCoupon(MEMBER_COUPON_ID, OWNER_ID, 20000))
             .isInstanceOf(DomainException.class)
             .hasFieldOrPropertyWithValue("errorCode", DomainErrorCode.COUPON_NOT_AVAILABLE);
+        verify(memberCouponSavePort, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("사용 기간 시작 전 원장의 쿠폰은 COUPON_NOT_YET_USABLE로 거절하고 저장하지 않는다")
+    void useCoupon_rejectsCouponBeforeUseStart() {
+        MemberCoupon unused = memberCoupon(false);
+        when(memberCouponLoadPort.findByIdForUpdate(MEMBER_COUPON_ID)).thenReturn(Optional.of(unused));
+        when(couponLoadPort.findByIdIncludingDeleted(COUPON_ID)).thenReturn(Optional.of(notYetStartedCoupon()));
+
+        assertThatThrownBy(() -> service.useCoupon(MEMBER_COUPON_ID, OWNER_ID, 20000))
+            .isInstanceOf(DomainException.class)
+            .hasFieldOrPropertyWithValue("errorCode", DomainErrorCode.COUPON_NOT_YET_USABLE);
+        assertThat(unused.isUsed()).isFalse();
+        verify(memberCouponSavePort, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("삭제된 원장의 쿠폰은 COUPON_NOT_AVAILABLE로 거절하고 저장하지 않는다")
+    void useCoupon_rejectsCouponOfDeletedLedger() {
+        MemberCoupon unused = memberCoupon(false);
+        when(memberCouponLoadPort.findByIdForUpdate(MEMBER_COUPON_ID)).thenReturn(Optional.of(unused));
+        when(couponLoadPort.findByIdIncludingDeleted(COUPON_ID)).thenReturn(Optional.of(deletedCoupon()));
+
+        assertThatThrownBy(() -> service.useCoupon(MEMBER_COUPON_ID, OWNER_ID, 20000))
+            .isInstanceOf(DomainException.class)
+            .hasFieldOrPropertyWithValue("errorCode", DomainErrorCode.COUPON_NOT_AVAILABLE);
+        assertThat(unused.isUsed()).isFalse();
+        verify(memberCouponSavePort, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("원장 행이 없으면 COUPON_INFO_NOT_FOUND로 거절하고 저장하지 않는다")
+    void useCoupon_rejectsWhenLedgerMissing() {
+        when(memberCouponLoadPort.findByIdForUpdate(MEMBER_COUPON_ID)).thenReturn(Optional.of(memberCoupon(false)));
+        when(couponLoadPort.findByIdIncludingDeleted(COUPON_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.useCoupon(MEMBER_COUPON_ID, OWNER_ID, 20000))
+            .isInstanceOf(ResourceNotFoundException.class)
+            .hasFieldOrPropertyWithValue("errorCode", ApplicationErrorCode.COUPON_INFO_NOT_FOUND);
         verify(memberCouponSavePort, never()).save(any());
     }
 
@@ -128,11 +170,23 @@ class CouponIssueServiceTest {
     }
 
     private static Coupon amountCoupon() {
+        return amountCoupon(LocalDateTime.now().minusDays(1), false);
+    }
+
+    private static Coupon notYetStartedCoupon() {
+        return amountCoupon(LocalDateTime.now().plusDays(1), false);
+    }
+
+    private static Coupon deletedCoupon() {
+        return amountCoupon(LocalDateTime.now().minusDays(1), true);
+    }
+
+    private static Coupon amountCoupon(LocalDateTime useStartAt, boolean deleted) {
         return Coupon.reconstitute(
             COUPON_ID.value(), "정액쿠폰", "설명", DiscountType.AMOUNT, 1000, null, 0, null,
             LocalDateTime.now().minusDays(1), LocalDateTime.now().plusDays(1),
-            LocalDateTime.now().minusDays(1), LocalDateTime.now().plusDays(1),
-            true, false, LocalDateTime.now(), LocalDateTime.now()
+            useStartAt, LocalDateTime.now().plusDays(7),
+            true, deleted, LocalDateTime.now(), LocalDateTime.now()
         );
     }
 }

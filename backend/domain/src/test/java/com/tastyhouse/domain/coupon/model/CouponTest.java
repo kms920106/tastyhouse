@@ -140,6 +140,52 @@ class CouponTest {
         assertThat(coupon).satisfies(c -> c.validateMinOrderAmount(5000));
     }
 
+    @Test
+    @DisplayName("validateUsableAt은 삭제된 원장이면 COUPON_NOT_AVAILABLE을 던진다")
+    void validateUsableAt_deletedCoupon_throwsNotAvailable() {
+        Coupon coupon = usableCoupon(START, true);
+
+        assertThatThrownBy(() -> coupon.validateUsableAt(START.plusDays(1)))
+            .isInstanceOf(BusinessException.class)
+            .hasFieldOrPropertyWithValue("errorCode", DomainErrorCode.COUPON_NOT_AVAILABLE);
+    }
+
+    @Test
+    @DisplayName("validateUsableAt은 사용 시작 시각 전이면 COUPON_NOT_YET_USABLE을 던진다")
+    void validateUsableAt_beforeUseStart_throwsNotYetUsable() {
+        Coupon coupon = usableCoupon(START, false);
+
+        assertThatThrownBy(() -> coupon.validateUsableAt(START.minusSeconds(1)))
+            .isInstanceOf(BusinessException.class)
+            .hasFieldOrPropertyWithValue("errorCode", DomainErrorCode.COUPON_NOT_YET_USABLE);
+    }
+
+    @Test
+    @DisplayName("validateUsableAt은 사용 시작 시각 정각이면 통과한다")
+    void validateUsableAt_atUseStart_passes() {
+        Coupon coupon = usableCoupon(START, false);
+
+        assertThat(coupon).satisfies(c -> c.validateUsableAt(START));
+    }
+
+    @Test
+    @DisplayName("validateUsableAt은 삭제됐고 시작 전이기도 하면 삭제를 우선해 COUPON_NOT_AVAILABLE을 던진다")
+    void validateUsableAt_deletedAndBeforeUseStart_prefersNotAvailable() {
+        Coupon coupon = usableCoupon(START, true);
+
+        assertThatThrownBy(() -> coupon.validateUsableAt(START.minusDays(1)))
+            .isInstanceOf(BusinessException.class)
+            .hasFieldOrPropertyWithValue("errorCode", DomainErrorCode.COUPON_NOT_AVAILABLE);
+    }
+
+    private static Coupon usableCoupon(LocalDateTime useStartAt, boolean deleted) {
+        return Coupon.reconstitute(
+            1L, "쿠폰명", "설명", DiscountType.AMOUNT, 1000, null, 0, null,
+            useStartAt, useStartAt.plusDays(30), useStartAt, useStartAt.plusDays(30),
+            true, deleted, null, null
+        );
+    }
+
     private static final LocalDateTime START = LocalDateTime.of(2026, 1, 1, 0, 0);
     private static final LocalDateTime END = LocalDateTime.of(2026, 1, 31, 0, 0);
 

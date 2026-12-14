@@ -8,4 +8,6 @@ import com.tastyhouse.domain.coupon.vo.CouponId;
 public interface CouponLoadPort {
 
     Optional<Coupon> findActiveById(CouponId id);
+
+    Optional<Coupon> findByIdIncludingDeleted(CouponId id);
 }

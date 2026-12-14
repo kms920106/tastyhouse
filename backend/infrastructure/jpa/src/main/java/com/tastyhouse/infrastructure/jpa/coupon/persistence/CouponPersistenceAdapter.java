@@ -33,6 +33,15 @@ class CouponPersistenceAdapter implements CouponLoadPort, CouponSavePort {
     }
 
     @Override
+    public Optional<Coupon> findByIdIncludingDeleted(CouponId id) {
+        CouponJpaEntity entity = queryFactory
+            .selectFrom(couponJpaEntity)
+            .where(couponJpaEntity.id.eq(id.value()))
+            .fetchOne();
+        return Optional.ofNullable(entity).map(CouponMapper::toDomain);
+    }
+
+    @Override
     public Coupon save(Coupon coupon) {
         if (coupon.getId() == null) {
             CouponJpaEntity saved = couponJpaRepository.save(CouponMapper.toEntity(coupon));

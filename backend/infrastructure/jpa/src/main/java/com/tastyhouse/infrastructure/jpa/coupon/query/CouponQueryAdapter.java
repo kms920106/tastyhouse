@@ -143,7 +143,9 @@ class CouponQueryAdapter implements CouponQueryPort, CouponManagementQueryPort {
             .where(
                 memberCouponJpaEntity.memberId.eq(memberId),
                 memberCouponJpaEntity.used.isFalse(),
-                memberCouponJpaEntity.expiredAt.gt(now)
+                memberCouponJpaEntity.expiredAt.gt(now),
+                couponJpaEntity.deleted.isFalse(),
+                couponJpaEntity.useStartAt.loe(now)
             )
             .fetch();
     }
