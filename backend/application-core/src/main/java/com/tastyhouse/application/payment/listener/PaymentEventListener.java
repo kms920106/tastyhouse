@@ -11,6 +11,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import com.tastyhouse.domain.payment.event.PaymentCancelledEvent;
 import com.tastyhouse.domain.payment.event.PaymentCompletedEvent;
 import com.tastyhouse.domain.payment.event.RefundRequestedEvent;
+import com.tastyhouse.application.coupon.service.CouponIssueService;
 import com.tastyhouse.application.payment.service.PaymentConfirmationService;
 import com.tastyhouse.application.point.service.PointLedgerService;
 
@@ -21,10 +22,16 @@ class PaymentEventListener {
 
     private final PointLedgerService pointLedgerService;
     private final PaymentConfirmationService paymentConfirmationService;
+    private final CouponIssueService couponIssueService;
 
-    public PaymentEventListener(PointLedgerService pointLedgerService, PaymentConfirmationService paymentConfirmationService) {
+    public PaymentEventListener(
+        PointLedgerService pointLedgerService,
+        PaymentConfirmationService paymentConfirmationService,
+        CouponIssueService couponIssueService
+    ) {
         this.pointLedgerService = pointLedgerService;
         this.paymentConfirmationService = paymentConfirmationService;
+        this.couponIssueService = couponIssueService;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -57,6 +64,12 @@ class PaymentEventListener {
             pointLedgerService.reclaimEarnedPoints(event.memberId(), event.earnedPoint());
             log.info("결제 취소 적립 포인트 회수 — memberId={}, earnedPoint={}",
                 event.memberId().value(), event.earnedPoint());
+        }
+
+        if (event.memberCouponId() != null) {
+            couponIssueService.restoreCoupon(event.memberCouponId());
+            log.info("결제 취소 쿠폰 복원 — memberId={}, memberCouponId={}",
+                event.memberId().value(), event.memberCouponId().value());
         }
     }
 

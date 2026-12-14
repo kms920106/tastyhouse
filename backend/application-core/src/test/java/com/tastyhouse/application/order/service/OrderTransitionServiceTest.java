@@ -1,5 +1,6 @@
 package com.tastyhouse.application.order.service;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +20,7 @@ import com.tastyhouse.domain.shared.model.OrderMethod;
 import com.tastyhouse.domain.shop.vo.ShopId;
 import com.tastyhouse.application.order.port.out.write.OrderLoadPort;
 import com.tastyhouse.application.order.port.out.write.OrderSavePort;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -67,6 +69,34 @@ class OrderTransitionServiceTest {
         Order loaded = fixture.service.loadOwnedBy(OrderId.of(ORDER_ID), MemberId.of(MEMBER_ID));
 
         assertThat(loaded.getOrderId()).isEqualTo(OrderId.of(ORDER_ID));
+    }
+
+    @Test
+    @DisplayName("잠금 로드는 잠금 조회 포트로 읽고, 없는 주문이면 ORDER_NOT_FOUND")
+    void loadForUpdate_usesLockedLoad() {
+        Fixture fixture = new Fixture();
+
+        Order loaded = fixture.service.loadForUpdate(OrderId.of(ORDER_ID));
+
+        assertThat(loaded.getOrderId()).isEqualTo(OrderId.of(ORDER_ID));
+        assertThat(fixture.orderPersistence.lockedLoads).isEqualTo(1);
+
+        fixture.orderPersistence.stored = null;
+        assertThatThrownBy(() -> fixture.service.loadForUpdate(OrderId.of(ORDER_ID)))
+            .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("잠금 소유 로드는 소유자가 아니면 지정한 접근 거부 코드로 실패한다")
+    void loadOwnedByForUpdate_deniesOtherMember() {
+        Fixture fixture = new Fixture();
+
+        assertThatThrownBy(() -> fixture.service.loadOwnedByForUpdate(
+            OrderId.of(ORDER_ID), MemberId.of(OTHER_MEMBER_ID), ApplicationErrorCode.PAYMENT_ACCESS_DENIED
+        ))
+            .isInstanceOf(BusinessException.class)
+            .hasMessageContaining(ApplicationErrorCode.PAYMENT_ACCESS_DENIED.getDefaultMessage());
+        assertThat(fixture.orderPersistence.lockedLoads).isEqualTo(1);
     }
 
     @Test
@@ -200,10 +230,22 @@ class OrderTransitionServiceTest {
 
         private Order stored;
         private final List<Order> saved = new ArrayList<>();
+        private int lockedLoads;
 
         @Override
         public Optional<Order> findByIdIncludingDeleted(OrderId orderId) {
             return Optional.ofNullable(stored);
+        }
+
+        @Override
+        public Optional<Order> findByIdIncludingDeletedForUpdate(OrderId orderId) {
+            lockedLoads++;
+            return Optional.ofNullable(stored);
+        }
+
+        @Override
+        public List<OrderId> findAllAbandonedPendingIds(LocalDateTime createdBefore, int limit) {
+            throw new UnsupportedOperationException();
         }
 
         @Override

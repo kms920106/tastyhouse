@@ -14,6 +14,7 @@ import com.tastyhouse.domain.exception.DomainException;
 import com.tastyhouse.domain.member.vo.MemberId;
 import com.tastyhouse.domain.point.model.Point;
 import com.tastyhouse.domain.point.model.PointHistory;
+import com.tastyhouse.domain.point.model.PointType;
 import com.tastyhouse.application.point.port.out.write.PointHistorySavePort;
 import com.tastyhouse.application.point.port.out.write.PointLoadPort;
 import com.tastyhouse.application.point.port.out.write.PointSavePort;
@@ -49,6 +50,33 @@ class PointLedgerServiceTest {
         assertThat(points.calls).containsExactly(
             "lockingLoad", "lockingLoad", "lockingLoad", "lockingLoad");
         assertThat(points.memberBalance()).isEqualTo(3000);
+    }
+
+    @Test
+    @DisplayName("사유를 지정해 환급하면 그 사유로 REFUND 이력이 남는다")
+    void refundWithReasonRecordsGivenReason() {
+        points.register(MEMBER_ID, 0);
+
+        ledger.refundPoints(MEMBER_ID, 700, "미결제 주문 자동 취소 환불");
+
+        assertThat(points.memberBalance()).isEqualTo(700);
+        assertThat(histories).singleElement().satisfies(history -> {
+            assertThat(history.getPointType()).isEqualTo(PointType.REFUND);
+            assertThat(history.getPointAmount()).isEqualTo(700);
+            assertThat(history.getReason()).isEqualTo("미결제 주문 자동 취소 환불");
+        });
+    }
+
+    @Test
+    @DisplayName("사유 없이 환급하면 기존 사유 '결제 취소 환불'로 이력이 남는다")
+    void refundWithoutReasonKeepsCancelReason() {
+        points.register(MEMBER_ID, 0);
+
+        ledger.refundPoints(MEMBER_ID, 300);
+
+        assertThat(histories).singleElement()
+            .extracting(PointHistory::getReason)
+            .isEqualTo("결제 취소 환불");
     }
 
     @Test

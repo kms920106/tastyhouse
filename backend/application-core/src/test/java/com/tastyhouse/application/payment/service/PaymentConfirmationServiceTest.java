@@ -211,6 +211,36 @@ class PaymentConfirmationServiceTest {
     }
 
     @Test
+    @DisplayName("토스 반영(성공): 결제가 실패인 사이 주문이 자동 취소됐으면 PAYMENT_INVALID_ORDER_STATUS로 거절하고 결제·주문을 바꾸지 않는다")
+    void applyPgConfirmation_rejectsWhenOrderCancelledWhileFailed() {
+        Fixture fixture = new Fixture(paymentIn(PaymentStatus.FAILED), Fixture.order(OrderStatus.CANCELLED));
+
+        assertThatThrownBy(() -> fixture.service.applyPgConfirmation(MEMBER_ID, PgProvider.TOSS, "pg-order-1", successConfirmResult()))
+            .isInstanceOf(BusinessException.class)
+            .hasMessageContaining(ApplicationErrorCode.PAYMENT_INVALID_ORDER_STATUS.getDefaultMessage());
+
+        assertThat(fixture.paymentPersistence.lastSaved).isNull();
+        assertThat(fixture.orderPersistence.lastSaved).isNull();
+        assertThat(fixture.eventPublisher.published).isEmpty();
+    }
+
+    @Test
+    @DisplayName("결제 행을 잠근 경로는 주문도 잠금 조회로 읽는다(승인 반영·조회 대사·PG 시도 기록)")
+    void lockedPaymentPathsLoadOrderForUpdate() {
+        Fixture apply = Fixture.withPendingPayment(OrderStatus.PENDING);
+        apply.service.applyPgConfirmation(MEMBER_ID, PgProvider.TOSS, "pg-order-1", successConfirmResult());
+        Fixture reconcile = Fixture.withPendingPayment(OrderStatus.PENDING);
+        reconcile.service.reconcileApproved("pg-order-1", PgProvider.TOSS, successConfirmResult());
+        Fixture attempt = new Fixture(paymentWithoutProvider(), Fixture.order(OrderStatus.PENDING));
+        attempt.service.recordPgAttempt("pg-order-1", PgProvider.TOSS);
+
+        for (Fixture fixture : List.of(apply, reconcile, attempt)) {
+            assertThat(fixture.orderPersistence.lockedLoads).isEqualTo(1);
+            assertThat(fixture.orderPersistence.unlockedLoads).isZero();
+        }
+    }
+
+    @Test
     @DisplayName("토스 반영(성공): 이미 완료된 결제의 중복 승인은 PAYMENT_NOT_PENDING_APPROVAL로 거절한다")
     void applyPgConfirmation_rejectsCompletedPayment() {
         Fixture fixture = new Fixture(paymentIn(PaymentStatus.COMPLETED), Fixture.order(OrderStatus.CONFIRMED));
@@ -323,6 +353,20 @@ class PaymentConfirmationServiceTest {
         assertThat(fixture.paymentPersistence.lastSaved).isNull();
         assertThat(fixture.paymentPersistence.reconcileScheduledAttemptCount).isNull();
         assertThat(fixture.paymentPersistence.lockedLoadCount).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("PG 시도 기록: 결제는 대기여도 주문이 취소됐으면 PAYMENT_INVALID_ORDER_STATUS로 거절하고 승인 시도 표시를 남기지 않는다")
+    void recordPgAttempt_rejectsWhenOrderCancelled() {
+        Fixture fixture = new Fixture(paymentWithoutProvider(), Fixture.order(OrderStatus.CANCELLED));
+
+        assertThatThrownBy(() -> fixture.service.recordPgAttempt("pg-order-1", PgProvider.TOSS))
+            .isInstanceOf(BusinessException.class)
+            .hasMessageContaining(ApplicationErrorCode.PAYMENT_INVALID_ORDER_STATUS.getDefaultMessage());
+
+        assertThat(fixture.paymentPersistence.lastSaved).isNull();
+        assertThat(fixture.paymentPersistence.stored.getPgProvider()).isNull();
+        assertThat(fixture.paymentPersistence.reconcileScheduledAttemptCount).isNull();
     }
 
     @Test
@@ -685,6 +729,12 @@ class PaymentConfirmationServiceTest {
         }
 
         @Override
+        public Optional<Payment> findByOrderIdForUpdate(OrderId orderId) {
+            lockedLoadCount++;
+            return Optional.of(stored);
+        }
+
+        @Override
         public boolean existsByOrderId(OrderId orderId) {
             return existsByOrderId;
         }
@@ -726,6 +776,8 @@ class PaymentConfirmationServiceTest {
 
         private final Order stored;
         private Order lastSaved;
+        private int unlockedLoads;
+        private int lockedLoads;
 
         private OrderPersistenceStub(Order stored) {
             this.stored = stored;
@@ -733,7 +785,19 @@ class PaymentConfirmationServiceTest {
 
         @Override
         public Optional<Order> findByIdIncludingDeleted(OrderId orderId) {
+            unlockedLoads++;
             return Optional.of(stored);
+        }
+
+        @Override
+        public Optional<Order> findByIdIncludingDeletedForUpdate(OrderId orderId) {
+            lockedLoads++;
+            return Optional.of(stored);
+        }
+
+        @Override
+        public List<OrderId> findAllAbandonedPendingIds(LocalDateTime createdBefore, int limit) {
+            throw new UnsupportedOperationException();
         }
 
         @Override

@@ -5,7 +5,9 @@ import java.time.LocalDateTime;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 
+import com.tastyhouse.domain.coupon.vo.MemberCouponId;
 import com.tastyhouse.domain.member.vo.MemberId;
 import com.tastyhouse.domain.order.vo.OrderId;
 import com.tastyhouse.domain.payment.event.PaymentCancelledEvent;
@@ -15,12 +17,14 @@ import com.tastyhouse.domain.payment.model.PaymentMethod;
 import com.tastyhouse.domain.payment.vo.Amount;
 import com.tastyhouse.domain.payment.vo.PaymentId;
 import com.tastyhouse.domain.payment.vo.PaymentRefundId;
+import com.tastyhouse.application.coupon.service.CouponIssueService;
 import com.tastyhouse.application.payment.service.PaymentConfirmationService;
 import com.tastyhouse.application.point.service.PointLedgerService;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -31,9 +35,10 @@ class PaymentEventListenerTest {
 
     private final PointLedgerService pointLedgerService = mock(PointLedgerService.class);
     private final PaymentConfirmationService paymentConfirmationService = mock(PaymentConfirmationService.class);
+    private final CouponIssueService couponIssueService = mock(CouponIssueService.class);
 
     private final PaymentEventListener listener =
-        new PaymentEventListener(pointLedgerService, paymentConfirmationService);
+        new PaymentEventListener(pointLedgerService, paymentConfirmationService, couponIssueService);
 
     @Nested
     @DisplayName("결제 완료")
@@ -107,13 +112,36 @@ class PaymentEventListenerTest {
             verify(pointLedgerService, never()).reclaimEarnedPoints(any(MemberId.class), anyInt());
         }
 
+        @Test
+        @DisplayName("주문에 쓴 쿠폰이 있으면 포인트 처리 뒤 쿠폰을 복원한다")
+        void restoresCouponWhenUsed() {
+            listener.onPaymentCancelled(cancelledEvent(500, 0, MemberCouponId.of(504L)));
+
+            InOrder ordered = inOrder(pointLedgerService, couponIssueService);
+            ordered.verify(pointLedgerService).refundPoints(MemberId.of(501L), 500);
+            ordered.verify(couponIssueService).restoreCoupon(MemberCouponId.of(504L));
+        }
+
+        @Test
+        @DisplayName("주문에 쓴 쿠폰이 없으면 쿠폰 복원을 호출하지 않는다")
+        void skipsCouponRestoreWhenNoCoupon() {
+            listener.onPaymentCancelled(cancelledEvent(500, 0));
+
+            verifyNoInteractions(couponIssueService);
+        }
+
         private PaymentCancelledEvent cancelledEvent(int usedPoint, int earnedPoint) {
+            return cancelledEvent(usedPoint, earnedPoint, null);
+        }
+
+        private PaymentCancelledEvent cancelledEvent(int usedPoint, int earnedPoint, MemberCouponId memberCouponId) {
             return new PaymentCancelledEvent(
                 PaymentId.of(502L),
                 OrderId.of(503L),
                 MemberId.of(501L),
                 usedPoint,
                 earnedPoint,
+                memberCouponId,
                 "단순 변심",
                 LocalDateTime.of(2026, 4, 13, 9, 15)
             );

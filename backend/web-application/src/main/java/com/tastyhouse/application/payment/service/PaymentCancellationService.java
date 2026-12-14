@@ -110,6 +110,7 @@ class PaymentCancellationService {
             memberId,
             order.getUsedPoint(),
             order.getEarnedPoint(),
+            order.getMemberCouponId(),
             cancelReason,
             now
         ));

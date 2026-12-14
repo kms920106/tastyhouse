@@ -1,7 +1,10 @@
 package com.tastyhouse.application.coupon.service;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import com.tastyhouse.domain.coupon.event.MemberCouponIssuedEvent;
@@ -22,6 +25,8 @@ import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 public class CouponIssueService {
+
+    private static final Logger log = LoggerFactory.getLogger(CouponIssueService.class);
 
     private final CouponLoadPort couponLoadPort;
     private final MemberCouponLoadPort memberCouponLoadPort;
@@ -87,6 +92,23 @@ public class CouponIssueService {
         ));
 
         return CouponUseResult.of(memberCoupon.getId(), discountAmount);
+    }
+
+    public void restoreCoupon(MemberCouponId memberCouponId) {
+        Optional<MemberCoupon> found = memberCouponLoadPort.findById(memberCouponId);
+        if (found.isEmpty()) {
+            log.warn("복원할 회원 쿠폰이 없어 건너뜀 — memberCouponId={}", memberCouponId.value());
+            return;
+        }
+
+        MemberCoupon memberCoupon = found.get();
+        if (!memberCoupon.isUsed()) {
+            log.warn("사용 상태가 아닌 회원 쿠폰이라 복원을 건너뜀 — memberCouponId={}", memberCouponId.value());
+            return;
+        }
+
+        memberCoupon.restore();
+        memberCouponSavePort.save(memberCoupon);
     }
 
     private Coupon findCouponOrThrow(CouponId couponId) {

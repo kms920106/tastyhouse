@@ -63,13 +63,17 @@ public class PointLedgerService {
     }
 
     public void refundPoints(MemberId memberId, int pointAmount) {
+        refundPoints(memberId, pointAmount, REFUND_ON_CANCEL_REASON);
+    }
+
+    public void refundPoints(MemberId memberId, int pointAmount, String reason) {
         Point point = findPointOrThrow(memberId);
 
         point.addPoints(pointAmount);
         pointSavePort.save(point);
 
         pointHistorySavePort.save(
-            PointHistory.of(memberId, PointType.REFUND, pointAmount, REFUND_ON_CANCEL_REASON)
+            PointHistory.of(memberId, PointType.REFUND, pointAmount, reason)
         );
 
         domainEventPublisher.publish(new PointRefundedEvent(memberId, pointAmount, LocalDateTime.now()));

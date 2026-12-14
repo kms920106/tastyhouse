@@ -55,7 +55,7 @@
 | `admin-api/` | 관리자용 REST API의 **인바운드 어댑터**(컨트롤러 + `request/` + `response/`) + config·security 정책·부트스트랩. application 계층은 `application-core` + `admin-application`이 소유한다 (see `admin-api/AGENTS.md`) |
 | `application-core/` | application 계층의 코어 — 2개 앱 이상이 쓰는 도메인 서비스·도메인 이벤트 리스너(`<ctx>/listener`)·`@Configuration`·`shared/**`·앱 전용 SPI 포트를 뺀 모든 `port.out` 계약. 앱 하나만 쓰는 UseCase·Command·서비스·앱 전용 SPI 포트는 앱 모듈 `web-application/`·`admin-application/`·`ceo-application/`·`batch-application/`(각 `AGENTS.md`)이 담는다. 앱 소속은 Gradle 모듈이 표현하고, 자바 패키지는 5모듈이 `com.tastyhouse.application..`을 나눠 쓴다(split package). `io.swagger`·`apicommon` import가 0건이고 그 상태를 `applicationShouldNotDependOnSwagger`·`applicationShouldNotDependOnApiCommon`이 고정한다. infra를 컴파일 클래스패스에 두지 않는다 (see `application-core/AGENTS.md`) |
 | `ceo-api/` | 점주(매장 오너)용 REST API의 **인바운드 어댑터**(컨트롤러 + `request/` + `response/`) + config·security 정책·부트스트랩. application 계층은 `application-core` + `ceo-application`이 소유한다 (see `ceo-api/AGENTS.md`) |
-| `batch-module/` | 배치 앱의 **부트스트랩 + driving adapter**(`@Scheduled` 트리거 8종) 전담 독립 실행 모듈 (see `batch-module/AGENTS.md`) |
+| `batch-module/` | 배치 앱의 **부트스트랩 + driving adapter**(`@Scheduled` 트리거 9종) 전담 독립 실행 모듈 (see `batch-module/AGENTS.md`) |
 | `docs/` | 설계 문서 — 소셜 로그인 가이드, 결제 연동 가이드 |
 | `gradle/` | Gradle Wrapper 바이너리/설정 |
 | `json/` | 외부 자격 증명 JSON (예: Firebase 서비스 계정) |
@@ -222,7 +222,7 @@ domain → 의존 없음 (production 의존 0개)
 - QueryDSL Q클래스는 `infrastructure:jpa`에서만 생성된다(`infrastructure/jpa/build/generated/...`) — 경로 변경 시 `./gradlew clean compileJava` 필요. `domain`에는 apt가 없어 Q타입이 생성되지 않는다.
 - 도메인 불변식은 `domain/src/test`의 **순수 단위 테스트**로 검증한다(스프링 컨텍스트·DB 불필요).
 - 레이어 경계는 각 모듈의 `architecture/LayerRulesTest`(ArchUnit)로 검증한다. 이 규칙들은 `allowEmptyShould(true)`를 쓰지 않으므로, 대상 클래스가 0건이면 **공허 통과가 아니라 실패**로 드러난다.
-- **`allowEmptyShould(true)` 금지는 자동 검증된다**: `noClasses().that()...` 형태는 대상이 0건이어도 조용히 통과하므로, `application-core/src/test/.../RuleAnchorTest`(앱별 하한)와 `BatchSchedulerRulesTest`(batch exact — `*SchedulerService` 8 · `..port.in..` 8)가 각 규칙의 anchor 개수를 직접 세어, 클래스가 모듈 사이를 옮겨 다니다 대상이 통째로 사라지면 **빌드가 실패**하게 한다. 모듈을 분리·이동할 때 같은 패턴을 따른다.
+- **`allowEmptyShould(true)` 금지는 자동 검증된다**: `noClasses().that()...` 형태는 대상이 0건이어도 조용히 통과하므로, `application-core/src/test/.../RuleAnchorTest`(앱별 하한)와 `BatchSchedulerRulesTest`(batch exact — `*SchedulerService` 9 · `..port.in..` 10)가 각 규칙의 anchor 개수를 직접 세어, 클래스가 모듈 사이를 옮겨 다니다 대상이 통째로 사라지면 **빌드가 실패**하게 한다. 모듈을 분리·이동할 때 같은 패턴을 따른다.
 
 ### Common Patterns
 - 계층 배치: `domain`의 `<ctx>/{model,vo,event}` / `infrastructure:jpa`의 `<ctx>/{persistence,query}` / api 모듈의 `<ctx>/adapter/in/web/`(컨트롤러 + `request/` + `response/`) / `{앱}-application`의 `<ctx>/{port/in,service}` / `application-core`의 `<ctx>/{port/out,port/out/write,service,listener}`·`shared/**`.

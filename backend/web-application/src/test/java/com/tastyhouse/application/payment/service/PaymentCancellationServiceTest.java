@@ -9,6 +9,7 @@ import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import com.tastyhouse.domain.coupon.vo.MemberCouponId;
 import com.tastyhouse.domain.exception.BusinessException;
 import com.tastyhouse.domain.member.vo.MemberId;
 import com.tastyhouse.domain.order.model.Order;
@@ -49,6 +50,7 @@ class PaymentCancellationServiceTest {
     private static final MemberId OTHER_MEMBER_ID = MemberId.of(99L);
     private static final OrderId ORDER_ID = OrderId.of(100L);
     private static final PaymentId PAYMENT_ID = PaymentId.of(200L);
+    private static final MemberCouponId MEMBER_COUPON_ID = MemberCouponId.of(300L);
 
     @Test
     @DisplayName("반영: 결제와 주문을 함께 취소 저장하고 포인트 원복 이벤트를 발행한다")
@@ -65,6 +67,7 @@ class PaymentCancellationServiceTest {
         PaymentCancelledEvent event = (PaymentCancelledEvent) fixture.eventPublisher.published.getFirst();
         assertThat(event.usedPoint()).isEqualTo(500);
         assertThat(event.earnedPoint()).isEqualTo(300);
+        assertThat(event.memberCouponId()).isEqualTo(MEMBER_COUPON_ID);
         assertThat(event.cancelReason()).isEqualTo("고객 변심");
     }
 
@@ -442,7 +445,7 @@ class PaymentCancellationServiceTest {
             return Order.reconstitute(
                 ORDER_ID.value(), MEMBER_ID, ShopId.of(1L), "ORD-1", null, orderStatus,
                 "주문자", "01012345678", "orderer@tastyhouse.com",
-                21000, 0, 0, 500, 500, 0, 0, 21000, OrderDeliveryDestination.none(), OrderSchedule.none(), null, 500, 300,
+                21000, 0, 0, 500, 500, 0, 0, 21000, OrderDeliveryDestination.none(), OrderSchedule.none(), MEMBER_COUPON_ID, 500, 300,
                 false, LocalDateTime.of(2026, 7, 31, 9, 0), LocalDateTime.of(2026, 7, 31, 9, 0)
             );
         }
@@ -478,6 +481,12 @@ class PaymentCancellationServiceTest {
 
         @Override
         public Optional<Payment> findByPgOrderIdForUpdate(String pgOrderId) {
+            return Optional.of(stored);
+        }
+
+        @Override
+        public Optional<Payment> findByOrderIdForUpdate(OrderId orderId) {
+            lockedLoads++;
             return Optional.of(stored);
         }
 
@@ -535,6 +544,16 @@ class PaymentCancellationServiceTest {
                 lockedLoadsAtFirstOrderLoad = paymentPersistence.lockedLoads;
             }
             return Optional.of(stored);
+        }
+
+        @Override
+        public Optional<Order> findByIdIncludingDeletedForUpdate(OrderId orderId) {
+            return Optional.of(stored);
+        }
+
+        @Override
+        public List<OrderId> findAllAbandonedPendingIds(LocalDateTime createdBefore, int limit) {
+            throw new UnsupportedOperationException();
         }
 
         @Override

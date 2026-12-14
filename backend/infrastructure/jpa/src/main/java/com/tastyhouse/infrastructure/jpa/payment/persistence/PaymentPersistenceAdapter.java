@@ -66,6 +66,19 @@ class PaymentPersistenceAdapter implements PaymentLoadPort, PaymentSavePort {
     }
 
     @Override
+    public Optional<Payment> findByOrderIdForUpdate(OrderId orderId) {
+        Long paymentId = queryFactory
+            .select(paymentJpaEntity.id)
+            .from(paymentJpaEntity)
+            .where(paymentJpaEntity.orderId.eq(orderId.value()))
+            .fetchOne();
+        if (paymentId == null) {
+            return Optional.empty();
+        }
+        return findByIdForUpdate(PaymentId.of(paymentId));
+    }
+
+    @Override
     public boolean existsByOrderId(OrderId orderId) {
         return queryFactory.selectOne().from(paymentJpaEntity)
             .where(paymentJpaEntity.orderId.eq(orderId.value()))

@@ -65,6 +65,36 @@ class MemberCouponTest {
     }
 
     @Test
+    @DisplayName("사용한 쿠폰을 restore하면 사용 시각이 지워지고 다시 사용할 수 있다")
+    void restore_makesUsedCouponAvailableAgain() {
+        MemberCoupon memberCoupon = MemberCoupon.of(
+            MemberId.of(1L), CouponId.of(10L), false, null, LocalDateTime.now().plusDays(7)
+        );
+        memberCoupon.use();
+
+        memberCoupon.restore();
+
+        assertThat(memberCoupon.isUsed()).isFalse();
+        assertThat(memberCoupon.getUsedAt()).isNull();
+        assertThat(memberCoupon.isAvailable()).isTrue();
+    }
+
+    @Test
+    @DisplayName("유효기간이 지난 쿠폰은 restore해도 만료 상태라 사용할 수 없다")
+    void restore_onExpired_staysUnavailable() {
+        MemberCoupon memberCoupon = MemberCoupon.reconstitute(
+            5L, MemberId.of(1L), CouponId.of(10L), true, LocalDateTime.now().minusDays(3), LocalDateTime.now().minusDays(1)
+        );
+
+        memberCoupon.restore();
+
+        assertThat(memberCoupon.isUsed()).isFalse();
+        assertThat(memberCoupon.isAvailable()).isFalse();
+        assertThatThrownBy(memberCoupon::use)
+            .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
     @DisplayName("isExpired/isAvailable은 만료 시각과 사용 여부로 판단한다")
     void isExpiredAndIsAvailable_reflectState() {
         MemberCoupon available = MemberCoupon.of(

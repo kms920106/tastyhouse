@@ -105,6 +105,10 @@ public class PaymentConfirmationService {
         if (payment.getPaymentStatus() != PaymentStatus.PENDING) {
             throw new ApplicationException(ApplicationErrorCode.PAYMENT_NOT_PENDING_APPROVAL);
         }
+        Order order = orderTransitionService.loadForUpdate(payment.getOrderId());
+        if (order.getOrderStatus() != OrderStatus.PENDING) {
+            throw new ApplicationException(ApplicationErrorCode.PAYMENT_INVALID_ORDER_STATUS);
+        }
         payment.recordPgAttempt(pgProvider);
         paymentSavePort.save(payment);
         paymentSavePort.saveReconcileSchedule(
@@ -120,7 +124,7 @@ public class PaymentConfirmationService {
     ) {
         Payment payment = loadForUpdate(pgOrderId);
 
-        Order order = orderTransitionService.loadOwnedBy(
+        Order order = orderTransitionService.loadOwnedByForUpdate(
             payment.getOrderId(), memberId, ApplicationErrorCode.PAYMENT_ACCESS_DENIED
         );
 
@@ -132,6 +136,14 @@ public class PaymentConfirmationService {
 
         if (isNotAwaitingPgApproval(payment.getPaymentStatus())) {
             throw new ApplicationException(ApplicationErrorCode.PAYMENT_NOT_PENDING_APPROVAL);
+        }
+
+        if (!order.getOrderStatus().canTransitionTo(OrderStatus.CONFIRMED)) {
+            log.error(
+                "{} PG 승인을 받았으나 주문을 확정할 수 없어 반영하지 않음(환불 필요) — pgOrderId={}, paymentId={}, orderStatus={}, paymentKey={}",
+                PaymentLogMarkers.PG_DB_MISMATCH, pgOrderId, payment.getId(), order.getOrderStatus(), result.paymentKey()
+            );
+            throw new ApplicationException(ApplicationErrorCode.PAYMENT_INVALID_ORDER_STATUS);
         }
 
         Payment savedPayment = markApproved(payment, pgProvider, pgOrderId, result);
@@ -161,7 +173,7 @@ public class PaymentConfirmationService {
 
         recordTossDetail(payment.getPaymentId(), approval.detail());
 
-        Order order = orderTransitionService.load(payment.getOrderId());
+        Order order = orderTransitionService.loadForUpdate(payment.getOrderId());
         Payment savedPayment = markApproved(payment, pgProvider, pgOrderId, approval);
 
         if (!order.getOrderStatus().canTransitionTo(OrderStatus.CONFIRMED)) {

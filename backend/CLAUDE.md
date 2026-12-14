@@ -422,7 +422,7 @@ static class ModuleScanConfig {
 | `@Configuration`의 이중 등록 | `#configurationsShouldNotRegisterStereotypedClasses` |
 | `commandRecordsShouldBeBoundaryTyped`의 batch 예외 | 클래스의 출처 모듈(`batch-application`)로 판정 |
 | `BatchSchedulerRulesTest` 대상 | `batch-application` 출처 클래스 |
-| 개수 anchor(`RuleAnchorTest`) | `#moduleBeanCounts`(web ≥83 · admin ≥65 · ceo ≥122 · batch ≥15 · core ≥47)·`#moduleUseCaseCounts`(web ≥184 · admin ≥207 · ceo ≥189 · batch =8 · core =0) |
+| 개수 anchor(`RuleAnchorTest`) | `#moduleBeanCounts`(web ≥83 · admin ≥65 · ceo ≥122 · batch ≥15 · core ≥47)·`#moduleUseCaseCounts`(web ≥184 · admin ≥207 · ceo ≥189 · batch =10 · core =0) |
 | 스캔 형태(`ApplicationLayerScanConfigTest`) | `assertScansApplicationLayerWithoutFilters` — basePackages가 정확히 `com.tastyhouse.application`, `useDefaultFilters = true`, include/exclude 필터 없음 |
 | 다른 앱 모듈의 클래스패스 유입 | 4앱 각 `ApplicationModuleClasspathTest` + `ApplicationLayerScanAssertions#assertLoadsOnlyOwnApplicationModule(ModuleOrigin.XXX)` — 앱 테스트 클래스패스의 `com.tastyhouse.application` 클래스(main 출력)를 ArchUnit으로 읽어 출처 모듈 집합이 **정확히 `{application-core, 자기 앱 모듈}`**인지 `ModuleOrigin`으로 판정한다. 테스트 전용 표식 리소스를 main 산출물에 싣지 않는다 |
 
@@ -1704,7 +1704,7 @@ reference 구현: `NoticeLoadPort#findActiveById`·`NoticeSavePort#save`(`applic
 - **도입 근거는 다형성이 아니라 다음 두 가지다**:
   1. **컴파일 게이트** — 컨트롤러가 `application/service/`의 구체 클래스를 아예 모르게 만든다. ArchUnit은 위반을 *사후에* 잡지만, 컨트롤러가 UseCase 타입만 주입받으면 구체 서비스에 손대는 코드가 **애초에 컴파일되지 않는다**. 경계 강제 수단의 등급이 한 단계 올라간다.
   2. **경계 계약의 문서화** — UseCase 인터페이스 한 파일이 그 애그리거트의 연산 계약(어떤 명령이 있고 무엇을 받아 무엇을 돌려주는가)을 한눈에 고정한다. 구현 본문에 섞여 있던 계약이 별도 파일로 드러난다.
-- **입도 규칙 — 연산 하나당 포트 하나**: web·admin·ceo 전부 연산 하나당 UseCase 하나, 서비스 하나다(아래 [CQRS 분리 규칙](#application-서비스-cqrs-분리-규칙-도메인commandservice도메인queryservice)). application `LayerRulesTest#useCasesShouldDeclareSingleOperation`이 포트당 추상 메서드 1개를, `#useCaseServicesShouldImplementExactlyOneUseCase`가 서비스당 포트 1개를 강제한다(batch 출처는 제외 — `*SchedulerService` 8개가 이미 1:1이다)([결정 0043](application-core/AGENTS.md#decision-0043)).
+- **입도 규칙 — 연산 하나당 포트 하나**: web·admin·ceo 전부 연산 하나당 UseCase 하나, 서비스 하나다(아래 [CQRS 분리 규칙](#application-서비스-cqrs-분리-규칙-도메인commandservice도메인queryservice)). application `LayerRulesTest#useCasesShouldDeclareSingleOperation`이 포트당 추상 메서드 1개를, `#useCaseServicesShouldImplementExactlyOneUseCase`가 서비스당 포트 1개를 강제한다(batch 출처는 제외 — `*SchedulerService` 9개가 이미 1:1이다)([결정 0043](application-core/AGENTS.md#decision-0043)).
 - **컨텍스트별 모듈 분할은 여전히 하지 않는다**: 경계는 ArchUnit + 위 컴파일 게이트로 충분하며, 25개 모듈로 쪼개면 빌드 그래프·`settings.gradle`·의존 선언이 그만큼 늘어난다. 모듈 분할이 주는 강한 보장이 필요한 것은 **모듈 간 방향 의존**(domain ← infrastructure ← api)이고 그쪽은 이미 분리돼 있다.
   - **이 항목은 "컨텍스트별" 분할 금지이지 "계층별" 분할 금지가 아니다.** 모듈 경계는 "계층 × 앱" 2차원이다:
     - **계층 위반**(서비스가 컨트롤러를 참조, application이 infra를 참조)은 ArchUnit 사후 검출이 아니라 **컴파일 에러**다 — 위 컴파일 게이트 논거를 모듈 수준으로 한 단계 더 밀어붙인 것이다.
@@ -1723,10 +1723,10 @@ reference 구현: `domain/src/test/.../architecture/ContextBoundaryTest`(경계 
 - **`Projections.constructor`로 투영한다**: Result record가 QueryDSL을 모르는 모듈에 있어 `@QueryProjection`을 달 수 없으므로, DAO 쿼리는 `Projections.constructor(XxxResult.class, ...)`로 조립한다. 리포 전체에 `@QueryProjection` 선언 0건, `QXxxResult` Q타입 생성물 0건이다.
   - **Result record는 반드시 `public`이어야 한다**: `Projections.constructor`는 **리플렉션으로 런타임에** 생성자를 찾으므로, record가 package-private이면 컴파일은 통과하고 **호출 시점에 500이 난다.** 생성자 시그니처(파라미터 개수·타입·순서) 불일치도 마찬가지로 컴파일에 걸리지 않는다. 이 저장소에는 `ShopRiderGuidePickupPresenceResult`로 실제 이 사고를 낸 선례가 있다. 새로 쓰거나 고친 쿼리는 **반드시 한 번 호출해 확인**한다. `infrastructure:jpa`의 `ProjectionConstructorMatchingTest`가 select 절 인자 개수와 대상 record의 public 생성자 파라미터 개수 일치를 소스 스캔으로 검증해 컴파일 게이트가 없는 부분을 보완한다.
 - **강제 수단은 ArchUnit + grep 이중**: 빌드 게이트는 모듈마다 다르다 — `web-api`·`admin-api`·`ceo-api`의 `architecture/LayerRulesTest`는 `shouldNotDependOnQuerydsl`·`shouldNotDependOnInfrastructurePersistence`를 둘 다 갖고, `batch-module`의 `architecture/LayerRulesTest`는 `shouldNotDependOnInfrastructurePersistence`만 갖는다(`shouldNotDependOnQuerydsl` 없음 — batch-module의 QueryDSL 0건은 리뷰 grep으로 지킨다). 리뷰 시 `com.querydsl`·`@QueryProjection`·`com.tastyhouse.infrastructure` grep으로 교차 확인한다. application 계층 쪽은 `application-core`의 `LayerRulesTest#shouldNotDependOnQuerydsl`·`#shouldNotDependOnInfrastructure`가 `com.tastyhouse.application` 전체(5모듈)를 막는다.
-- **`allowEmptyShould(true)`를 쓰지 않는다 (공허 통과 금지)**: 대상 클래스가 0건이어도 통과하는 규칙은 **아무것도 검사하지 않는 상태를 성공으로 보고**한다. 모든 규칙이 실제 대상을 가져야 하고, 대상이 0건이 되면 곧바로 실패해야 한다. 리포 전체에 `allowEmptyShould(true)`가 0건이다 — batch 잡 서비스 규칙도 `BatchSchedulerRulesTest#schedulerServicesExist`가 실재하는 `*SchedulerService` 8개를 세어 공허 통과를 막는다.
+- **`allowEmptyShould(true)`를 쓰지 않는다 (공허 통과 금지)**: 대상 클래스가 0건이어도 통과하는 규칙은 **아무것도 검사하지 않는 상태를 성공으로 보고**한다. 모든 규칙이 실제 대상을 가져야 하고, 대상이 0건이 되면 곧바로 실패해야 한다. 리포 전체에 `allowEmptyShould(true)`가 0건이다 — batch 잡 서비스 규칙도 `BatchSchedulerRulesTest#schedulerServicesExist`가 실재하는 `*SchedulerService` 9개를 세어 공허 통과를 막는다.
 - **application 서비스의 web 플럼빙 금지 — 앱별로 담당 규칙이 다르다**:
   - **web·admin·ceo(그리고 application 5모듈 전체)**: `application-core`의 `LayerRulesTest#applicationMustBeServletFree`가 `jakarta.servlet..`·`org.springframework.web..` 의존을 막는다. 서비스가 요청 바인딩·서블릿을 알 이유가 없다는 것이 규칙의 취지다.
-  - **batch**: `application-core`의 `BatchSchedulerRulesTest#applicationServicesShouldNotDependOnWebLayer`가 `ModuleOrigin.BATCH`(`batch-application` 출신 클래스)를 대상으로 web *플럼빙*(`org.springframework.web.bind..`·`org.springframework.web.servlet..`·`org.springframework.http..`·`jakarta.servlet..`)을 막는다. 잡 서비스는 HTTP 전송 방식을 알지 않는다. batch는 커맨드/쿼리 분리 대신 잡 본문을 `*SchedulerService`에 담으며, 실재하는 잡 서비스(`region`·`grade`·`payment`·`product`·`productsoldout`·`rank`·`reviewblind`·`search` 8개 잡)가 이 규칙의 대상이다.
+  - **batch**: `application-core`의 `BatchSchedulerRulesTest#applicationServicesShouldNotDependOnWebLayer`가 `ModuleOrigin.BATCH`(`batch-application` 출신 클래스)를 대상으로 web *플럼빙*(`org.springframework.web.bind..`·`org.springframework.web.servlet..`·`org.springframework.http..`·`jakarta.servlet..`)을 막는다. 잡 서비스는 HTTP 전송 방식을 알지 않는다. batch는 커맨드/쿼리 분리 대신 잡 본문을 `*SchedulerService`에 담으며, 실재하는 잡 서비스(`region`·`grade`·`order`·`payment`·`product`·`productsoldout`·`rank`·`reviewblind`·`search` 9개 잡)가 이 규칙의 대상이다.
   - 패키지(`..application..`)만으로 대상을 잡으면 대상이 사라졌을 때 공허 통과하므로, 모듈 출신(`ModuleOrigin`)과 실재 개수 테스트로 대상을 고정한다.
 - **`MultipartFile`은 예외로 허용한다**: `applicationMustBeServletFree`는 `org.springframework.web.multipart..`를 차단 대상에서 뺀다 — 파일 업로드에서 업로드 자체를 받는 경계 타입이라 `ceo-application`의 업로드 서비스(`file/service/FileOwnerUploadService` 등)가 정당하게 파라미터로 사용하며, 이를 금지하려면 업로드 흐름 자체를 재설계해야 한다.
 
@@ -1778,7 +1778,7 @@ reference 구현: `infrastructure/jpa/src/test/.../architecture/LayerRulesTest`.
 | `batch-module/.../architecture/LayerRulesTest` | `@Scheduled` 트리거 |
 | `infrastructure/jpa/.../architecture/LayerRulesTest` | infra 계층 방향(위 절) |
 | `domain/.../architecture/{DomainPurityTest,ContextBoundaryTest}` | 프레임워크 순수성 · 컨텍스트 수평 경계 |
-| `application-core/.../architecture/RuleAnchorTest` | 공허 통과 검출(아래) — **앱별 하한**을 유지해 한 앱이 통째로 사라지는 것을 잡는다. `commandServicesExist`(≥313)·`queryServicesExist`(≥267)는 `UseCaseServices` 술어로 센다. `moduleUseCaseCounts` web ≥184 · admin ≥207 · ceo ≥189 · batch =8 · core =0, `inboundPortsExist` ≥891 |
+| `application-core/.../architecture/RuleAnchorTest` | 공허 통과 검출(아래) — **앱별 하한**을 유지해 한 앱이 통째로 사라지는 것을 잡는다. `commandServicesExist`(≥313)·`queryServicesExist`(≥267)는 `UseCaseServices` 술어로 센다. `moduleUseCaseCounts` web ≥184 · admin ≥207 · ceo ≥189 · batch =10 · core =0, `inboundPortsExist` ≥891 |
 
 **계층을 모듈로 분리했기에 표현 가능한 규칙** — 한 모듈에 두 계층이 함께 있으면 컨트롤러가 정당하게 서블릿 타입을 쓰므로 모듈 전역 금지를 걸 수 없다:
 
@@ -1811,7 +1811,7 @@ reference 구현: `infrastructure/jpa/src/test/.../architecture/LayerRulesTest`.
 
 ## application 서비스 CQRS 분리 규칙 (`{도메인}CommandService`/`{도메인}QueryService`)
 
-**유스케이스 하나 = 포트 하나 = 서비스 하나다.** 제목의 `{도메인}CommandService`/`{도메인}QueryService`는 다른 문서가 이 앵커를 링크해 남겨 둔 이름이다 — 지금은 도메인당 서비스 한 쌍이 아니라 연산마다 서비스가 하나다([결정 0043](application-core/AGENTS.md#decision-0043)). batch의 `*SchedulerService` 8개도 UseCase 1개 = 서비스 1개다.
+**유스케이스 하나 = 포트 하나 = 서비스 하나다.** 제목의 `{도메인}CommandService`/`{도메인}QueryService`는 다른 문서가 이 앵커를 링크해 남겨 둔 이름이다 — 지금은 도메인당 서비스 한 쌍이 아니라 연산마다 서비스가 하나다([결정 0043](application-core/AGENTS.md#decision-0043)). batch의 `*SchedulerService` 9개도 UseCase 1개 = 서비스 1개다.
 
 | 항목 | 규칙 |
 |---|---|
@@ -1822,7 +1822,7 @@ reference 구현: `infrastructure/jpa/src/test/.../architecture/LayerRulesTest`.
 | 공유 헬퍼 | 한 연산 전용이면 그 서비스로, 순수 변환이면 대상 record의 `from(...)`(예: `PaymentViewResult.from(PaymentResult)`), 포트가 필요하면 같은 패키지의 `{도메인}{명사}Reader` |
 | 가드 — 판별 술어 | testFixtures `com.tastyhouse.architecture.UseCaseServices` — `isUseCaseService`(`..service..`의 비인터페이스 + `port.in` 인터페이스 구현 + batch 출처 제외) / `isQueryService`(구현 포트명이 `QueryUseCase`로 끝남) / `isCommandService`(나머지). `commandServicesShouldNotDependOnQueryPorts`·`queryServicesShouldNotDependOnWritePorts`·`commandServicesShouldNotDependOnRequestRecords`가 `commands()`/`queries()`로 대상을 고른다 |
 | 가드 — 1:1 강제 | application `LayerRulesTest`: `useCaseServicesShouldImplementExactlyOneUseCase`(`port.in` 인터페이스 정확히 1개 구현) · `useCasesShouldDeclareSingleOperation`(web·admin·ceo 출처 `port.in` `*UseCase`는 추상 메서드 1개 — 오버로드도 금지) · `useCaseServiceNameShouldMatchPort`(서비스명 = 포트명의 `UseCase`→`Service`) · `useCaseServicesShouldHaveSinglePublicOperation`(생성자를 뺀 public 메서드 1개). 대상 하한 580 |
-| 가드 — anchor(`RuleAnchorTest`) | 술어 기반 `commandServicesExist` ≥313 · `queryServicesExist` ≥267, `moduleUseCaseCounts` web ≥184 · admin ≥207 · ceo ≥189 · batch =8 · core =0, `inboundPortsExist` ≥891 |
+| 가드 — anchor(`RuleAnchorTest`) | 술어 기반 `commandServicesExist` ≥313 · `queryServicesExist` ≥267, `moduleUseCaseCounts` web ≥184 · admin ≥207 · ceo ≥189 · batch =10 · core =0, `inboundPortsExist` ≥891 |
 
 - **도메인 서비스는 명사형, 유스케이스 서비스는 동사형이다** — `PaymentConfirmationService`(도메인) vs `PgPaymentConfirmService`(유스케이스).
 - **오버로드는 이름으로 나눈다** — 소유자 검증 조회와 식별자만으로의 조회 → `ReservationDetailQueryUseCase`/`ReservationDetailByIdQueryUseCase`.

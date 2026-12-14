@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import com.tastyhouse.domain.order.vo.OrderId;
 import com.tastyhouse.domain.payment.model.PaymentStatus;
 import com.tastyhouse.domain.payment.vo.PaymentId;
 
@@ -67,6 +68,32 @@ class PaymentPersistenceAdapterTest {
         when(idQuery.fetchOne()).thenReturn(null);
 
         assertThat(adapter.findByPgOrderIdForUpdate("pg-order-1")).isEmpty();
+        verify(queryFactory, never()).selectFrom(paymentJpaEntity);
+    }
+
+    @Test
+    @DisplayName("주문 id 잠금 조회는 결제 id를 잠금 없이 찾은 뒤 그 PK 행만 PESSIMISTIC_WRITE로 잠가 읽는다")
+    void locksPaymentRowByPrimaryKeyForOrder() {
+        when(idQuery.fetchOne()).thenReturn(200L);
+        when(entityQuery.fetchOne()).thenReturn(null);
+
+        adapter.findByOrderIdForUpdate(OrderId.of(100L));
+
+        var ordered = inOrder(idQuery, entityQuery);
+        ordered.verify(idQuery).fetchOne();
+        ordered.verify(entityQuery).setLockMode(LockModeType.PESSIMISTIC_WRITE);
+        ordered.verify(entityQuery).fetchOne();
+        verify(idQuery).where(paymentJpaEntity.orderId.eq(100L));
+        verify(idQuery, never()).setLockMode(any(LockModeType.class));
+        verify(entityQuery).where(paymentJpaEntity.id.eq(200L));
+    }
+
+    @Test
+    @DisplayName("주문에 결제가 없으면 잠금 조회 없이 빈 Optional을 돌려준다(없는 키에 gap lock을 걸지 않는다)")
+    void returnsEmptyWithoutLockingWhenOrderHasNoPayment() {
+        when(idQuery.fetchOne()).thenReturn(null);
+
+        assertThat(adapter.findByOrderIdForUpdate(OrderId.of(100L))).isEmpty();
         verify(queryFactory, never()).selectFrom(paymentJpaEntity);
     }
 

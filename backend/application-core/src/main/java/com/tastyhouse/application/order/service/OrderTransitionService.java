@@ -34,8 +34,20 @@ public class OrderTransitionService {
         return order;
     }
 
+    public Order loadForUpdate(OrderId orderId) {
+        return orderLoadPort.findByIdIncludingDeletedForUpdate(orderId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.ORDER_NOT_FOUND));
+    }
+
     public Order loadOwnedBy(OrderId orderId, MemberId memberId, ApplicationErrorCode accessDeniedCode) {
-        Order order = load(orderId);
+        return requireOwner(load(orderId), memberId, accessDeniedCode);
+    }
+
+    public Order loadOwnedByForUpdate(OrderId orderId, MemberId memberId, ApplicationErrorCode accessDeniedCode) {
+        return requireOwner(loadForUpdate(orderId), memberId, accessDeniedCode);
+    }
+
+    private Order requireOwner(Order order, MemberId memberId, ApplicationErrorCode accessDeniedCode) {
         if (!order.getMemberId().equals(memberId)) {
             throw new ApplicationException(accessDeniedCode);
         }

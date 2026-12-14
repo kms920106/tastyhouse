@@ -66,6 +66,11 @@ public class MemberCoupon {
         this.usedAt = LocalDateTime.now();
     }
 
+    public void restore() {
+        this.used = false;
+        this.usedAt = null;
+    }
+
     public boolean isExpired() {
         return expiredAt != null && LocalDateTime.now().isAfter(expiredAt);
     }
