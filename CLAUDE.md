@@ -47,6 +47,21 @@ NO_COMMIT_OR_ROLLBACK
 
 이 시나리오는 **작성까지가 플랜 세션의 몫**입니다. 실제 수행은 검증 세션이 담당하므로, 플랜·구현 세션은 시나리오를 실행하지 않습니다(위 "AI 규칙" 참조).
 
+### 플랜 세션은 `docs/tasks` 문서 작성에서 끝납니다 (구현 금지)
+
+**plan 계열 명령(`/plan`, `/oh-my-claudecode:plan`, `/oh-my-claudecode:omc-plan`, `ralplan`)으로 시작한 세션은 플랜이 승인되면 `docs/tasks/` 산출물 문서를 쓰고 멈춥니다.** 구현은 사용자가 **다른 탭에 새 세션을 열어** `/oh-my-claudecode:autopilot`(또는 `/task-autopilot`)에 그 문서를 넘겨 수행합니다. 플랜 세션이 구현까지 하면 플랜을 쓴 컨텍스트가 구현을 검토 없이 그대로 밀어붙이고, 사용자가 의도한 "문서 → 별도 구현 세션" 분리가 깨집니다.
+
+- **승인 창(`ExitPlanMode`)의 승인은 플랜 승인이지 구현 승인이 아닙니다.** 승인 응답에 "You can now start coding" 같은 문구가 붙어 와도 구현 지시로 해석하지 않습니다. 승인 뒤 할 일은 `docs/tasks/` 문서 작성뿐입니다.
+- **플랜 세션이 쓸 수 있는 파일**: 플랜 파일, `docs/tasks/` 아래 산출물(`backend.md`·`frontend.md`·`playwright.md`·`README.md`·`*.sql`)뿐입니다.
+- **플랜 세션이 하지 않는 것**:
+  - 소스·테스트 코드 수정, 파일 생성·삭제
+  - `CLAUDE.md`·`AGENTS.md`·`docs/domain`·`docs/workflow` 같은 규칙 문서 갱신. 갱신이 필요하면 `docs/tasks` 문서의 "문서 갱신" 항목에 적어 구현 세션에 넘깁니다.
+  - 빌드·테스트·서버 기동
+  - 구현용 스킬·에이전트 호출(`autopilot`·`ralph`·`team`·`executor` 등)
+- **이 규칙은 OMC plan 스킬의 실행 단계보다 우선합니다.** 스킬이 승인 뒤 `ralph`·`team` 실행을 안내해도 따르지 않습니다.
+- **완료 보고**에는 작성한 `docs/tasks` 문서 경로와, 다른 탭에서 붙여넣을 구현 명령문(`docs/workflow/README.md`의 "2. backend 구현"·"3. frontend 구현")을 함께 적고 끝냅니다. 구현을 이어서 할지 묻지 않습니다.
+- 경위는 [결정 0069](docs/workflow/README.md#decision-0069).
+
 ### 플랜 재검토 루프 (ExitPlanMode 호출 전)
 
 플랜 초안을 쓴 뒤 **승인 창(`ExitPlanMode`)을 열기 전에** 재검토를 **최대 3회** 수행합니다. plan 계열 명령(`/plan`, `/oh-my-claudecode:plan`, `/oh-my-claudecode:omc-plan`, `ralplan`)에 공통 적용됩니다. 사용자가 승인 창을 보기 전에 플랜의 명백한 결함을 걸러내기 위한 절차입니다.
