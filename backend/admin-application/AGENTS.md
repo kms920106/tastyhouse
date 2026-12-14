@@ -6,6 +6,7 @@
 
 - admin 전용 `@Service`/`@Component` 빈 — 유스케이스당 서비스 1개(`{도메인}{동작}Service`/`{도메인}{관점}QueryService`, 예: `notice/service/NoticeUpdateService`·`notice/service/NoticeManagementListQueryService`)와 admin만 쓰는 도메인 서비스. `{도메인}CommandService`/`{도메인}QueryService` 쌍은 없다(규칙 정본은 `backend/CLAUDE.md`의 "application 서비스 CQRS 분리 규칙" 절, 경위는 [결정 0043](../application-core/AGENTS.md#decision-0043))
 - UseCase 인터페이스와 Command record(`<ctx>/port/in/`)
+- 주문 상태 변경 `order/service/OrderManagementStatusChangeService`는 `CANCELLED`를 결제 취소 UseCase `payment/service/PaymentManagementCancelService`(코어 `PaymentCancellationProcessor#cancelByAdmin`에 위임)로, 그 밖의 상태를 `order/service/OrderManagementStatusTransitionService`로 보낸다. 앞의 둘은 PG 왕복을 감싸므로 `@Transactional`을 달지 않는다(규칙 정본은 `backend/application-core/AGENTS.md`의 "PG·외부 왕복은 트랜잭션 밖에 둔다" 절, 도메인 규칙은 `docs/domain/order.md`의 관리자 주문 관리 절).
 - admin 전용 SPI 포트는 현재 없다. 읽기 계약을 포함한 `port.out` 계약은 전부 코어에 있다.
 - 자바 패키지는 코어와 같은 `com.tastyhouse.application.<ctx>..`다(split package). 클래스를 코어와 이 모듈 사이로 옮겨도 import는 바뀌지 않는다.
 

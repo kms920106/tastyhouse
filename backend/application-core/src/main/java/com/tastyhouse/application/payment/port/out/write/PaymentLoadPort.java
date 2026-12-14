@@ -19,6 +19,8 @@ public interface PaymentLoadPort {
 
     Optional<Payment> findByPgOrderIdForUpdate(String pgOrderId);
 
+    Optional<Payment> findByOrderId(OrderId orderId);
+
     Optional<Payment> findByOrderIdForUpdate(OrderId orderId);
 
     boolean existsByOrderId(OrderId orderId);

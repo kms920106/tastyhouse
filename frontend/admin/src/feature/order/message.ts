@@ -10,6 +10,10 @@ export const ORDER_MESSAGE = {
   STATUS_UPDATE_SUCCESS: "주문 상태를 변경했습니다.",
   DELETE_SUCCESS: "주문을 삭제했습니다.",
 
+  // 상태 변경 다이얼로그 경고
+  CANCEL_WARNING:
+    "취소하면 결제가 취소(카드 환불)되고 사용한 쿠폰·포인트가 돌려지며 적립 포인트는 회수됩니다. 되돌릴 수 없습니다.",
+
   // 에러 폴백
   STATUS_UPDATE_FAILED: "주문 상태 변경 중 오류가 발생했습니다.",
   DELETE_FAILED: "주문 삭제 중 오류가 발생했습니다.",

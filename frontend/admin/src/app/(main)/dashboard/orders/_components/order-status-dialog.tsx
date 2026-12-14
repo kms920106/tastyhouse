@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { toast } from "sonner";
 
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -27,12 +28,16 @@ interface OrderStatusDialogProps {
 export function OrderStatusDialog({ order, onOpenChange }: OrderStatusDialogProps) {
   const [isPending, startTransition] = React.useTransition();
   const [status, setStatus] = React.useState<OrderStatus>(order?.orderStatus ?? "PENDING");
+  const [syncedOrder, setSyncedOrder] = React.useState(order);
 
-  React.useEffect(() => {
+  if (order !== syncedOrder) {
+    setSyncedOrder(order);
     if (order) {
       setStatus(order.orderStatus);
     }
-  }, [order]);
+  }
+
+  const isCancelling = status === "CANCELLED" && order?.orderStatus !== "CANCELLED";
 
   function handleSave() {
     if (!order) return;
@@ -53,7 +58,7 @@ export function OrderStatusDialog({ order, onOpenChange }: OrderStatusDialogProp
         <AlertDialogHeader>
           <AlertDialogTitle>주문 상태를 변경하시겠습니까?</AlertDialogTitle>
           <AlertDialogDescription>
-            {order ? `"${order.orderNumber}" 주문의 상태를 변경합니다. 상태 전이 검증 없이 즉시 반영됩니다.` : ""}
+            {order ? `"${order.orderNumber}" 주문의 상태를 변경합니다. 허용된 단계로만 바꿀 수 있습니다.` : ""}
           </AlertDialogDescription>
         </AlertDialogHeader>
 
@@ -72,12 +77,23 @@ export function OrderStatusDialog({ order, onOpenChange }: OrderStatusDialogProp
           </SelectContent>
         </Select>
 
+        {isCancelling ? (
+          <Alert variant="destructive">
+            <AlertDescription>{ORDER_MESSAGE.CANCEL_WARNING}</AlertDescription>
+          </Alert>
+        ) : null}
+
         <AlertDialogFooter>
           <Button type="button" variant="outline" disabled={isPending} onClick={() => onOpenChange(false)}>
             취소
           </Button>
-          <Button type="button" onClick={handleSave} disabled={isPending}>
-            {isPending ? "처리 중..." : "저장"}
+          <Button
+            type="button"
+            variant={isCancelling ? "destructive" : "default"}
+            onClick={handleSave}
+            disabled={isPending}
+          >
+            {isPending ? "처리 중..." : isCancelling ? "주문 취소" : "저장"}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

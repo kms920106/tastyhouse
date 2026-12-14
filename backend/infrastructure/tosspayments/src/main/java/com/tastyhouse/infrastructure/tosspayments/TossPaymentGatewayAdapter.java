@@ -26,6 +26,7 @@ class TossPaymentGatewayAdapter implements PgProviderGatewayPort {
     private static final String ALREADY_PROCESSED_PAYMENT = "ALREADY_PROCESSED_PAYMENT";
     private static final String ALREADY_CANCELED_PAYMENT = "ALREADY_CANCELED_PAYMENT";
     private static final String NOT_FOUND_PAYMENT = "NOT_FOUND_PAYMENT";
+    private static final String FORBIDDEN_CONSECUTIVE_REQUEST = "FORBIDDEN_CONSECUTIVE_REQUEST";
     private static final String ORDER_ID_MISMATCH = "ORDER_ID_MISMATCH";
     private static final String PAYMENT_MISMATCH = "PAYMENT_MISMATCH";
 
@@ -162,6 +163,9 @@ class TossPaymentGatewayAdapter implements PgProviderGatewayPort {
         if (NOT_FOUND_PAYMENT.equals(errorCode)) {
             return PgCancelFailure.NOT_FOUND;
         }
+        if (FORBIDDEN_CONSECUTIVE_REQUEST.equals(errorCode)) {
+            return PgCancelFailure.CONCURRENT_REQUEST;
+        }
         if (isUnknownOutcome(errorCode)) {
             return PgCancelFailure.UNKNOWN;
         }
@@ -181,8 +185,8 @@ class TossPaymentGatewayAdapter implements PgProviderGatewayPort {
 
         if (response.isError()) {
             PgCancelFailure failure = toCancelFailure(response.getCode());
-            if (failure == PgCancelFailure.ALREADY_CANCELED) {
-                log.warn("Toss cancel already canceled. pgTid: {}, errorCode: {}, msg: {}",
+            if (failure == PgCancelFailure.ALREADY_CANCELED || failure == PgCancelFailure.CONCURRENT_REQUEST) {
+                log.warn("Toss cancel not applied by this request. pgTid: {}, errorCode: {}, msg: {}",
                     pgTid, response.getCode(), response.getMessage());
             } else {
                 log.error("Toss cancel failed. pgTid: {}, errorCode: {}, msg: {}, failure: {}",

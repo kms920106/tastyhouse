@@ -9,6 +9,7 @@ dependencies {
     runtimeOnly project(':infrastructure:mybatis')
     runtimeOnly project(':infrastructure:redis')
     runtimeOnly project(':infrastructure:file-storage')
+    runtimeOnly project(':infrastructure:pg')
     runtimeOnly project(':logging-module')
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'

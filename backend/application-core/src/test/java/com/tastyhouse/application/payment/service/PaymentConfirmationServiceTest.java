@@ -733,6 +733,11 @@ class PaymentConfirmationServiceTest {
         }
 
         @Override
+        public Optional<Payment> findByOrderId(OrderId orderId) {
+            return Optional.of(stored);
+        }
+
+        @Override
         public Optional<Payment> findByOrderIdForUpdate(OrderId orderId) {
             lockedLoadCount++;
             return Optional.of(stored);

@@ -369,6 +369,17 @@ class TossPaymentGatewayAdapterTest {
     }
 
     @Test
+    @DisplayName("취소의 403 FORBIDDEN_CONSECUTIVE_REQUEST는 같은 결제의 다른 취소가 처리 중이라는 뜻이므로 CONCURRENT_REQUEST로 번역하고 WARN만 남긴다")
+    void cancelConsecutiveRequestIsTranslated() {
+        PgCancelResult result = cancelWithTossError(HttpStatus.FORBIDDEN, "FORBIDDEN_CONSECUTIVE_REQUEST");
+
+        assertThat(result.success()).isFalse();
+        assertThat(result.failure()).isEqualTo(PgCancelFailure.CONCURRENT_REQUEST);
+        assertThat(result.errorCode()).isEqualTo("FORBIDDEN_CONSECUTIVE_REQUEST");
+        assertThat(adapterLogLevels()).containsExactly(Level.WARN);
+    }
+
+    @Test
     @DisplayName("취소의 그 밖의 토스 JSON 4xx는 REJECTED로 번역한다")
     void cancelOtherErrorIsRejected() {
         PgCancelResult result = cancelWithTossError(HttpStatus.FORBIDDEN, "NOT_CANCELABLE_PAYMENT");

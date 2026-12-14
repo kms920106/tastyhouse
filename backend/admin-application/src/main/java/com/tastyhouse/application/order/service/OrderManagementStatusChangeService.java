@@ -1,27 +1,35 @@
 package com.tastyhouse.application.order.service;
 
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.tastyhouse.domain.order.model.OrderStatus;
-import com.tastyhouse.domain.order.vo.OrderId;
 import com.tastyhouse.application.order.port.in.OrderManagementStatusChangeUseCase;
+import com.tastyhouse.application.order.port.in.OrderManagementStatusTransitionUseCase;
 import com.tastyhouse.application.order.port.in.OrderStatusChangeCommand;
+import com.tastyhouse.application.payment.port.in.PaymentManagementCancelCommand;
+import com.tastyhouse.application.payment.port.in.PaymentManagementCancelUseCase;
 
 @Service
-@Transactional
 class OrderManagementStatusChangeService implements OrderManagementStatusChangeUseCase {
 
-    private final OrderTransitionService orderTransitionService;
+    private final OrderManagementStatusTransitionUseCase orderManagementStatusTransitionUseCase;
+    private final PaymentManagementCancelUseCase paymentManagementCancelUseCase;
 
-    public OrderManagementStatusChangeService(OrderTransitionService orderTransitionService) {
-        this.orderTransitionService = orderTransitionService;
+    public OrderManagementStatusChangeService(
+        OrderManagementStatusTransitionUseCase orderManagementStatusTransitionUseCase,
+        PaymentManagementCancelUseCase paymentManagementCancelUseCase
+    ) {
+        this.orderManagementStatusTransitionUseCase = orderManagementStatusTransitionUseCase;
+        this.paymentManagementCancelUseCase = paymentManagementCancelUseCase;
     }
 
     @Override
     public void changeStatus(OrderStatusChangeCommand command) {
-        OrderId orderId = OrderId.of(command.orderId());
-        OrderStatus orderStatus = OrderStatus.from(command.status());
-        orderTransitionService.changeStatus(orderId, orderStatus);
+        if (OrderStatus.from(command.status()) == OrderStatus.CANCELLED) {
+            PaymentManagementCancelCommand cancelCommand = PaymentManagementCancelCommand.of(command.orderId());
+            paymentManagementCancelUseCase.cancelByOrder(cancelCommand);
+            return;
+        }
+        orderManagementStatusTransitionUseCase.changeStatus(command);
     }
 }

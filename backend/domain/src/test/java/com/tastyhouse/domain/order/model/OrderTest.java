@@ -187,6 +187,37 @@ class OrderTest {
     }
 
     @Test
+    @DisplayName("취소 가능 판정: 접수·확인 상태는 통과하고 상태를 바꾸지 않는다")
+    void validateCancellable_passesWithoutChangingStatus() {
+        for (OrderStatus status : new OrderStatus[] {OrderStatus.PENDING, OrderStatus.CONFIRMED}) {
+            Order order = orderWithStatus(status);
+
+            order.validateCancellable();
+
+            assertThat(order.getOrderStatus()).isEqualTo(status);
+        }
+    }
+
+    @Test
+    @DisplayName("취소 가능 판정: 준비 중·완료·취소 상태는 취소와 같은 사유별 에러 코드를 던진다")
+    void validateCancellable_rejectedWithStatusSpecificErrorCode() {
+        assertThatThrownBy(() -> orderWithStatus(OrderStatus.PREPARING).validateCancellable())
+            .isInstanceOf(BusinessException.class)
+            .extracting("errorCode")
+            .isEqualTo(DomainErrorCode.ORDER_ALREADY_PREPARING);
+
+        assertThatThrownBy(() -> orderWithStatus(OrderStatus.COMPLETED).validateCancellable())
+            .isInstanceOf(BusinessException.class)
+            .extracting("errorCode")
+            .isEqualTo(DomainErrorCode.ORDER_ALREADY_COMPLETED);
+
+        assertThatThrownBy(() -> orderWithStatus(OrderStatus.CANCELLED).validateCancellable())
+            .isInstanceOf(BusinessException.class)
+            .extracting("errorCode")
+            .isEqualTo(DomainErrorCode.ORDER_ALREADY_CANCELLED);
+    }
+
+    @Test
     @DisplayName("reconstitute는 전이 가드를 태우지 않는다(DB에 어떤 상태가 있어도 로드 가능)")
     void reconstitute_bypassesTransitionGuard() {
         for (OrderStatus status : OrderStatus.values()) {

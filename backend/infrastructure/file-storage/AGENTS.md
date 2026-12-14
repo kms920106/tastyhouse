@@ -26,7 +26,7 @@ backend/infrastructure/file-storage/
 
 `compileJava`는 NO-SOURCE로 넘어가고 jar에는 yml만 실린다(비어 있지 않으므로 리소스 로딩에 문제없음).
 
-**전이 메커니즘**: `runtimeOnly`는 `runtimeElements` 변형에 포함되므로, 이 모듈을 `runtimeOnly`로 의존하는 앱의 `runtimeClasspath`에 firebase가 전이로 실린다. compileClasspath에는 둘 다 나타나지 않는다(헥사고날 강제 유지). **코어(`infrastructure:restclient`)는 이 경로로 실리지 않는다** — 파일 저장만 쓰는 admin-api·ceo-api의 런타임 클래스패스에서는 코어 모듈이 빠진다(webflux는 애초에 리포 전체에서 제거돼 있다). web·batch는 다른 어댑터 모듈을 경유해 코어를 계속 받는다.
+**전이 메커니즘**: `runtimeOnly`는 `runtimeElements` 변형에 포함되므로, 이 모듈을 `runtimeOnly`로 의존하는 앱의 `runtimeClasspath`에 firebase가 전이로 실린다. compileClasspath에는 둘 다 나타나지 않는다(헥사고날 강제 유지). **코어(`infrastructure:restclient`)는 이 경로로 실리지 않는다** — 파일 저장만 쓰는 ceo-api의 런타임 클래스패스에서는 코어 모듈이 빠진다(webflux는 애초에 리포 전체에서 제거돼 있다). web·admin·batch는 다른 어댑터 모듈(admin은 `infrastructure:pg`)을 경유해 코어를 받는다.
 
 **중첩 `spring.config.import`**: `application-file-storage.yml`이 다시 `classpath:application-firebase.yml`을 import 한다. config data 파일 안에서 동작하며, `classpath:` 리소스는 다른 jar(firebase)에 있어도 해석된다(분리 전 허브 `application-external.yml`이 같은 방식으로 6개를 import했던 선례). `application-firebase.yml`의 configtree import(`optional:configtree:${SECRETS_DIR}/`)는 그대로 firebase 모듈이 소유한다.
 

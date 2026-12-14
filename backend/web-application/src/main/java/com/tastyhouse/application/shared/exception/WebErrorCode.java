@@ -26,7 +26,6 @@ public enum WebErrorCode implements ApplicationErrorCodeSpec {
     PAYMENT_REFUND_NOT_FOUND(404, "PAYMENT_REFUND_NOT_FOUND", "환불 정보를 찾을 수 없습니다."),
     PAYMENT_APPROVAL_FAILED(400, "PAYMENT_APPROVAL_FAILED", "결제 승인에 실패했습니다."),
     PAYMENT_APPROVAL_UNCONFIRMED(503, "PAYMENT_APPROVAL_UNCONFIRMED", "결제 결과를 확인하고 있습니다. 잠시 후 주문 내역을 확인해 주세요."),
-    PAYMENT_CANCEL_UNCONFIRMED(409, "PAYMENT_CANCEL_UNCONFIRMED", "결제 결과를 확인하고 있어 지금은 취소할 수 없습니다. 잠시 후 다시 시도해 주세요."),
     PAYMENT_REFUND_AMOUNT_EXCEEDED(400, "PAYMENT_REFUND_AMOUNT_EXCEEDED", "환불 금액이 결제 금액을 초과할 수 없습니다."),
     PAYMENT_NOT_COMPLETED(400, "PAYMENT_NOT_COMPLETED", "완료된 결제만 환불할 수 있습니다."),
     PAYMENT_REFUND_ORDER_STATUS_INVALID(400, "PAYMENT_REFUND_ORDER_STATUS_INVALID", "조리가 시작되었거나 완료된 주문만 환불을 요청할 수 있습니다."),

@@ -17,7 +17,7 @@
 ## Key Files
 | File | Description |
 |------|-------------|
-| `build.gradle` | web + springdoc 의존. **`application`**·`security-module`·`api-common-module`을 `implementation`으로 참조하고, `infrastructure:persistence`·`infrastructure:file-storage`·`infrastructure:redis`·`logging-module`은 **`runtimeOnly`**다(앱 `ModuleScanConfig`가 패키지 문자열로 스캔하므로 앱이 그 모듈의 클래스를 컴파일 타임에 볼 필요가 없다). 외부 연동은 **파일 저장 스타터 `infrastructure:file-storage` 하나뿐**이며(스타터가 싣는 벤더는 `firebase` 하나다), OAuth·결제·메일/SMS 어댑터는 web-api 전용이라 이 모듈에 오지 않는다. QueryDSL 의존은 없다 |
+| `build.gradle` | web + springdoc 의존. **`application`**·`security-module`·`api-common-module`을 `implementation`으로 참조하고, `infrastructure:persistence`·`infrastructure:file-storage`·`infrastructure:redis`·`logging-module`은 **`runtimeOnly`**다(앱 `ModuleScanConfig`가 패키지 문자열로 스캔하므로 앱이 그 모듈의 클래스를 컴파일 타임에 볼 필요가 없다). 외부 연동은 **파일 저장 스타터 `infrastructure:file-storage` 하나뿐**이며(스타터가 싣는 벤더는 `firebase` 하나다), 결제는 PG 채널 스타터 `infrastructure:pg`(`runtimeOnly`)로 받는다 — 관리자 주문 취소가 PG 환불을 하기 때문이다. OAuth·메일/SMS 어댑터는 web-api 전용이라 이 모듈에 오지 않는다. QueryDSL 의존은 없다 |
 | `src/main/resources/` | 관리자 앱 환경 설정 |
 
 ## Subdirectories
@@ -79,7 +79,8 @@
 - `application` (implementation) — 코어(공유 도메인 서비스·`port.out` 계약·리스너).
 - `admin-application` (implementation, 앱 마커 제거로 추가) — admin 전용 UseCase 인바운드 포트(컨트롤러가 주입)·Command·서비스. **다른 앱의 application 모듈을 추가하지 않는다** — 필터 없는 스캔이라 그 앱의 빈이 전부 뜬다(`ApplicationModuleClasspathTest`가 막는다)
 - `infrastructure:persistence` (**`runtimeOnly`**): 소스 import는 0건이고, 부트스트랩의 컴파일 타임 참조도 없다. 부트스트랩 `ModuleScanConfig`의 `"com.tastyhouse.infrastructure"` 문자열 스캔이 등록하므로 `runtimeOnly`가 그대로 유지된다. 은닉은 의존 스코프가 아니라 ArchUnit(`LayerRulesTest`)이 담당하고, 컴파일 타임 은닉도 `runtimeOnly`가 실제로 보장한다
-- `infrastructure:file-storage` — 파일 저장 스타터. `infrastructure:firebase`(`application`의 포트 `FileStoragePort`(`application.file.port.out`) 구현 — 파일 업로드)를 묶어 전이로 공급하므로 **앱은 벤더 모듈을 직접 선언하지 않는다**. 코어 `infrastructure:restclient`(`RestClient.Builder` customizer만 — 예외·에러코드는 갖지 않는다. 에러코드는 던지는 모듈이 소유)는 파일 저장 SPI가 삭제된 뒤 스타터의 조립 대상에서 빠져 **이 앱의 `runtimeClasspath`에 없다**(webflux는 리포 전체에서 제거됐다). **OAuth·결제·메시징 모듈은 의존하지 않는다** — 관리자 화면에는 소셜 로그인·PG 결제·메일/SMS 발송 유스케이스가 없다
+- `infrastructure:file-storage` — 파일 저장 스타터. `infrastructure:firebase`(`application`의 포트 `FileStoragePort`(`application.file.port.out`) 구현 — 파일 업로드)를 묶어 전이로 공급하므로 **앱은 벤더 모듈을 직접 선언하지 않는다**. 코어 `infrastructure:restclient`(`RestClient.Builder` customizer만 — 예외·에러코드는 갖지 않는다. 에러코드는 던지는 모듈이 소유)는 파일 저장 SPI가 삭제된 뒤 스타터의 조립 대상에서 빠져 **이 앱의 `runtimeClasspath`에 없다**(webflux는 리포 전체에서 제거됐다). **OAuth·메시징 모듈은 의존하지 않는다** — 관리자 화면에는 소셜 로그인·메일/SMS 발송 유스케이스가 없다
+- `infrastructure:pg` (**runtimeOnly**) — 결제 PG 채널 스타터(벤더 `tosspayments`). 관리자가 주문 상태를 `CANCELLED`로 바꾸면 코어 `PaymentCancellationProcessor#cancelByAdmin`이 PG 환불까지 하므로 필요하다. 이 의존으로 `infrastructure:restclient`도 전이로 실린다. 설정은 `application.yml`의 `classpath:application-pg.yml` import이고, 운영 환경에 `TOSS_SECRET_KEY`가 있어야 관리자 취소의 PG 호출이 성공한다
 - `logging-module`, `security-module`
 - `infrastructure:redis` (**runtimeOnly**) — rate limit 카운터와 `StringRedisTemplate` 빈. 부트스트랩 `ModuleScanConfig`의 `com.tastyhouse.infrastructure` 스캔으로 등록되며 `@Import`하지 않는다(설정 클래스는 `RedisModuleConfig`)
 - `api-common-module` — `ApiResponse`·`PaginationResponse`·`PageRequest`·`FileService`·공용 `GlobalExceptionHandler`

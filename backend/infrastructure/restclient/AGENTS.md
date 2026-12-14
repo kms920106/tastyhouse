@@ -41,7 +41,7 @@ com.tastyhouse.infrastructure.restclient/
 └── HttpRequestFactories.java     public static ClientHttpRequestFactory withTimeouts(Duration connect, Duration read) — SimpleClientHttpRequestFactory(HttpURLConnection) 기반, 이 저장소에서 타임아웃 있는 요청 팩토리를 만드는 유일한 지점
 ```
 
-**이 모듈에는 `exception/` 패키지도, 진입 설정 클래스도 없다.** 이 모듈이 실린 앱(web·batch — 벤더 경유 전이)의 `ModuleScanConfig`가 `com.tastyhouse.infrastructure`를 스캔해 `RestClientConfig`를 등록한다(등록할 Properties record는 없다). 어느 앱에 어떤 벤더 빈이 뜨는지는 **모듈 경계(= 의존 선언)**가 정한다([결정 0038](../../AGENTS.md#decision-0038)).
+**이 모듈에는 `exception/` 패키지도, 진입 설정 클래스도 없다.** 이 모듈이 실린 앱(web·admin·batch — 벤더 경유 전이)의 `ModuleScanConfig`가 `com.tastyhouse.infrastructure`를 스캔해 `RestClientConfig`를 등록한다(등록할 Properties record는 없다). 어느 앱에 어떤 벤더 빈이 뜨는지는 **모듈 경계(= 의존 선언)**가 정한다([결정 0038](../../AGENTS.md#decision-0038)).
 
 ### `RestClient.Builder`는 코어가 직접 등록하지 않는다
 

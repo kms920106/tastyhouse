@@ -347,6 +347,12 @@ public class Order {
         transitionTo(status);
     }
 
+    public void validateCancellable() {
+        if (!this.orderStatus.canTransitionTo(OrderStatus.CANCELLED)) {
+            throw new DomainException(resolveTransitionErrorCode());
+        }
+    }
+
     private void transitionTo(OrderStatus target) {
         if (this.orderStatus.canTransitionTo(target)) {
             this.orderStatus = target;

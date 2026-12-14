@@ -44,6 +44,9 @@ public enum AdminErrorCode implements ApplicationErrorCodeSpec {
     EVENT_ANNOUNCEMENT_ALREADY_EXISTS(409, "EVENT_ANNOUNCEMENT_ALREADY_EXISTS", "이미 당첨자 발표 공지가 등록된 이벤트입니다."),
     EVENT_WINNER_NOT_FOUND(404, "EVENT_WINNER_NOT_FOUND", "당첨자를 찾을 수 없습니다."),
 
+    ORDER_PAYMENT_CANCEL_FAILED(502, "ORDER_PAYMENT_CANCEL_FAILED", "결제 취소에 실패했습니다. 잠시 후 다시 시도하거나 결제대행사 관리 화면에서 확인해 주세요."),
+    ORDER_CANCEL_CONFLICT(409, "ORDER_CANCEL_CONFLICT", "주문 상태가 바뀌어 취소할 수 없습니다."),
+
     PARTNERSHIP_REQUEST_NOT_FOUND(404, "PARTNERSHIP_REQUEST_NOT_FOUND", "제휴 신청을 찾을 수 없습니다.");
 
     private final int httpStatusCode;

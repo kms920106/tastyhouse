@@ -22,7 +22,7 @@ backend/infrastructure/pg/
 
 ## 이 모듈이 하는 일 — 조립과 설정 두 가지만
 
-- **조립**: `build.gradle`의 `runtimeOnly project(':infrastructure:tosspayments')` 한 줄이 기본 벤더를 web-api·batch-module의 runtimeClasspath에 싣는다.
+- **조립**: `build.gradle`의 `runtimeOnly project(':infrastructure:tosspayments')` 한 줄이 기본 벤더를 web-api·admin-api·batch-module의 runtimeClasspath에 싣는다. admin-api는 관리자 주문 취소(`CANCELLED` 상태 변경)가 PG 환불을 하므로 이 모듈과 `classpath:application-pg.yml` import를 갖는다 — 그래서 admin-api 운영 환경에도 `TOSS_SECRET_KEY`를 주입해야 한다(없어도 기동은 되지만 관리자 취소의 PG 호출이 인증 오류로 실패해 `ORDER_PAYMENT_CANCEL_FAILED` 502가 된다).
 - **설정**: `application-pg.yml`이 벤더 yml을 중첩 import한다(아래 §yml).
 
 빈 등록은 조립 대상(tosspayments 등)의 `@Configuration`이 `PgProviderGatewayPort` 구현체를, 코어 `application-core`의 라우터 클래스 `PgPaymentGatewayRouter`가 `@Service` 스캔으로 각각 담당한다 — 이 모듈은 어느 쪽도 하지 않는다.
@@ -31,7 +31,7 @@ backend/infrastructure/pg/
 
 > 제목은 결정 0026·0034·0036이 인용하므로 남겨 둔 이름이다. 라우터는 `application-core`에 있다.
 
-라우터는 **코어 `application-core` 모듈**의 `payment/service/PgPaymentGatewayRouter`에 있고 **`@Service`**를 단다. 코어는 4앱 모두에 실리므로 라우터 빈도 4앱 모두에 뜬다. 벤더 어댑터는 이 모듈을 의존하는 web-api·batch-module에만 있으므로, admin·ceo에서는 라우터가 **빈 목록**으로 생성되고 어떤 PG도 지원하지 않는다(admin·ceo에는 라우터를 주입하는 빈도 없다). 라우터가 다루는 포트 `PgPaymentGatewayPort`·`PgProviderGatewayPort`·`PgCancelResult`·`PgCancelFailure`·`PgCancelLookupResult`·`PgCancelLookupStatus`·`PgProviderCode`와 `PgConfirmResult`·`PgConfirmFailure`·`PgPaymentLookupResult`·`PgPaymentLookupStatus`·`TossPaymentDetail`이 모두 코어에 있다(패키지는 모두 `com.tastyhouse.application.payment.port.out`). 코어로 둔 이유는 web(승인·취소)과 batch(주기 대사) **두 앱이 쓰기 때문**이다 — 2개 앱 이상이 쓰는 계약은 코어 소유다. 빈 이름은 `pgPaymentGatewayRouter`다. ([결정 0061](../../../docs/domain/payment.md#decision-0061))
+라우터는 **코어 `application-core` 모듈**의 `payment/service/PgPaymentGatewayRouter`에 있고 **`@Service`**를 단다. 코어는 4앱 모두에 실리므로 라우터 빈도 4앱 모두에 뜬다. 벤더 어댑터는 이 모듈을 의존하는 web-api·admin-api·batch-module에만 있으므로, ceo에서는 라우터가 **빈 목록**으로 생성되고 어떤 PG도 지원하지 않는다(ceo에는 라우터를 주입하는 빈도 없다). 라우터가 다루는 포트 `PgPaymentGatewayPort`·`PgProviderGatewayPort`·`PgCancelResult`·`PgCancelFailure`·`PgCancelLookupResult`·`PgCancelLookupStatus`·`PgProviderCode`와 `PgConfirmResult`·`PgConfirmFailure`·`PgPaymentLookupResult`·`PgPaymentLookupStatus`·`TossPaymentDetail`이 모두 코어에 있다(패키지는 모두 `com.tastyhouse.application.payment.port.out`). 코어로 둔 이유는 web(승인·취소)·admin(관리자 주문 취소)·batch(주기 대사) **세 앱이 쓰기 때문**이다 — 2개 앱 이상이 쓰는 계약은 코어 소유다. 빈 이름은 `pgPaymentGatewayRouter`다. ([결정 0061](../../../docs/domain/payment.md#decision-0061))
 
 ```java
 // application/payment/service/PgPaymentGatewayRouter.java (application-core)
@@ -52,20 +52,20 @@ class PgPaymentGatewayRouter implements PgPaymentGatewayPort {
 
 ## 포트 2단 구조 — 벤더는 공존하고 앱은 하나만 주입한다
 
-두 포트(`PgPaymentGatewayPort`·`PgProviderGatewayPort`)는 코어 `application-core` 소유다(web·batch가 함께 쓰는 SPI).
+두 포트(`PgPaymentGatewayPort`·`PgProviderGatewayPort`)는 코어 `application-core` 소유다(web·admin·batch가 함께 쓰는 SPI).
 
 | 계약 (`com.tastyhouse.application.payment.port.out`) | 누가 구현하나 | 누가 주입하나 |
 |---|---|---|
 | `PgProviderGatewayPort` — `provider()`(반환 타입 `PgProviderCode`) + 승인·취소·조회(`lookupPayment(pgOrderId)`)·취소 확인 조회(`lookupCancellation(pgOrderId, paymentKey)`) | 벤더 어댑터(`TossPaymentGatewayAdapter` 등), 벤더마다 하나 | 라우터(`List`로) |
-| `PgPaymentGatewayPort` — `supports(String pgProvider)`(도메인 `PgProvider`의 상수명) + 승인·취소·조회(첫 인자 `String pgProvider`) | **라우터 `PgPaymentGatewayRouter` 하나뿐** | web `PgPaymentConfirmService`·`PaymentCancelService`, batch `PaymentReconcileSchedulerService` |
+| `PgPaymentGatewayPort` — `supports(String pgProvider)`(도메인 `PgProvider`의 상수명) + 승인·취소·조회(첫 인자 `String pgProvider`) | **라우터 `PgPaymentGatewayRouter` 하나뿐** | web `PgPaymentConfirmService`, 코어 `PaymentCancellationProcessor`(web 사용자 취소·admin 관리자 주문 취소가 부른다), batch `PaymentReconcileSchedulerService` |
 
 - 벤더가 둘 이상 떠도 `PgPaymentGatewayPort` 구현은 라우터 하나라 **빈 모호성이 없다.** 벤더 어댑터가 `PgPaymentGatewayPort`를 직접 구현하게 하지 않는다 — 두 번째 벤더가 들어오는 순간 `NoUniqueBeanDefinitionException`으로 web-api가 뜨지 않는다.
 - 라우터는 `application-core`의 `payment/service/PgPaymentGatewayRouter`에 있다 — 이 라우터가 다루는 계약(`PgProviderGatewayPort`·`PgConfirmResult`·`PgCancelResult` 등)이 application 계층 소유이므로 계약과 같은 계층에 둔다. 같은 `provider()`를 반환하는 벤더가 둘이면 생성자가 `IllegalStateException`으로 기동을 멈추고, 미등록 PG로 승인·취소·조회를 요청하면 `ApplicationException(ApplicationErrorCode.PG_PROVIDER_UNSUPPORTED)`를 던진다.
-- 취소는 `supports`로 먼저 묻는다. 결제 완료 경로는 PG 승인(`POST /api/payments/v1/toss/confirm`)과 현장결제 완료뿐이지만, 담당 벤더가 없는 PG 이름으로 완료된 결제가 과거 데이터에 남아 있을 수 있다. 그런 결제는 PG 취소 없이 DB만 취소한다(`PaymentCancelService#doCancelPayment`).
+- 취소는 `supports`로 먼저 묻는다. 결제 완료 경로는 PG 승인(`POST /api/payments/v1/toss/confirm`)과 현장결제 완료뿐이지만, 담당 벤더가 없는 PG 이름으로 완료된 결제가 과거 데이터에 남아 있을 수 있다. 그런 결제는 PG 취소 없이 DB만 취소한다(`PaymentCancellationProcessor#cancel`).
 
 ## 벤더 추가 절차 (예: 다날)
 
-**web-api·batch-module을 건드리지 않는다.**
+**web-api·admin-api·batch-module을 건드리지 않는다.**
 
 1. `infrastructure:danal` 신설 — 패키지 `com.tastyhouse.infrastructure.danal`(모듈 루트 규칙 — `VendorLayerRulesTest#shouldResideInModuleRootPackage`를 함께 둔다), 어댑터가 `application` 소유 `PgProviderGatewayPort`를 구현하고 `provider()`로 새 `PgProviderCode` 상수(`DANAL`)를 반환한다. **도메인 `PgProvider`에도 같은 이름으로 상수를 추가해야 한다**(`../tosspayments/AGENTS.md`의 `EnumCodeConstantsTest`가 두 enum의 상수 집합 일치를 검증한다). 자기 `@Configuration`과 `application-danal.yml`(`pg.danal.*`)을 갖는다.
 2. 이 모듈 `build.gradle`에 `runtimeOnly project(':infrastructure:danal')` 한 줄.
@@ -76,7 +76,7 @@ class PgPaymentGatewayRouter implements PgPaymentGatewayPort {
 
 ## 어느 앱이 의존하는가
 
-**web-api와 batch-module 둘이다**(둘 다 `runtimeOnly`). web-api는 사용자 결제의 승인·취소·즉시 조회에, batch-module은 결과를 확정하지 못한 결제의 주기 대사(`PaymentReconcileScheduler`)에 쓴다. 클래스패스 존재가 곧 활성화이므로 이 모듈을 붙인 앱에는 벤더 어댑터가 올라오고, 벤더 yml의 `${TOSS_SECRET_KEY}`를 그 앱의 환경 변수(`.env`)로 채워야 한다. admin·ceo는 PG를 호출하지 않으므로 추가하지 않는다 — 라우터는 코어에 있어 거기서도 뜨지만 빈 목록으로 생성된다.
+**web-api·admin-api·batch-module 셋이다**(모두 `runtimeOnly`). web-api는 사용자 결제의 승인·취소·즉시 조회에, admin-api는 관리자 주문 취소의 PG 환불에, batch-module은 결과를 확정하지 못한 결제의 주기 대사(`PaymentReconcileScheduler`)에 쓴다. 클래스패스 존재가 곧 활성화이므로 이 모듈을 붙인 앱에는 벤더 어댑터가 올라오고, 벤더 yml의 `${TOSS_SECRET_KEY}`를 그 앱의 환경 변수(`.env`)로 채워야 한다. ceo는 PG를 호출하지 않으므로 추가하지 않는다 — 라우터는 코어에 있어 거기서도 뜨지만 빈 목록으로 생성된다. 키가 비어도 기동은 된다(placeholder가 문자열 그대로 바인딩된다) — 누락은 첫 PG 호출의 인증 오류로 드러난다.
 
 ## yml — `application-pg.yml`
 

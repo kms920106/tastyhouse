@@ -52,7 +52,7 @@ pg:
 ## Dependencies
 
 - `infrastructure:restclient` (implementation) — Boot `RestClient.Builder` customizer. 토스 API 호출은 **동기 `RestClient`**다.
-- `application-core` (implementation) — 구현하는 `PgProviderGatewayPort`와 그 계약 타입(`PgCancelResult`·`PgCancelFailure`·`PgCancelLookupResult`·`PgCancelLookupStatus`·`PgProviderCode`·`PgConfirmResult`·`PgConfirmFailure`·`PgPaymentLookupResult`·`PgPaymentLookupStatus`·`TossPaymentDetail`)이 모두 코어 소유다. 패키지는 모두 `com.tastyhouse.application.payment.port.out`. `:web-application`을 의존하지 않는다 — 이 모듈은 web·batch 두 앱에 조립되므로, 앱 모듈을 의존하면 batch 클래스패스에 web-application이 실려 web 빈 전체가 batch에 뜬다([결정 0061](../../../docs/domain/payment.md#decision-0061)). `:domain` 의존은 없다 — 이 모듈은 도메인 `PgProvider`를 참조하지 않는다(위 "포트 반환 타입" 절 참고)
+- `application-core` (implementation) — 구현하는 `PgProviderGatewayPort`와 그 계약 타입(`PgCancelResult`·`PgCancelFailure`·`PgCancelLookupResult`·`PgCancelLookupStatus`·`PgProviderCode`·`PgConfirmResult`·`PgConfirmFailure`·`PgPaymentLookupResult`·`PgPaymentLookupStatus`·`TossPaymentDetail`)이 모두 코어 소유다. 패키지는 모두 `com.tastyhouse.application.payment.port.out`. `:web-application`을 의존하지 않는다 — 이 모듈은 web·admin·batch 세 앱에 조립되므로, 앱 모듈을 의존하면 다른 앱 클래스패스에 web-application이 실려 web 빈 전체가 그 앱에 뜬다([결정 0061](../../../docs/domain/payment.md#decision-0061)). `:domain` 의존은 없다 — 이 모듈은 도메인 `PgProvider`를 참조하지 않는다(위 "포트 반환 타입" 절 참고)
 - `infrastructure:pg`를 의존하지 않는다(순환 방지)
 - 테스트: `TossPaymentClientTest`(18건)·`TossPaymentGatewayAdapterTest`(32건) — `MockRestServiceServer.bindTo(RestClient.builder())` 기반. `TossPaymentProperties`를 생성자로 직접 만들므로 프로퍼티 컴포넌트를 추가하면 두 테스트의 `setUp`도 함께 고친다
 
@@ -135,12 +135,13 @@ pg:
 
 **대상**: `backend/infrastructure/tosspayments/src/main/java/com/tastyhouse/infrastructure/tosspayments/TossPaymentGatewayAdapter.java` → `cancelPayment` · `toCancelFailure` · `isUnknownOutcome` · `lookupCancellation`, `.../TossPaymentClient.java` → `cancelPayment`, 계약 `backend/application-core/src/main/java/com/tastyhouse/application/payment/port/out/PgCancelFailure.java` · `.../PgCancelLookupResult.java` · `.../PgCancelLookupStatus.java`
 
-취소 실패를 원인별로 나눠 `PgCancelResult.failure`에 싣는다. 토스 문자열은 이 모듈 밖으로 나가지 않고, application(`PaymentCancelService`)은 `PgCancelFailure`만 본다.
+취소 실패를 원인별로 나눠 `PgCancelResult.failure`에 싣는다. 토스 문자열은 이 모듈 밖으로 나가지 않고, application(`PaymentCancellationProcessor`)은 `PgCancelFailure`만 본다.
 
 | 토스 취소 응답(클라이언트가 만든 code) | `PgCancelFailure` | 어댑터 로그 | application 처리 |
 |---|---|---|---|
 | 400 `ALREADY_CANCELED_PAYMENT` | `ALREADY_CANCELED` | WARN(재클릭의 정상 흐름) | 취소 확인 조회 |
 | 404 `NOT_FOUND_PAYMENT` | `NOT_FOUND` | ERROR | 조회 없이 `CANCEL_FAILED` + `PG_CANCEL_NOT_FOUND` 마커 |
+| 403 `FORBIDDEN_CONSECUTIVE_REQUEST` | `CONCURRENT_REQUEST` | WARN(같은 결제의 다른 취소가 처리 중) | 취소 확인 조회 — 취소 확인이면 반영, 아니면 `PAYMENT_CANCEL_UNCONFIRMED`(409) |
 | `PG_SERVER_ERROR`·`SYSTEM_ERROR`·`UNKNOWN_ERROR`·`PG_UNREADABLE_RESPONSE` | `UNKNOWN` | ERROR | 취소 확인 조회 |
 | 그 밖의 토스 JSON 4xx(`NOT_CANCELABLE_PAYMENT` 등) | `REJECTED` | ERROR | `CANCEL_FAILED` |
 
@@ -157,6 +158,7 @@ pg:
 | 그 밖의 오류(5xx·예외·빈 응답·그 밖의 4xx) | `UNKNOWN` |
 | 응답 `orderId` 또는 `paymentKey`가 요청과 다름 | `UNKNOWN` + ERROR(`pgStatus = PAYMENT_MISMATCH`) — 다른 결제의 응답으로 우리 결제를 취소시키지 않는다 |
 
+- **같은 결제에 취소가 동시에 몰리면 토스는 하나만 처리하고 나머지를 403 `FORBIDDEN_CONSECUTIVE_REQUEST`로 거절한다** — 2026-12-14 로컬 검증 실측(관리자 취소 6건을 같은 밀리초 대에 보내 1건 `CANCELED`, 5건 이 code). 거절된 요청이 실패가 아니라 "다른 요청이 처리 중"임을 application이 알 수 있도록 `REJECTED`와 구분해 `CONCURRENT_REQUEST`로 번역한다. 대상: `.../TossPaymentGatewayAdapter.java` → `toCancelFailure`, 상수 `FORBIDDEN_CONSECUTIVE_REQUEST`.
 - **하드코딩한 토스 문자열은 문서로 확인한 것뿐이다** — `ALREADY_CANCELED_PAYMENT`(400)·`NOT_FOUND_PAYMENT`(404)는 토스 API 에러 코드 문서의 전체 에러 목록에, `CANCELED`·`PARTIAL_CANCELED`는 결제 취소 가이드에 있다. **같은 결제의 재취소는 400 `ALREADY_CANCELED_PAYMENT`("이미 취소된 결제 입니다.")로 거절된다** — 2026-10-25 테스트 환경 실측(전액 취소돼 조회가 `CANCELED`인 결제에 취소를 한 번 더 보냄, 멱등키 없음). 그래서 `toCancelFailure`가 이 code를 `ALREADY_CANCELED`로 번역한다. 그 밖의 `NOT_CANCELABLE_PAYMENT`(403)·`ALREADY_REFUND_PAYMENT`(400)·`ALREADY_REFUNDING_PAYMENT`(400) 등이 취소 API에서 어떤 상황에 오는지는 문서로도 실측으로도 확인되지 않아 `REJECTED`(`CANCEL_FAILED`)로 둔다. 응답 형식은 아래 테스트 헤더로 재현했다.
 - **테스트 환경에서는 `TossPayments-Test-Code: {에러 코드}` 헤더로 에러 응답을 재현할 수 있다** — 테스트 시크릿 키(`test_sk_…`)를 쓸 때만 동작하고 라이브 키는 무시한다. 취소 API에 붙이면 코드·HTTP 상태·본문만 시뮬레이션되고 결제 상태는 바뀌지 않는다(이미 취소된 결제로 재현). 이 헤더는 발생 조건을 알려 주지 않는다. 카드 결제를 직접 시험한 결과(2026-10-27): 잔액을 넘는 `cancelAmount`·0원·면세 금액 오사용은 403 `NOT_CANCELABLE_AMOUNT`, `cancelReason` 누락은 400 `INVALID_REQUEST`, 이미 전액 취소된 결제의 부분·0원 취소는 400 `ALREADY_CANCELED_PAYMENT`였다. 토스 FAQ는 `NOT_CANCELABLE_PAYMENT`의 원인으로 키 불일치·필수 값 누락·면세 금액 오사용·이미 취소된 결제를 들지만 카드 결제에서는 재현되지 않았다.
 - **부분 취소 뒤 전액 취소한 결제는 잔액이 0원이어도 토스 상태가 `PARTIAL_CANCELED`로 남는다**(2026-10-27 실측, 취소 1,000원 + 10,700원 모두 `DONE`, `balanceAmount = 0`). `lookupCancellation`은 `PARTIAL_CANCELED`를 `UNKNOWN`으로 번역하므로 이런 결제는 조회로 취소가 확인되지 않는다. 우리 앱은 부분 취소를 하지 않아 토스 어드민에서 먼저 일부 환불한 결제에서만 생긴다.

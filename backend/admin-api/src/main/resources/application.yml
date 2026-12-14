@@ -14,6 +14,7 @@ spring:
       - classpath:application-file-storage.yml
       - classpath:application-redis.yml
       - classpath:application-mybatis.yml
+      - classpath:application-pg.yml
       - optional:file:.env[.properties]
       - optional:file:backend/.env[.properties]
   servlet:
