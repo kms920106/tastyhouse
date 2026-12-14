@@ -13,17 +13,14 @@
 ```
 1. 플랜 작성       /omc-plan      → docs/tasks/{backend,frontend,playwright}.md 생성
         ↓
-2. backend 구현    /task-autopilot → docs/tasks/backend.md 기준으로 구현
+2. backend 구현    /task-autopilot → docs/tasks/backend.md 기준으로 구현  ┐ 인자 없이 /task-autopilot 한 번이면
         ↓
-3. frontend 구현   /task-autopilot → docs/tasks/frontend.md 기준으로 구현
+3. frontend 구현   /task-autopilot → docs/tasks/frontend.md 기준으로 구현  ┘ 2 → 3을 순서대로 실행
         ↓
-4. UI 검증         /task-verify-ui → docs/tasks/playwright.md 시나리오 실행
-                                   이슈 있으면 playwright-issue-v{N}.md 작성 후 종료
+4. 검증            /task-verify → docs/tasks/api-verify.md(jar 기동 + curl) → playwright.md(MCP Playwright) 순서로 한 세션에서 실행
+                                   이슈 있으면 api-issue-v{N}.md / playwright-issue-v{N}.md 작성 후 종료
         ↓
-4'. API 검증        /task-verify-api → docs/tasks/api-verify.md 를 jar 기동 + curl 로 실행
-                                   이슈 있으면 api-issue-v{N}.md 작성 후 종료
-        ↓
-4''. 이슈 수정      /task-autopilot docs/tasks/*-issue-v{N}.md (다른 탭) → 수정 후 4 / 4' 재실행
+4'. 이슈 수정      /task-autopilot docs/tasks/*-issue-v{N}.md (다른 탭) → 수정 후 4 재실행
         ↓
 5. 리뷰 + 수정      /task-review   → 커밋 대기 변경을 스펙과 대조해 리뷰
                    /task-fix-review → 지적을 판정해 필요한 것만 수정, docs/tasks/review-decisions.md에 기록
@@ -31,7 +28,7 @@
 
 **단계마다 세션을 새로 여는 것을 권장합니다.** 플랜·구현·검증은 요구되는 컨텍스트가 다르고, 한 세션에 몰아넣으면 앞 단계의 판단이 뒤 단계를 편향시킵니다. 특히 4단계 검증은 MCP Playwright가 필요해 세션 조건 자체가 다릅니다.
 
-**2·3단계 순서는 지킵니다.** frontend가 호출할 API가 없으면 구현 검증이 불가능하므로 backend가 먼저입니다.
+**2·3단계 순서는 지킵니다.** frontend가 호출할 API가 없으면 구현 검증이 불가능하므로 backend가 먼저입니다. `/task-autopilot`을 인자 없이 실행하면 이 순서로 두 단계를 이어서 수행합니다(2단계 참조).
 
 ---
 
@@ -56,7 +53,7 @@ docs/tasks/request.pdf 문서를 분석하고 플랜 작성
 
 해당 영역 변경이 없으면 그 문서는 만들지 않고, 무엇을 왜 생략했는지 보고에 나옵니다.
 
-**플랜 세션은 이 문서들을 쓰고 끝납니다.** 승인 창에서 플랜을 승인해도 그 세션은 코드를 고치지 않습니다. 구현은 **다른 탭에 새 세션을 열어** 아래 2·3단계 명령으로 시작합니다(규칙: 루트 `CLAUDE.md`의 "플랜 세션은 `docs/tasks` 문서 작성에서 끝납니다" 절).
+**플랜 세션은 이 문서들을 쓰고 끝납니다.** 승인 창에서 플랜을 승인해도 그 세션은 코드를 고치지 않습니다. 구현은 **다른 탭에 새 세션을 열어** 아래 2단계의 `/task-autopilot` 명령으로 시작합니다(규칙: 루트 `CLAUDE.md`의 "플랜 세션은 `docs/tasks` 문서 작성에서 끝납니다" 절).
 
 ### 작업이 여러 기능으로 나뉘면 하위 폴더로 갈립니다
 
@@ -96,6 +93,18 @@ docs/tasks/{덩어리-slug}/playwright.md 검증해줘.
 
 ## 2. backend 구현
 
+**기본은 한 번에 실행합니다.** 인자 없이(또는 `all`, `{덩어리-slug}`) 실행하면 `backend.md` → `frontend.md` 순서로, 있는 문서만 이어서 구현합니다.
+
+```
+/task-autopilot
+```
+
+- backend 빌드(`./gradlew build`)가 실패하면 frontend는 시작하지 않고 멈춥니다.
+- 두 문서는 **별도의 autopilot 호출**로 처리하고, 사이에는 backend 결과 요약(엔드포인트·컨트롤러 경로·스키마 변경)만 넘깁니다. 컨텍스트가 커지는 것을 막기 위해서입니다.
+- 추천 커밋 메시지는 backend용·frontend용 두 개로 나옵니다.
+
+한쪽만 구현하려면 인자를 줍니다.
+
 ```
 /task-autopilot backend
 ```
@@ -115,6 +124,8 @@ DDL은 AI가 실행하지 않고 `docs/tasks/*.sql`로 작성만 하므로, **�
 
 ## 3. frontend 구현
 
+위 2단계의 묶음 실행이 이 단계까지 포함합니다. frontend만 따로 구현하려면 다음 명령을 씁니다.
+
 ```
 /task-autopilot frontend
 ```
@@ -131,10 +142,10 @@ DDL은 AI가 실행하지 않고 `docs/tasks/*.sql`로 작성만 하므로, **�
 
 | 검증 대상 | 명령 | 입력 문서 | 이슈 파일 | 검증 수단 |
 |---|---|---|---|---|
-| frontend 화면 | `/task-verify-ui` | `playwright.md` | `playwright-issue-v{N}.md` | `mcp__playwright__*` |
-| backend API | `/task-verify-api` | `api-verify.md` | `api-issue-v{N}.md` | `curl` |
+| backend API (먼저) | `/task-verify` | `api-verify.md` | `api-issue-v{N}.md` | `curl` |
+| frontend 화면 (나중) | `/task-verify` | `playwright.md` | `playwright-issue-v{N}.md` | `mcp__playwright__*` |
 
-두 명령은 `.claude/commands/task-verify-{ui,api}.md`에 있고, 규칙 본문은 루트 `CLAUDE.md`의 "검증→수정 자동 루프" 절이 소유합니다.
+명령 하나가 두 문서를 순서대로 검증하고, `.claude/commands/task-verify.md`에 있습니다. 규칙 본문은 루트 `CLAUDE.md`의 "검증→수정 자동 루프" 절이 소유합니다. backend jar는 한 번만 `내리기 → 빌드 → 띄우기` 하고 두 단계가 함께 씁니다. **API 단계에 이슈가 있으면 UI 단계는 보류합니다**(원인이 API인 이슈가 화면 이슈로 섞이지 않게). 문서가 없는 단계는 자동으로 생략합니다(프론트 전용이면 API 단계 생략).
 
 ### 실행 전 확인
 
@@ -145,14 +156,10 @@ DDL은 AI가 실행하지 않고 `docs/tasks/*.sql`로 작성만 하므로, **�
 ### 4-1. 기본 — 검증 + 이슈 문서
 
 ```
-/task-verify-ui
+/task-verify
 ```
 
-```
-/task-verify-api
-```
-
-덩어리 폴더 작업이면 `/task-verify-ui {덩어리-slug}`처럼 slug를 붙입니다. 시나리오만 고르려면 번호를 줍니다(`/task-verify-ui E1, E5, E10`, `/task-verify-api A1, A3`).
+덩어리 폴더 작업이면 `/task-verify {덩어리-slug}`처럼 slug를 붙입니다. 한쪽만 돌리려면 `api` 또는 `ui`, 시나리오만 고르려면 번호를 줍니다(`/task-verify api`, `/task-verify ui E1, E5, E10`, `/task-verify A1, A3`). API 이슈가 있어도 UI까지 돌리려면 `UI도`를 붙입니다.
 
 | | 이슈 없을 때 | 이슈 있을 때 |
 |---|---|---|
@@ -160,7 +167,7 @@ DDL은 AI가 실행하지 않고 `docs/tasks/*.sql`로 작성만 하므로, **�
 | 라운드 번호 `N` | — | 기존 이슈 파일의 최대 번호 + 1 (없으면 1) |
 | 같은 이슈 재현 | — | 직전 라운드 파일과 대조해 보고에 "근본 원인 의심" 표시 |
 
-API 검증은 매 실행 시작에 `내리기 → 빌드 → 띄우기`를 하므로, 수정 후 재검증할 때 별도로 재빌드할 필요가 없습니다.
+`/task-verify`는 매 실행 시작에 `내리기 → 빌드 → 띄우기`를 하므로, 수정 후 재검증할 때 별도로 재빌드할 필요가 없습니다.
 
 ### 4-2. 이슈 수정 — 다른 탭의 새 세션
 
@@ -181,11 +188,7 @@ API 검증은 매 실행 시작에 `내리기 → 빌드 → 띄우기`를 하�
 탭을 옮기는 번거로움 없이 맡기고 싶을 때만 인자에 `자동수정`을 붙입니다.
 
 ```
-/task-verify-ui 자동수정
-```
-
-```
-/task-verify-api 자동수정
+/task-verify 자동수정
 ```
 
 검증 → 이슈 파일 작성 → 수정 세션 자동 호출(headless) → 재검증을 반복하며, 이슈가 없어짐 / 같은 이슈 재현 / 3라운드 초과 중 하나에서 멈춥니다. 수정 세션은 코드 수정만 하고, 빌드·재기동은 검증 세션이 합니다(headless 세션은 `gradlew`가 승인 거부됩니다). 토큰 사용이 크므로 기본으로 쓰지 않습니다.
@@ -252,7 +255,7 @@ HIGH·MEDIUM이 0이 될 때까지 5-1과 5-2를 손으로 번갈아 돌리는 �
 
 **"수정했다는데 같은 이슈가 또 나온다"**
 
-backend 코드가 바뀌었는데 jar를 재빌드·재기동하지 않으면 수정 전 코드가 그대로 떠 있습니다. 자동 루프가 이걸 처리하지만, 수동으로 확인하려면 기동 시각과 jar 수정 시각을 비교합니다.
+backend 코드가 바뀌었는데 jar를 재빌드·재기동하지 않으면 수정 전 코드가 그대로 떠 있습니다. `/task-verify`는 실행할 때마다 `내리기 → 빌드 → 띄우기`를 하므로 보통은 재실행만으로 해소됩니다. 그런데도 반복되면(`/task-verify`가 "근본 원인 의심"으로 표시) 수동으로 기동 시각과 jar 수정 시각을 비교합니다.
 
 ```bash
 grep 'Started .*ApiApplication' /tmp/ceo-api.log   # 프로세스가 뜬 시각
@@ -260,6 +263,10 @@ ls -la backend/ceo-api/build/libs/                 # jar가 만들어진 시각
 ```
 
 jar mtime이 더 나중이면 실행 중에 덮어쓴 것입니다. `내리기 → 빌드 → 다시 띄우기` 순서로 해소합니다.
+
+**"UI 검증이 보류됐다고 나온다"**
+
+`/task-verify`는 API 단계에 이슈가 있으면 UI 단계를 실행하지 않습니다. API가 깨진 채 화면을 검증하면 원인이 API인 이슈가 화면 이슈로 섞이기 때문입니다. `api-issue-v{N}.md`를 먼저 수정하고 `/task-verify`를 다시 실행합니다. API 이슈와 무관하게 화면까지 보고 싶으면 `/task-verify UI도`를 씁니다.
 
 **"검증 도중 요청이 타임아웃되는데 어떤 건 정상 응답한다"**
 
@@ -461,3 +468,78 @@ backend 검증 전용 산출물·명령이 없었고, 실호출 확인은 필요
 
 - 라운드마다 사람이 탭을 옮겨 수정 명령을 붙여넣어야 합니다. 이 번거로움을 피하려면 `자동수정`을 씁니다.
 - "같은 이슈 재현" 판정은 자동 중단이 아니라 보고에 표시하는 것으로 바뀌었습니다.
+
+<a id="decision-0074"></a>
+
+### 0074. UI·API 검증 명령을 `/task-verify` 하나로 통합한다
+
+- 상태: 채택
+- 결정 커밋: 커밋 전 (2026-12-14)
+- 대체한 결정: — ([결정 0072](#decision-0072)·[결정 0073](#decision-0073)의 명령 이름만 바뀌고 규칙은 유지)
+
+#### 맥락
+
+`/task-verify-ui`와 `/task-verify-api`를 따로 돌리면 세션을 두 번 열어야 했고, 두 명령이 각각 backend jar를 `내리기 → 빌드 → 띄우기` 해 같은 빌드를 반복했습니다. API가 깨져 있어도 UI 검증이 먼저 돌아 원인이 API인 이슈가 Playwright 이슈로 기록됐습니다.
+
+#### 이전 규칙
+
+| 항목 | before |
+|---|---|
+| 검증 명령 | `/task-verify-ui`, `/task-verify-api` 두 개 |
+| backend jar 빌드 | 명령마다 1회 |
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| 검증 명령 | 2개 | `/task-verify` 1개 (API → UI 순서) |
+| backend jar 빌드 | 명령마다 | 한 실행에 모듈당 1회 |
+| API 이슈가 있을 때 UI | 별개로 실행 | 보류(`UI도` 인자로 강제 실행) |
+| 이슈 파일 | `api-issue-v{N}.md`·`playwright-issue-v{N}.md` | 변경 없음(분리 유지) |
+| 기본 동작·`자동수정` 루프·라운드 번호 | 규칙 존재 | 변경 없음 |
+
+#### 근거
+
+- 이슈 파일을 분리해 두면 `/task-autopilot {이슈 파일}` 입력과 라운드 번호 규칙이 그대로 유지됩니다.
+- API 선행 검증이 화면 이슈의 원인 오판을 줄입니다.
+
+#### 결과·감수한 손실
+
+- 한 세션에 curl 출력과 Playwright 스냅샷이 함께 쌓여 컨텍스트가 커집니다. 명령 본문에 응답 필드만 인용하고 스냅샷은 필요할 때만 찍도록 적었습니다.
+
+<a id="decision-0075"></a>
+
+### 0075. `/task-autopilot`은 인자 없이 실행하면 backend → frontend를 순서대로 구현한다
+
+- 상태: 채택
+- 결정 커밋: 커밋 전 (2026-12-14)
+- 대체한 결정: —
+
+#### 맥락
+
+backend와 frontend 구현을 각각 새 탭에서 `/task-autopilot backend`, `/task-autopilot frontend`로 시작해야 했습니다. 두 단계는 항상 이 순서로 이어지고, frontend는 구현 전에 실제 컨트롤러와 API를 대조하므로 backend 직후에 이어서 하는 편이 정확합니다.
+
+#### 이전 규칙
+
+| 항목 | before |
+|---|---|
+| 구현 명령 | 문서마다 `/task-autopilot backend`, `/task-autopilot frontend`를 따로 실행 |
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| 인자 없음·`all`·`{slug}` | 후보 경로 제시 후 종료 | `backend.md` → `frontend.md` 순서로 있는 문서만 실행 |
+| `backend`·`frontend`·이슈 파일·경로 인자 | 해당 문서 하나 | 변경 없음 |
+| autopilot 호출 | 문서당 1회 | 문서당 1회 유지(두 문서를 한 호출에 넘기지 않음) |
+| backend 빌드 실패 시 | — | frontend를 시작하지 않고 멈춤 |
+| 추천 커밋 메시지 | 1개 | backend용·frontend용 2개 |
+
+#### 근거
+
+- 호출을 나누면 두 번째 호출의 컨텍스트가 backend 작업 내역으로 부풀지 않고, 요약만 넘길 수 있습니다.
+- 병렬 실행은 하지 않습니다. frontend가 backend의 실제 계약에 의존하고, headless 세션은 `gradlew`가 승인 거부되어 쓸 수 없습니다.
+
+#### 결과·감수한 손실
+
+- 한 세션이 두 구현을 이어서 하므로 세션이 길어집니다. 이 점이 부담이면 `backend`·`frontend` 인자로 나누어 실행합니다.

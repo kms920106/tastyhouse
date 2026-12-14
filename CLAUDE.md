@@ -27,7 +27,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 플랜 문서나 스펙 문서의 구현 체크리스트에 "구현 후 MCP Playwright 검증 수행" 같은 항목이 남아 있더라도, 구현 세션에서는 이 규칙이 우선합니다. 해당 항목은 검증 세션의 몫이므로 수행하지 말고, 작업 완료 보고에 **"브라우저 검증은 별도 세션 대상"** 이라고만 밝힙니다.
 
-**backend API 실호출 검증(jar 기동 + curl)도 구현 세션의 몫이 아닙니다.** 구현 세션은 `./gradlew build`(단위 테스트·ArchUnit 가드)까지만 수행하고, 완료 보고에 **"API 실호출 검증은 별도 세션 대상"** 이라고만 밝힙니다. 실호출 검증은 `docs/tasks/api-verify.md`를 들고 `/task-verify-api`로 시작하는 별도 검증 세션이 담당합니다.
+**backend API 실호출 검증(jar 기동 + curl)도 구현 세션의 몫이 아닙니다.** 구현 세션은 `./gradlew build`(단위 테스트·ArchUnit 가드)까지만 수행하고, 완료 보고에 **"API 실호출 검증은 별도 세션 대상"** 이라고만 밝힙니다. 실호출 검증은 `docs/tasks/api-verify.md`를 들고 `/task-verify`로 시작하는 별도 검증 세션이 담당합니다(같은 명령이 `playwright.md`의 화면 검증까지 이어서 수행합니다).
 
 ## GIT 규칙
 
@@ -61,7 +61,7 @@ NO_COMMIT_OR_ROLLBACK
   - 빌드·테스트·서버 기동
   - 구현용 스킬·에이전트 호출(`autopilot`·`ralph`·`team`·`executor` 등)
 - **이 규칙은 OMC plan 스킬의 실행 단계보다 우선합니다.** 스킬이 승인 뒤 `ralph`·`team` 실행을 안내해도 따르지 않습니다.
-- **완료 보고**에는 작성한 `docs/tasks` 문서 경로와, 다른 탭에서 붙여넣을 구현 명령문(`docs/workflow/README.md`의 "2. backend 구현"·"3. frontend 구현")을 함께 적고 끝냅니다. 구현을 이어서 할지 묻지 않습니다.
+- **완료 보고**에는 작성한 `docs/tasks` 문서 경로와, 다른 탭에서 붙여넣을 구현 명령문(`docs/workflow/README.md`의 "2. backend 구현" — 인자 없는 `/task-autopilot` 한 번이 backend → frontend를 순서대로 수행하며, "3. frontend 구현"은 frontend만 따로 실행할 때 씁니다)을 함께 적고 끝냅니다. 구현을 이어서 할지 묻지 않습니다.
 - 경위는 [결정 0069](docs/workflow/README.md#decision-0069).
 
 ### 플랜 재검토 루프 (ExitPlanMode 호출 전)
@@ -244,7 +244,7 @@ docs/tasks/README.md          ← 덩어리 목록·진행 순서·의존 관계
 
 ### 검증→수정 자동 루프 (검증 세션 전용)
 
-**`docs/tasks/playwright.md` 검증을 요청받은 세션(`/task-verify-ui`)의 기본 동작은 "검증 + 이슈 문서 작성 후 종료"입니다.** 이슈를 발견해도 이 세션은 코드를 고치지 않고 `playwright-issue-v{N}.md`만 쓴 뒤, 보고에 **다른 탭에서 붙여넣을 수정 명령**(`/task-autopilot docs/tasks/playwright-issue-v{N}.md`)을 제시하고 멈춥니다. 아래 루프(수정 세션 자동 토스·재검증)는 사용자가 **`자동수정`을 명시한 경우에만** 돌립니다.
+**검증을 요청받은 세션(`/task-verify`가 `api-verify.md` → `playwright.md` 순서로 한 세션에서 수행. 이 절은 그중 `playwright.md` 단계)의 기본 동작은 "검증 + 이슈 문서 작성 후 종료"입니다.** 이슈를 발견해도 이 세션은 코드를 고치지 않고 `playwright-issue-v{N}.md`만 쓴 뒤, 보고에 **다른 탭에서 붙여넣을 수정 명령**(`/task-autopilot docs/tasks/playwright-issue-v{N}.md`)을 제시하고 멈춥니다. 아래 루프(수정 세션 자동 토스·재검증)는 사용자가 **`자동수정`을 명시한 경우에만** 돌립니다.
 
 **기본 동작(자동수정 미지정)의 라운드 번호 `N`** 은 `docs/tasks/`(덩어리 폴더면 그 폴더)에 이미 있는 `playwright-issue-v*.md`의 최대 번호 + 1이고, 없으면 1입니다. 직전 라운드 파일이 있으면 대조해 **같은 이슈가 수정 후에도 재현되면 보고에 "근본 원인 의심"으로 명시**합니다. 이슈가 없으면 "이슈 없음"을 보고하고 이슈 파일을 만들지 않습니다.
 
@@ -293,7 +293,7 @@ docs/tasks/README.md          ← 덩어리 목록·진행 순서·의존 관계
 
 ### API 검증→수정 자동 루프 (API 검증 세션 전용)
 
-**`docs/tasks/api-verify.md` 검증을 요청받은 세션(`/task-verify-api`)도 [검증→수정 자동 루프](#검증수정-자동-루프-검증-세션-전용)와 같은 구조(기본은 이슈 문서 작성 후 종료, `자동수정` 지정 시에만 루프)로 진행합니다.** 다른 점만 적습니다.
+**`/task-verify`의 `api-verify.md` 단계도 [검증→수정 자동 루프](#검증수정-자동-루프-검증-세션-전용)와 같은 구조(기본은 이슈 문서 작성 후 종료, `자동수정` 지정 시에만 루프)로 진행합니다.** 다른 점만 적습니다.
 
 | 항목 | Playwright 루프 | API 루프 |
 |---|---|---|
@@ -306,7 +306,8 @@ docs/tasks/README.md          ← 덩어리 목록·진행 순서·의존 관계
 - **수정만 headless로 토스하고, 빌드·기동·curl은 대화형 세션이 합니다.** headless 세션은 `gradlew`가 승인 거부되므로 수정 세션에는 코드 수정만 맡깁니다.
 - **쓰기 요청 전에 `backend/.env`의 `DB_URL`이 로컬 DB인지 확인합니다.** 로컬이 아니면 쓰기 시나리오를 실행하지 않고 보고합니다. 비밀번호·토큰 값은 출력·기록하지 않습니다.
 - 스키마 변경(`*.sql`)이 미적용이면 직접 실행하지 않고 사람의 적용을 요청한 뒤 멈춥니다.
-- 기본 동작에서는 이슈 파일(`api-issue-v{N}.md`) 작성까지만 하고 수정 명령(`/task-autopilot docs/tasks/api-issue-v{N}.md`)을 보고합니다. 수정 뒤 재검증은 `/task-verify-api`를 다시 실행하며 라운드 번호는 기존 최대 번호 + 1입니다.
+- 기본 동작에서는 이슈 파일(`api-issue-v{N}.md`) 작성까지만 하고 수정 명령(`/task-autopilot docs/tasks/api-issue-v{N}.md`)을 보고합니다. 수정 뒤 재검증은 `/task-verify`를 다시 실행하며 라운드 번호는 기존 최대 번호 + 1입니다.
+- **`/task-verify`는 API 단계를 먼저, UI 단계를 나중에 수행하며 backend jar는 한 번만 빌드·기동합니다.** API 단계에 이슈가 있으면 UI 단계는 보류합니다(인자 `UI도`로 강제 실행). 원인이 API인 이슈가 Playwright 이슈로 섞이는 것을 막기 위해서입니다. 이슈 파일은 `api-issue-v{N}.md`·`playwright-issue-v{N}.md`로 계속 분리합니다.
 
 ## 리포지토리 구조
 
