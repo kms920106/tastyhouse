@@ -13,15 +13,15 @@
 ```
 1. 플랜 작성       /omc-plan      → docs/tasks/{backend,frontend,playwright}.md 생성
         ↓
-2. backend 구현    /autopilot     → docs/tasks/backend.md 기준으로 구현
+2. backend 구현    /task-autopilot → docs/tasks/backend.md 기준으로 구현
         ↓
-3. frontend 구현   /autopilot     → docs/tasks/frontend.md 기준으로 구현
+3. frontend 구현   /task-autopilot → docs/tasks/frontend.md 기준으로 구현
         ↓
 4. 검증 + 자동수정  (대화형 세션)  → docs/tasks/playwright.md 시나리오 실행
                                    이슈 있으면 수정 세션 자동 호출 → 재검증 반복
         ↓
-5. 리뷰 + 수정      /review-task   → 커밋 대기 변경을 스펙과 대조해 리뷰
-                   /fix-review    → 지적을 판정해 필요한 것만 수정, docs/tasks/review-decisions.md에 기록
+5. 리뷰 + 수정      /task-review   → 커밋 대기 변경을 스펙과 대조해 리뷰
+                   /task-fix-review → 지적을 판정해 필요한 것만 수정, docs/tasks/review-decisions.md에 기록
 ```
 
 **단계마다 세션을 새로 여는 것을 권장합니다.** 플랜·구현·검증은 요구되는 컨텍스트가 다르고, 한 세션에 몰아넣으면 앞 단계의 판단이 뒤 단계를 편향시킵니다. 특히 4단계 검증은 MCP Playwright가 필요해 세션 조건 자체가 다릅니다.
@@ -89,9 +89,10 @@ docs/tasks/{덩어리-slug}/playwright.md 검증해줘.
 ## 2. backend 구현
 
 ```
-/oh-my-claudecode:autopilot
-docs/tasks/backend.md backend 구현
+/task-autopilot backend
 ```
+
+덩어리 폴더 작업이면 `/task-autopilot {덩어리-slug}/backend`, 경로를 직접 줘도 됩니다(`/task-autopilot docs/tasks/backend.md`). 이 명령은 `.claude/commands/task-autopilot.md`에 있으며, 인자를 `docs/tasks/…` 경로로 바꿔 `/oh-my-claudecode:autopilot`에 넘기고 커밋 금지·브라우저 검증 제외 같은 공통 규칙을 함께 전달합니다. 규칙 본문은 `CLAUDE.md`가 소유합니다.
 
 **스키마 변경이 있으면 이 단계 전에 SQL을 먼저 적용합니다.** 이 저장소에는 마이그레이션 도구가 없고 `ddl-auto: validate`라, 미적용 상태면 backend가 부팅 자체를 거부합니다.
 
@@ -107,9 +108,10 @@ DDL은 AI가 실행하지 않고 `docs/tasks/*.sql`로 작성만 하므로, **�
 ## 3. frontend 구현
 
 ```
-/oh-my-claudecode:autopilot
-docs/tasks/frontend.md frontend 구현
+/task-autopilot frontend
 ```
+
+하위 폴더 작업이면 `/task-autopilot {덩어리-slug}/frontend`입니다. 구현 전에 스펙의 API를 실제 Java 컨트롤러와 대조하도록 명령에 포함되어 있습니다.
 
 **구현 세션은 브라우저를 열지 않습니다.** 화면을 만들어도 개발 서버를 띄우거나 Playwright로 조작하지 않고, `npm run build`도 돌리지 않습니다. 화면 동작 확인은 전부 다음 단계의 몫입니다.
 
@@ -181,46 +183,46 @@ docs/tasks/playwright.md 의 E1, E5, E10 시나리오만 검증해줘. 이슈 �
 
 ## 5. 리뷰 + 수정
 
-커밋하기 전에 대기 중인 변경(`git status` / `git diff`)을 리뷰하고, 지적을 처리합니다. 두 명령은 저장소의 `.claude/commands/`(`review-task.md`·`fix-review.md`)에 있는 프로젝트 슬래시 명령입니다. **리뷰 세션과 수정 세션은 나눕니다** — 지적한 세션이 스스로 고치면 자기 판단을 다시 검토하지 못합니다.
+커밋하기 전에 대기 중인 변경(`git status` / `git diff`)을 리뷰하고, 지적을 처리합니다. 두 명령은 저장소의 `.claude/commands/`(`task-review.md`·`task-fix-review.md`)에 있는 프로젝트 슬래시 명령입니다. **리뷰 세션과 수정 세션은 나눕니다** — 지적한 세션이 스스로 고치면 자기 판단을 다시 검토하지 못합니다.
 
 ### 5-1. 리뷰
 
 ```
-/review-task
+/task-review
 ```
 
 기준 스펙을 지정하려면 인자로 넘깁니다(없으면 `docs/tasks/`에서 이번 변경과 맞는 `backend.md`·`frontend.md`를 찾습니다).
 
 ```
-/review-task docs/tasks/{덩어리-slug}/backend.md
+/task-review docs/tasks/{덩어리-slug}/backend.md
 ```
 
 소스는 고치지 않고 심각도 순 지적 목록만 냅니다. 보고 맨 위에 `요약: HIGH n · MEDIUM n · LOW n · INFO n (총 n건, 건너뜀 n건) · 미확인 n건` 한 줄이 붙고(`총`은 코드에서 발견한 지적만, 확인하지 못한 항목은 `미확인`), 등급은 HIGH(커밋 전 필수 수정) / MEDIUM(고치는 편이 좋음) / LOW(영향 작음) / INFO(코드 변경 불필요) 네 단계로 고정입니다. 지적 목록은 `docs/tasks/review-latest.md`에도 저장됩니다(인계 파일, 매 리뷰마다 덮어씀 — 지적이 0건이어도 덮어써서 지난 리뷰가 남지 않게 합니다). 지적 0건이라도 스펙 대조·하드 규칙·동작 추적·기존 판정 네 가지를 근거 표로 보여야 "지적 없음"이 선언되고, 확인 못 한 것이 있으면 "지적 없음(미확인 n건 제외)"로 표기합니다.
 
 ### 5-2. 지적 처리
 
-리뷰를 마친 뒤 **새 세션에서 인자 없이** 실행하면 `docs/tasks/review-latest.md`의 지적을 읽어 처리합니다. `/fix-review`는 인계 파일의 요약 건수와 판정한 지적 수를 대조해 누락을 확인합니다. 일부 지적만 처리하려면 그 목록을 인자로 붙여넣어도 됩니다(인자가 우선).
+리뷰를 마친 뒤 **새 세션에서 인자 없이** 실행하면 `docs/tasks/review-latest.md`의 지적을 읽어 처리합니다. `/task-fix-review`는 인계 파일의 요약 건수와 판정한 지적 수를 대조해 누락을 확인합니다. 일부 지적만 처리하려면 그 목록을 인자로 붙여넣어도 됩니다(인자가 우선).
 
 ```
-/fix-review
+/task-fix-review
 ```
 
 지적마다 코드를 직접 읽어 실제 결함인지 판정하고, 필요한 것만 고칩니다. 수정 안 한 지적은 이유를 보고합니다. backend를 고쳤으면 `./gradlew build`까지 돌리고, frontend 빌드·브라우저 검증은 하지 않습니다.
 
-### 5-3. 반복 자동화 — `/review-loop`
+### 5-3. 반복 자동화 — `/task-review-loop`
 
 HIGH·MEDIUM이 0이 될 때까지 5-1과 5-2를 손으로 번갈아 돌리는 대신, 한 번의 실행으로 반복합니다.
 
 ```
-/review-loop
-/review-loop docs/tasks/{덩어리-slug}/backend.md
+/task-review-loop
+/task-review-loop docs/tasks/{덩어리-slug}/backend.md
 ```
 
 리뷰 서브에이전트와 수정 서브에이전트를 번갈아 호출하므로 리뷰·수정 컨텍스트 분리는 유지됩니다(IDE 탭을 자동으로 여는 것은 아닙니다). 안전장치는 검증 루프와 같습니다 — 최대 3라운드, 같은 지적이 연속 반복되면 중단, 수정이 하나도 없으면 중단. 리뷰 에이전트는 opus, 수정 에이전트는 sonnet(복잡한 지적은 opus)으로 고정되어 세션 모델과 무관합니다. LOW·INFO는 수정하지 않고 커밋도 하지 않으며 추천 커밋 메시지만 냅니다. 서브에이전트를 여러 번 띄우므로 토큰 소모가 크니, HIGH·MEDIUM이 많은 큰 변경에 씁니다.
 
 ### 판정 기록 — `docs/tasks/review-decisions.md`
 
-`/fix-review`는 지적마다 판정(수정함 / 수정 안 함)·근거·재지적 허용 조건을 이 파일 한 곳에 행으로 추가합니다. 스펙이 하위 폴더에 있어도 위치는 같고, 덩어리는 표의 칸으로 구분합니다. 덩어리 칸에는 `docs/tasks` 바로 아래 **최상위 폴더 이름**만 적습니다(`pg-confirm-recovery/07-review-followup-3`의 스펙이어도 `pg-confirm-recovery`) — 리뷰 후속 스펙이 새 하위 폴더로 생겨도 재지적 차단과 라운드 번호가 이어지게 하기 위해서입니다. 다음 `/review-task`는 이 파일을 먼저 읽어 **이미 판정된 지적을 다시 내지 않습니다**(대상 코드가 다시 바뀌었거나 허용 조건에 해당하면 예외).
+`/task-fix-review`는 지적마다 판정(수정함 / 수정 안 함)·근거·재지적 허용 조건을 이 파일 한 곳에 행으로 추가합니다. 스펙이 하위 폴더에 있어도 위치는 같고, 덩어리는 표의 칸으로 구분합니다. 덩어리 칸에는 `docs/tasks` 바로 아래 **최상위 폴더 이름**만 적습니다(`pg-confirm-recovery/07-review-followup-3`의 스펙이어도 `pg-confirm-recovery`) — 리뷰 후속 스펙이 새 하위 폴더로 생겨도 재지적 차단과 라운드 번호가 이어지게 하기 위해서입니다. 다음 `/task-review`는 이 파일을 먼저 읽어 **이미 판정된 지적을 다시 내지 않습니다**(대상 코드가 다시 바뀌었거나 허용 조건에 해당하면 예외).
 
 > **이 기록은 로컬에만 있습니다.** `docs/tasks/*`가 `.gitignore` 대상이라 커밋되지 않으므로, 재지적을 막는 효과는 그 파일이 있는 PC의 세션에서만 생깁니다. 다른 사람이 같은 변경을 리뷰하면 기록 없이 처음부터 진행합니다. 작업 단위의 휘발성 산출물로 둔 것이 의도입니다.
 

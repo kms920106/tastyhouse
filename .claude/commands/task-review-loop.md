@@ -7,11 +7,11 @@ description: 리뷰→수정을 서브에이전트로 반복해 HIGH·MEDIUM이 
 ## 루프 절차
 라운드 `N`을 1부터 시작해.
 
-1. **리뷰**: `model=opus`로 서브에이전트에 `.claude/commands/review-task.md`의 지시를 그대로 따르게 해(인자가 있으면 기준 스펙으로 전달). 에이전트는 `docs/tasks/review-latest.md`를 덮어쓰고, 요약 줄(`요약: HIGH n · MEDIUM n · LOW n · INFO n (...) · 미확인 n건`)을 반환해야 해.
+1. **리뷰**: `model=opus`로 서브에이전트에 `.claude/commands/task-review.md`의 지시를 그대로 따르게 해(인자가 있으면 기준 스펙으로 전달). 에이전트는 `docs/tasks/review-latest.md`를 덮어쓰고, 요약 줄(`요약: HIGH n · MEDIUM n · LOW n · INFO n (...) · 미확인 n건`)을 반환해야 해.
 2. **종료 판정**: HIGH와 MEDIUM이 모두 0이면 루프를 끝내고 최종 보고로 가. 이때 LOW·INFO는 수정하지 않아.
 3. **반복 지적 확인**: `N`이 2 이상이고 직전 라운드와 같은 지적(같은 파일·코드 요소·원인)이 다시 나오면 근본 원인 문제이므로 **즉시 중단**하고 반복된 지적을 보고해.
 4. **라운드 한도**: `N`이 3인데 HIGH·MEDIUM이 남아 있으면 수정하지 말고 중단해 남은 지적을 보고해.
-5. **수정**: `model=sonnet`으로 서브에이전트에(같은 지적이 직전 라운드에도 있었거나 도메인 잠금·동시성처럼 복잡한 지적이면 `model=opus`) `.claude/commands/fix-review.md`의 지시를 그대로 따르게 해(인자 없이 `docs/tasks/review-latest.md`를 읽게 함). 에이전트는 HIGH·MEDIUM만 대상으로 판정·수정하고 `docs/tasks/review-decisions.md`에 기록해. 수정이 하나도 없었으면(전부 "수정 안 함") 중단하고 그 판정 근거를 보고해.
+5. **수정**: `model=sonnet`으로 서브에이전트에(같은 지적이 직전 라운드에도 있었거나 도메인 잠금·동시성처럼 복잡한 지적이면 `model=opus`) `.claude/commands/task-fix-review.md`의 지시를 그대로 따르게 해(인자 없이 `docs/tasks/review-latest.md`를 읽게 함). 에이전트는 HIGH·MEDIUM만 대상으로 판정·수정하고 `docs/tasks/review-decisions.md`에 기록해. 수정이 하나도 없었으면(전부 "수정 안 함") 중단하고 그 판정 근거를 보고해.
 6. `N`을 1 올리고 1번으로 돌아가.
 
 ## 모델 지정
