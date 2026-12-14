@@ -8,6 +8,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 
 import com.tastyhouse.domain.coupon.vo.MemberCouponId;
@@ -21,6 +22,9 @@ import com.tastyhouse.domain.order.vo.OrderId;
 import com.tastyhouse.domain.order.vo.OrderSchedule;
 import com.tastyhouse.domain.payment.event.PaymentCancelledEvent;
 import com.tastyhouse.domain.payment.model.Payment;
+import com.tastyhouse.domain.payment.model.PaymentBenefitSettlement;
+import com.tastyhouse.domain.payment.model.PaymentBenefitSettlementStatus;
+import com.tastyhouse.domain.payment.model.PaymentBenefitSettlementType;
 import com.tastyhouse.domain.payment.model.PaymentCancelCode;
 import com.tastyhouse.domain.payment.model.PaymentCancellationTarget;
 import com.tastyhouse.domain.payment.model.PaymentMethod;
@@ -41,8 +45,10 @@ import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -74,6 +80,26 @@ class PaymentCancellationServiceTest {
         assertThat(event.earnedPoint()).isEqualTo(300);
         assertThat(event.memberCouponId()).isEqualTo(MEMBER_COUPON_ID);
         assertThat(event.cancelReason()).isEqualTo("고객 변심");
+    }
+
+    @Test
+    @DisplayName("반영: 이벤트 발행 전에 주문 값 스냅샷으로 CANCELLATION 정산 행을 PENDING으로 등록한다")
+    void applyCancellation_registersCancellationSettlementFromOrderSnapshot() {
+        Fixture fixture = Fixture.with(PaymentStatus.COMPLETED, OrderStatus.CONFIRMED);
+
+        fixture.service.applyCancellation(MEMBER, PAYMENT_ID, "고객 변심", true);
+
+        ArgumentCaptor<PaymentBenefitSettlement> registered = ArgumentCaptor.forClass(PaymentBenefitSettlement.class);
+        verify(fixture.settlementService).register(registered.capture());
+        PaymentBenefitSettlement settlement = registered.getValue();
+        assertThat(settlement.getPaymentId()).isEqualTo(PAYMENT_ID);
+        assertThat(settlement.getSettlementType()).isEqualTo(PaymentBenefitSettlementType.CANCELLATION);
+        assertThat(settlement.getStatus()).isEqualTo(PaymentBenefitSettlementStatus.PENDING);
+        assertThat(settlement.getMemberId()).isEqualTo(MEMBER_ID);
+        assertThat(settlement.getMemberCouponId()).isEqualTo(MEMBER_COUPON_ID);
+        assertThat(settlement.getUsedPoint()).isEqualTo(500);
+        assertThat(settlement.getEarnedPoint()).isEqualTo(300);
+        assertThat(fixture.eventPublisher.published).hasSize(1);
     }
 
     @Test
@@ -169,6 +195,7 @@ class PaymentCancellationServiceTest {
         assertThat(fixture.paymentPersistence.lastSaved).isNull();
         assertThat(fixture.orderPersistence.lastSaved).isNull();
         assertThat(fixture.eventPublisher.published).isEmpty();
+        verify(fixture.settlementService, never()).register(any());
     }
 
     @Test
@@ -183,6 +210,7 @@ class PaymentCancellationServiceTest {
         assertThat(fixture.paymentPersistence.lastSaved).isNull();
         assertThat(fixture.orderPersistence.lastSaved).isNull();
         assertThat(fixture.eventPublisher.published).isEmpty();
+        verify(fixture.settlementService, never()).register(any());
     }
 
     @Test
@@ -197,6 +225,7 @@ class PaymentCancellationServiceTest {
         assertThat(fixture.paymentPersistence.lastSaved).isNull();
         assertThat(fixture.orderPersistence.lastSaved).isNull();
         assertThat(fixture.eventPublisher.published).isEmpty();
+        verify(fixture.settlementService, never()).register(any());
     }
 
     @Test
@@ -351,6 +380,7 @@ class PaymentCancellationServiceTest {
         InOrder order = inOrder(fixture.couponIssueService, fixture.pointLedgerService);
         order.verify(fixture.couponIssueService).restoreCoupon(MEMBER_COUPON_ID);
         order.verify(fixture.pointLedgerService).refundPoints(MEMBER_ID, 500, "관리자 주문 취소 환불");
+        verifyNoInteractions(fixture.settlementService);
     }
 
     @Test
@@ -430,6 +460,7 @@ class PaymentCancellationServiceTest {
         private final DomainEventPublisherStub eventPublisher;
         private final CouponIssueService couponIssueService;
         private final PointLedgerService pointLedgerService;
+        private final PaymentBenefitSettlementService settlementService;
 
         private Fixture(Payment payment, Order order) {
             this.paymentPersistence = new FakePaymentPersistence(payment);
@@ -437,12 +468,14 @@ class PaymentCancellationServiceTest {
             this.eventPublisher = new DomainEventPublisherStub();
             this.couponIssueService = mock(CouponIssueService.class);
             this.pointLedgerService = mock(PointLedgerService.class);
+            this.settlementService = mock(PaymentBenefitSettlementService.class);
             this.service = new PaymentCancellationService(
                 paymentPersistence,
                 paymentPersistence,
                 new OrderTransitionService(orderPersistence, orderPersistence),
                 couponIssueService,
                 pointLedgerService,
+                settlementService,
                 eventPublisher
             );
         }

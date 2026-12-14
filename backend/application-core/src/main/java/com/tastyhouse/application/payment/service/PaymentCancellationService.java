@@ -10,6 +10,7 @@ import com.tastyhouse.domain.order.model.OrderStatus;
 import com.tastyhouse.domain.order.vo.OrderId;
 import com.tastyhouse.domain.payment.event.PaymentCancelledEvent;
 import com.tastyhouse.domain.payment.model.Payment;
+import com.tastyhouse.domain.payment.model.PaymentBenefitSettlement;
 import com.tastyhouse.domain.payment.model.PaymentCancelCode;
 import com.tastyhouse.domain.payment.model.PaymentCancellationTarget;
 import com.tastyhouse.domain.payment.model.PaymentStatus;
@@ -34,6 +35,7 @@ class PaymentCancellationService {
     private final OrderTransitionService orderTransitionService;
     private final CouponIssueService couponIssueService;
     private final PointLedgerService pointLedgerService;
+    private final PaymentBenefitSettlementService paymentBenefitSettlementService;
     private final DomainEventPublisher domainEventPublisher;
 
     public PaymentCancellationService(
@@ -42,6 +44,7 @@ class PaymentCancellationService {
         OrderTransitionService orderTransitionService,
         CouponIssueService couponIssueService,
         PointLedgerService pointLedgerService,
+        PaymentBenefitSettlementService paymentBenefitSettlementService,
         DomainEventPublisher domainEventPublisher
     ) {
         this.paymentLoadPort = paymentLoadPort;
@@ -49,6 +52,7 @@ class PaymentCancellationService {
         this.orderTransitionService = orderTransitionService;
         this.couponIssueService = couponIssueService;
         this.pointLedgerService = pointLedgerService;
+        this.paymentBenefitSettlementService = paymentBenefitSettlementService;
         this.domainEventPublisher = domainEventPublisher;
     }
 
@@ -96,6 +100,14 @@ class PaymentCancellationService {
 
         paymentSavePort.save(payment);
         orderTransitionService.cancel(order);
+
+        paymentBenefitSettlementService.register(PaymentBenefitSettlement.createCancellation(
+            paymentId,
+            order.getMemberId(),
+            order.getMemberCouponId(),
+            orZero(order.getUsedPoint()),
+            orZero(order.getEarnedPoint())
+        ));
 
         domainEventPublisher.publish(new PaymentCancelledEvent(
             paymentId,
@@ -150,6 +162,10 @@ class PaymentCancellationService {
         }
 
         return PaymentCancelCode.SUCCESS;
+    }
+
+    private static int orZero(Integer point) {
+        return point == null ? 0 : point;
     }
 
     private Order loadOrder(PaymentCancellationActor actor, OrderId orderId) {

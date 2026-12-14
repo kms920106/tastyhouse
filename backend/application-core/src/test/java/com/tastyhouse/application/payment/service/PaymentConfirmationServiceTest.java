@@ -11,6 +11,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import com.tastyhouse.domain.exception.BusinessException;
 import com.tastyhouse.domain.member.vo.MemberId;
@@ -21,6 +22,9 @@ import com.tastyhouse.domain.order.vo.OrderId;
 import com.tastyhouse.domain.order.vo.OrderSchedule;
 import com.tastyhouse.domain.payment.event.PaymentCompletedEvent;
 import com.tastyhouse.domain.payment.model.Payment;
+import com.tastyhouse.domain.payment.model.PaymentBenefitSettlement;
+import com.tastyhouse.domain.payment.model.PaymentBenefitSettlementStatus;
+import com.tastyhouse.domain.payment.model.PaymentBenefitSettlementType;
 import com.tastyhouse.domain.payment.model.PaymentMethod;
 import com.tastyhouse.domain.payment.model.PaymentStatus;
 import com.tastyhouse.domain.payment.model.PgProvider;
@@ -43,6 +47,10 @@ import com.tastyhouse.testsupport.shared.logging.LogCapture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 class PaymentConfirmationServiceTest {
 
@@ -80,6 +88,7 @@ class PaymentConfirmationServiceTest {
         PaymentCompletedEvent event = (PaymentCompletedEvent) fixture.eventPublisher.published.getFirst();
         assertThat(event.isOnSitePayment()).isFalse();
         assertThat(event.memberId()).isEqualTo(MEMBER_ID);
+        verify(fixture.settlementService, never()).register(any());
     }
 
     @Test
@@ -534,6 +543,34 @@ class PaymentConfirmationServiceTest {
     }
 
     @Test
+    @DisplayName("현장결제 완료: 이벤트 발행 전에 주문에 기록한 적립액으로 ON_SITE_EARN 정산 행을 PENDING으로 등록한다")
+    void completeOnSitePayment_registersOnSiteEarnSettlement() {
+        Fixture fixture = Fixture.withPendingPayment(OrderStatus.PENDING, PaymentMethod.CASH_ON_SITE);
+
+        fixture.service.completeOnSitePayment(SHOP_ID, PAYMENT_ID);
+
+        ArgumentCaptor<PaymentBenefitSettlement> registered = ArgumentCaptor.forClass(PaymentBenefitSettlement.class);
+        verify(fixture.settlementService).register(registered.capture());
+        PaymentBenefitSettlement settlement = registered.getValue();
+        assertThat(settlement.getPaymentId()).isEqualTo(PAYMENT_ID);
+        assertThat(settlement.getSettlementType()).isEqualTo(PaymentBenefitSettlementType.ON_SITE_EARN);
+        assertThat(settlement.getStatus()).isEqualTo(PaymentBenefitSettlementStatus.PENDING);
+        assertThat(settlement.getMemberId()).isEqualTo(MEMBER_ID);
+        assertThat(settlement.getEarnedPoint()).isEqualTo(2100);
+        assertThat(fixture.eventPublisher.published).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("조회 대사(PG 승인 경로)는 적립 정산 행을 등록하지 않는다")
+    void reconcileApproved_doesNotRegisterSettlement() {
+        Fixture fixture = Fixture.withPendingPayment(OrderStatus.PENDING);
+
+        fixture.service.reconcileApproved("pg-order-1", PgProvider.TOSS, successConfirmResult());
+
+        verify(fixture.settlementService, never()).register(any());
+    }
+
+    @Test
     @DisplayName("현장결제 완료: 다른 가게 주문의 결제면 없는 결제로 거절하고 아무것도 바꾸지 않는다")
     void completeOnSitePayment_rejectsOtherShopAsNotFound() {
         Fixture fixture = Fixture.withPendingPayment(OrderStatus.PENDING, PaymentMethod.CASH_ON_SITE);
@@ -652,17 +689,20 @@ class PaymentConfirmationServiceTest {
         private final OrderPersistenceStub orderPersistence;
         private final TossPaymentRecordSavePortStub tossPaymentRecordSavePort;
         private final DomainEventPublisherStub eventPublisher;
+        private final PaymentBenefitSettlementService settlementService;
 
         private Fixture(Payment payment, Order order) {
             this.paymentPersistence = new PaymentPersistenceStub(payment);
             this.orderPersistence = new OrderPersistenceStub(order);
             this.tossPaymentRecordSavePort = new TossPaymentRecordSavePortStub();
             this.eventPublisher = new DomainEventPublisherStub();
+            this.settlementService = mock(PaymentBenefitSettlementService.class);
             this.service = new PaymentConfirmationService(
                 paymentPersistence,
                 paymentPersistence,
                 tossPaymentRecordSavePort,
                 new OrderTransitionService(orderPersistence, orderPersistence),
+                settlementService,
                 eventPublisher
             );
         }

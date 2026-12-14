@@ -24,6 +24,7 @@ public enum DomainErrorCode implements ErrorCodeSpec {
     PAYMENT_NOT_PENDING(400, "PAYMENT_NOT_PENDING", "대기 중인 결제만 완료 처리할 수 있습니다."),
     PAYMENT_METHOD_UNKNOWN(400, "PAYMENT_METHOD_UNKNOWN", "알 수 없는 결제 방법입니다."),
     PG_PROVIDER_UNKNOWN(400, "PG_PROVIDER_UNKNOWN", "알 수 없는 PG사입니다."),
+    PAYMENT_BENEFIT_SETTLEMENT_NOT_PENDING(409, "PAYMENT_BENEFIT_SETTLEMENT_NOT_PENDING", "이미 처리된 결제 혜택 정산입니다."),
 
     ALREADY_WITHDRAWN(409, "ALREADY_WITHDRAWN", "이미 탈퇴한 회원입니다."),
     MEMBER_ALREADY_SUSPENDED(409, "MEMBER_ALREADY_SUSPENDED", "이미 정지된 회원입니다."),

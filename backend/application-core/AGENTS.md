@@ -57,7 +57,7 @@
 | 앱 간 수평 의존 · 앱 전용 포트 소비자 | 컴파일 게이트(다른 앱 모듈이 클래스패스에 없다) + 각 앱 `ApplicationModuleClasspathTest` |
 | 코어에 둘 것·두지 않을 것 | `LayerRulesTest#listenersAndConfigsShouldResideInCore`·`#coreShouldNotContainUseCasesOrOrchestrators`·`#coreBeansShouldOnlyDependOnCoreVisibleTypes`·`#configurationsShouldNotRegisterStereotypedClasses` |
 | batch 선별 | `commandRecordsShouldBeBoundaryTyped`의 batch 제외와 `BatchSchedulerRulesTest` 대상 모두 출처 모듈(`batch-application`)로 판정 |
-| 모듈별 개수 anchor | `RuleAnchorTest#moduleBeanCounts`(web ≥83 · admin ≥65 · ceo ≥122 · batch ≥15 · core ≥47)·`#moduleUseCaseCounts`(web ≥184 · admin ≥207 · ceo ≥189 · batch =10 · core =0) |
+| 모듈별 개수 anchor | `RuleAnchorTest#moduleBeanCounts`(web ≥83 · admin ≥65 · ceo ≥122 · batch ≥15 · core ≥47)·`#moduleUseCaseCounts`(web ≥184 · admin ≥207 · ceo ≥189 · batch =11 · core =0) |
 | 도메인 서비스 경계 대상 | `ServiceContextBoundaryTest#domainServices()` — 구조 조건 − `EXCLUDED_COLLABORATORS` 21개, 하한은 `domainServicesShouldExist`, 짝 `excludedCollaboratorsShouldNotBeStale` |
 | 앱 부트스트랩 스캔 | testFixtures `ApplicationLayerScanAssertions#assertScansApplicationLayerWithoutFilters`·`#assertLoadsOnlyOwnApplicationModule(appModule)` |
 | 출처 모듈 판정 | testFixtures `com.tastyhouse.architecture.ModuleOrigin`(`ModuleOrigin.from(module)` 술어) + `ModuleOriginTest` |
@@ -423,7 +423,7 @@ batch는 CQRS 분리를 쓰지 않는다 — `*CommandService`/`*QueryService`�
 
 ### anchor 하한
 
-빈·UseCase 하한은 `RuleAnchorTest`가 **모듈별로** 갖는다 — `#moduleBeanCounts`(web ≥83 · admin ≥65 · ceo ≥122 · batch ≥15 · core ≥47), `#moduleUseCaseCounts`(web ≥184 · admin ≥207 · ceo ≥189 · batch =10 · core =0). 유스케이스 서비스 하한은 `#commandServicesExist` ≥313 · `#queryServicesExist` ≥267(`UseCaseServices` 술어로 센다), `..port.in..` 하한은 `#inboundPortsExist` ≥891. **모듈별로 두는 이유**: 합계 하나로 두면 한 앱의 빈·UseCase가 통째로 사라져도 나머지 앱이 하한을 떠받쳐 조용히 통과한다. core UseCase =0은 "코어에 UseCase가 새지 않는다"를 고정한다.
+빈·UseCase 하한은 `RuleAnchorTest`가 **모듈별로** 갖는다 — `#moduleBeanCounts`(web ≥83 · admin ≥65 · ceo ≥122 · batch ≥15 · core ≥47), `#moduleUseCaseCounts`(web ≥184 · admin ≥207 · ceo ≥189 · batch =11 · core =0). 유스케이스 서비스 하한은 `#commandServicesExist` ≥313 · `#queryServicesExist` ≥267(`UseCaseServices` 술어로 센다), `..port.in..` 하한은 `#inboundPortsExist` ≥891. **모듈별로 두는 이유**: 합계 하나로 두면 한 앱의 빈·UseCase가 통째로 사라져도 나머지 앱이 하한을 떠받쳐 조용히 통과한다. core UseCase =0은 "코어에 UseCase가 새지 않는다"를 고정한다.
 
 write 포트는 **≥ 192**(`RuleAnchorTest#writePortsExist` — `port.out.write`의 `*LoadPort`·`*SavePort` 인터페이스. 보조 record `AdminDongSyncResult`는 인터페이스가 아니라 세지 않는다). 읽기 계약 하한은 `#readContractsExist` ≥441(`..port.out..` 중 `..port.out.write..` 제외), 5모듈 전체 클래스 하한은 `#moduleIsNotEmpty` ≥1,500이다.
 
@@ -572,7 +572,7 @@ reference 구현: `PaymentEventListenerTest`(협력자 mock + 조건 분기 3종
 - **리스너와 `@Configuration`은 코어에만 둔다**(`listenersAndConfigsShouldResideInCore`). 리스너가 앱 모듈에 있으면 다른 앱이 같은 이벤트를 발행할 때 후속 처리가 조용히 사라진다(AFTER_COMMIT 실패는 예외도 남지 않는다). `@Configuration`이 스테레오타입 클래스를 `@Bean`으로 다시 등록하면 스캔 빈과 이름이 겹쳐 기동이 실패한다(`configurationsShouldNotRegisterStereotypedClasses`).
 - **코어에 UseCase·오케스트레이터를 두지 않는다**(`coreShouldNotContainUseCasesOrOrchestrators`, `moduleUseCaseCounts`의 core =0). 코어는 4앱 전부에 뜨므로 거기 둔 UseCase는 쓰지 않는 앱에도 뜬다.
 - **빈은 자기가 뜨는 앱 컨텍스트에서 보이지 않는 구현에 의존하지 않는다**(`coreBeansShouldOnlyDependOnCoreVisibleTypes`). 컴파일은 통과해도(인터페이스가 코어에 있으면) 그 구현이 없는 앱에서 기동이 실패한다. 판정: 모든 `@Service`/`@Component` 빈(코어·앱 모듈 모두)의 생성자 파라미터 중 `com.tastyhouse.application.` 인터페이스마다 **후보** = 그 인터페이스의 추상이 아닌 스테레오타입 구현체(같은 인터페이스를 생성자로 받는 데코레이터는 제외) + 그 타입을 반환하는 `@Bean` 메서드. 후보가 1개 이상이면, 그 빈이 뜨는 **각 앱 컨텍스트**(코어 빈 → 4앱 전부, 앱 빈 → 자기 앱. 컨텍스트 = 코어 + 그 앱 모듈)에서 보이는 후보가 0개면 위반(구현이 다른 앱 모듈에만 있어 그 앱이 기동하지 못한다), 2개 이상이면 모호 위반이다. 위반은 Set으로 모아 한 번에 보고한다. anchor: 검사한 의존 ≥ 300, 후보가 1개 이상인 의존(`RESOLVED_FLOOR`) ≥ 43. **알려진 한계**: `@Primary`/`@Qualifier`는 모델링하지 않는다. infrastructure 구현체는 import 대상이 아니어서 후보 0인 의존(persistence·벤더가 구현하는 포트)은 건너뛴다. **anchor 하한(300 / `RESOLVED_FLOOR` 43)을 낮추지 않는다** — 후보 계산이 깨지면 모든 의존이 "후보 0, 건너뜀"이 되어 규칙이 공허 통과한다.
-- **`moduleBeanCounts`·`moduleUseCaseCounts` 하한을 낮추지 않는다**(빈: web ≥83 · admin ≥65 · ceo ≥122 · batch ≥15 · core ≥47 / UseCase: web ≥184 · admin ≥207 · ceo ≥189 · batch =10 · core =0). 한 모듈의 클래스가 통째로 사라지거나 엉뚱한 모듈로 옮겨지면 깨지는 것이 의도다. 유스케이스를 의도적으로 삭제할 때만 삭제 후 실측값으로 맞추며, 클래스 이동·출처 판정 오류로 줄어든 경우는 낮추지 않는다([결정 0057](#decision-0057)).
+- **`moduleBeanCounts`·`moduleUseCaseCounts` 하한을 낮추지 않는다**(빈: web ≥83 · admin ≥65 · ceo ≥122 · batch ≥15 · core ≥47 / UseCase: web ≥184 · admin ≥207 · ceo ≥189 · batch =11 · core =0). 한 모듈의 클래스가 통째로 사라지거나 엉뚱한 모듈로 옮겨지면 깨지는 것이 의도다. 유스케이스를 의도적으로 삭제할 때만 삭제 후 실측값으로 맞추며, 클래스 이동·출처 판정 오류로 줄어든 경우는 낮추지 않는다([결정 0057](#decision-0057)).
 - **`ModuleOrigin`은 main 출력만 인정하고, 나머지는 예외를 던져야 한다.** 규칙은 `ModuleOrigin.from(module)`(`DescribedPredicate`)로 대상을 고른다. 인정하는 것은 클래스 디렉터리 `.../{module}/build/classes/java/main/...`와 main jar `{module}-<버전>.jar`뿐이다. testFixtures 출력(`build/classes/java/testFixtures`, `*-test-fixtures.jar`), IntelliJ 자체 빌드 출력(`out/production/...`), opaque·형식이 깨진 URI는 전부 `IllegalStateException`이다. 모르는 형태에서 빈 값이나 기본값을 돌려주면, 출처로 고르는 규칙(batch 선별 등)이 대상을 잃고 공허하게 통과한다. **그래서 아키텍처 테스트는 Gradle로 실행한다** — IntelliJ 자체 빌드로 돌리면 `out/production/...` 출력 때문에 예외로 실패한다. IntelliJ에서는 Settings → Build Tools → Gradle → "Build and run using: Gradle"(테스트 실행도 Gradle)로 둔다. 이 예외를 피하려고 `out/production`을 인정하도록 넓히지 않는다.
 - **`EXCLUDED_COLLABORATORS` 21개의 근거** — 모든 서비스가 `@Service`를 달므로 "스테레오타입이 없으면 도메인 서비스"라는 술어를 쓸 수 없다. 그래서 `ServiceContextBoundaryTest#domainServices()`는 구조 조건(`..service..`, 인터페이스 아님, `@Configuration` 아님, `port.in` 구현 아님 — 유스케이스 서비스는 전부 `port.in`을 구현하므로 이 조건이 걸러 낸다)으로 고르고, **원래부터 스테레오타입이 있어 검사 대상이 아니던 협력 빈 21개**(Executor 6 · `SocialLoginService` 1 · Validator 7 · Reader 1(`ShopFoodTypeCategoryReader`) · `OwnedShopIdProvider` · `MemberAuthService` · `CredentialLoginService` · `PhoneLoginService` · `AuthPasswordResetService` · `AdminDongSyncRunner`)를 FQN으로 뺀다. `SocialLoginService`는 `member.service.MemberRegistrationService`·`member.port.out.write.*`를 직접 참조하므로 제외 대상이고, 같은 컨텍스트의 `auth.service.SocialOAuthClientRouter`는 auth 타입만 참조해 경계 검사를 통과하므로 넣지 않는다. 유스케이스 분리로 생긴 `{도메인}{명사}Reader`·`Validator`(예: ceo `ShopNoticeOwnerReader`·`ShopContentBoardOwnerReader`·`ShopBusinessHourOwnerValidator`)와 `ProductSoldOutUntilValidator`는 이 목록에 넣지 않았다 — **새 협력 빈은 경계 검사를 받게 두며 목록은 줄어들기만 한다.** 이 목록에서 항목을 빼면 그 협력 빈이 처음으로 경계 검사를 받아 봉인 밖 위반이 드러날 수 있다 — 빼려면 위반부터 확인한다. 새 협력 빈을 만들 때는 도메인 서비스인지 협력 빈인지 판단해 넣을지 정한다. 낡은 항목은 `excludedCollaboratorsShouldNotBeStale`이 잡는다 — **알려진 한계**: 이 짝 테스트는 더 이상 존재하지 않거나 구조 조건에 맞지 않게 된 항목만 잡고, "목록에서 빼도 경계 규칙을 통과할 항목"은 잡지 못한다. **이 술어는 사실상 "구조 + 이름 목록"이다.**
 - **앱 테스트 클래스패스의 `com.tastyhouse.application` 클래스는 코어와 자기 앱 모듈에서만 와야 한다**(각 앱 `ApplicationModuleClasspathTest` → `assertLoadsOnlyOwnApplicationModule(ModuleOrigin.{WEB,ADMIN,CEO,BATCH})`, 출처 모듈 집합 == `{application-core, 자기 앱 모듈}`). 스캔에 필터가 없으므로 다른 앱 모듈이 의존에 섞이면 그 앱의 빈이 전부 뜬다("클래스패스 존재 = 활성화"). 판정은 클래스 출처(`ModuleOrigin`)로 하며, 앱 모듈에 표식 리소스(`META-INF/tastyhouse/application-module.properties` 같은 것)를 두지 않는다. 판정 대상에서 자기 앱 모듈이 빠져도 실패하므로 공허 통과가 없다.
@@ -711,7 +711,7 @@ Command record는 경계 타입만 싣는다. `com.tastyhouse.domain..`·`infras
 
 **carve-out이 없다** — `com.tastyhouse.domain..`·`infrastructure..`·`org.springframework.web..`을 전부 금지한다(제목의 "1건"은 앵커 호환을 위해 그대로 둔다). web·admin·ceo가 쓰는 업로드 carve-out(`MultipartFile`)은 여기 없다: batch에는 파일 업로드가 없어 느슨하게 할 이유가 없다.
 
-**주의 — 지금은 검사할 표면이 작다.** UseCase 10개 중 9개는 파라미터·반환값 없는 `void foo()` 하나뿐이고, 유일하게 인자를 받는 `CancelAbandonedOrderUseCase#cancelAbandonedOrder(Long)`도 `Long`·`boolean`만 써서 의존 그래프에 잡힐 타입이 사실상 없다(`inboundPortsExist`가 세는 것은 "인터페이스가 존재함"이지 "검사 대상이 있음"이 아니다). **규칙과 carve-out은 UseCase가 도메인 타입을 받거나 Command를 갖게 되는 시점을 위해 세워 둔 것이므로, 지금 아무것도 걸리지 않는다는 이유로 carve-out을 죽은 코드로 보고 지우지 말 것.**
+**주의 — 지금은 검사할 표면이 작다.** UseCase 11개 중 10개는 파라미터·반환값 없는 `void foo()` 하나뿐이고, 유일하게 인자를 받는 `CancelAbandonedOrderUseCase#cancelAbandonedOrder(Long)`도 `Long`·`boolean`만 써서 의존 그래프에 잡힐 타입이 사실상 없다(`inboundPortsExist`가 세는 것은 "인터페이스가 존재함"이지 "검사 대상이 있음"이 아니다). **규칙과 carve-out은 UseCase가 도메인 타입을 받거나 Command를 갖게 되는 시점을 위해 세워 둔 것이므로, 지금 아무것도 걸리지 않는다는 이유로 carve-out을 죽은 코드로 보고 지우지 말 것.**
 
 같은 파일의 다른 고정 사항.
 
@@ -906,7 +906,7 @@ wither 3개가 빠져 **현재 13개**다 — `MenuReviewWritableItemResult#with
 | `member/listener/ReferralRegisteredEventListenerTest.java` | referral↔point 두 컨텍스트를 잇는 지점이라 검증 대상이 로깅이 아니라 **적립 2건과 보상 완료 전이가 모두, 그리고 그 순서대로 일어나는가**이다 |
 | `notification/listener/ReviewOwnerReplyEventListenerTest.java` | review↔notification을 잇는 지점이라 검증 대상은 **답변 등록 이벤트가 리뷰 작성자 앞으로 알림을 적재하는가**이다. 수신자가 `reviewerMemberId`(작성자)여야 하고 이동 대상이 그 리뷰여야 한다. 가게명은 `ShopBasicInfoQueryPort#findShopName`으로 조회하므로(테스트는 `mock(ShopBasicInfoQueryPort.class)`) **조회가 비어 있는 경우까지 함께 봉인한다** — 알림 본문에 "null 사장님"이 새는 것을 막기 위함이다 |
 | `notification/listener/ReviewBlindApprovedEventListenerTest.java` | 게시중단 승인 이벤트가 **리뷰 작성자 앞으로 게시중단 기한을 담은 알림을 적재하는가**를 `NotificationService` mock의 `notifyReviewBlindApproved` 호출 인자로 검증한다. 가게명 조회가 없는 것이 이 리스너의 의도이므로(아래 배치 근거 참고) 조회 협력자를 추가하지 않는다 |
-| `payment/listener/PaymentEventListenerTest.java` | 로그만 남기는 다른 리스너와 달리 **실제 금전 효과**(포인트 증감)를 낸다. 따라서 "무엇을 기록하는가"가 아니라 **"어떤 조건에서 원장 서비스를 호출/미호출하는가"**를 검증한다 — 조건 분기가 잘못되면 적립이 이중으로 되거나 환급이 누락되며, `AFTER_COMMIT`이라 실패해도 재시도가 없다. 특히 **환불 요청 접수 시점에는 아무것도 하지 않는 것이 이 핸들러의 계약이다** — 접수 시점에 포인트가 움직이면 이후 취소가 확정될 때 `PaymentCancelledEvent`가 같은 금액을 다시 반영해 **이중 정산**이 된다 |
+| `payment/listener/PaymentEventListenerTest.java` | 로그만 남기는 다른 리스너와 달리 **실제 금전 효과**(포인트 증감)를 낸다. 따라서 "무엇을 기록하는가"가 아니라 **"어떤 조건에서 원장 서비스를 호출/미호출하는가"**를 검증한다 — 조건 분기가 잘못되면 적립이 이중으로 되거나 환급이 누락된다. 후처리가 실패하면 정산 행이 `PENDING`에 남아 batch가 재처리하므로, **후처리 실패 시 `complete`가 호출되지 않는 것**과 취소 정산의 호출 순서(취소 행 → 적립 행 → 쿠폰 → 환급 → 회수 → 완료 전이)도 함께 봉인한다. 특히 **환불 요청 접수 시점에는 아무것도 하지 않는 것이 이 핸들러의 계약이다** — 접수 시점에 포인트가 움직이면 이후 취소가 확정될 때 `PaymentCancelledEvent`가 같은 금액을 다시 반영해 **이중 정산**이 된다 |
 | `product/listener/ProductMenuReviewEventListenerTest.java` | 상품 평점·평가 수라는 **영속 상태**를 갱신하므로 "어떤 상품 id로 통계 갱신을 호출하는가"를 검증한다. **이벤트 3종 모두가 같은 재집계를 트리거해야 한다** — 하나라도 빠지면 `PRODUCT.rating`이 조용히 낡는다 |
 
 ### 이벤트 리스너 — 지우거나 되돌리면 안 되는 것
@@ -930,6 +930,19 @@ wither 3개가 빠져 **현재 13개**다 — `MenuReviewWritableItemResult#with
 이 이벤트는 환불 **접수** 시점이며 실제 금전 정산은 결제가 취소로 확정될 때 `PaymentCancelledEvent`가 수행한다. **여기서 포인트를 함께 움직이면 승인 전 요청만으로 잔액이 바뀌고, 이후 취소 확정 시 같은 금액이 두 번 반영된다.** 이 핸들러는 접수 사실만 남기며, DB를 쓰지 않으므로 `REQUIRES_NEW`도 열지 않는다.
 
 `onPaymentCompleted`의 **현장 결제 한정 적립**도 계약이다 — PG 결제는 주문 접수 시점에 이미 처리됐다.
+
+#### `PaymentEventListener`의 정산 흐름 — 쿠폰·포인트 조립은 이 클래스 한 곳, 완료 전이는 후처리 뒤
+
+**대상**: `backend/application-core/src/main/java/com/tastyhouse/application/payment/listener/PaymentEventListener.java` → `onPaymentCancelled` · `onPaymentCompleted` · `onSettlementRetryRequested`(공유 private 메서드 `settleCancellation` · `settleOnSiteEarn`), `backend/application-core/src/main/java/com/tastyhouse/application/payment/service/PaymentBenefitSettlementService.java`
+
+원본 전이(PG 환불이 끝난 결제 취소)를 리스너로 옮길 수 없어, **원본 트랜잭션이 결제 혜택 정산 행을 `PENDING`으로 넣고 이 리스너가 후처리 뒤 같은 트랜잭션에서 `COMPLETED`로 바꾼다**(규칙 일반형은 `backend/CLAUDE.md`의 "크로스 컨텍스트 후처리를 AFTER_COMMIT 리스너로 이관할 때의 규칙", 근거는 [결정 0076](../docs/domain/payment.md#decision-0076)).
+
+- **쿠폰·포인트 호출은 리스너 한 곳에만 둔다.** `..listener..` 패키지는 `ServiceContextBoundaryTest` 대상이 아니라 크로스 컨텍스트 조립이 허용되는 자리다. `PaymentBenefitSettlementService`는 payment 포트·모델만 쓰고 다른 컨텍스트를 참조하지 않는다 — **`SEALED_VIOLATIONS`·`EXCLUDED_COLLABORATORS`에 추가하지 않는다.** batch 재처리 경로도 별도 조립 없이 재처리 이벤트로 같은 `settleCancellation`·`settleOnSiteEarn`을 탄다.
+- **완료 전이를 후처리 앞으로 옮기지 않는다.** 쿠폰·포인트 중 하나라도 예외가 나면 완료 전이에 도달하지 못하고 리스너 트랜잭션 전체가 롤백돼 정산 행이 `PENDING`에 남는다. 전이를 앞에 두면 "완료로 표시됐는데 후처리는 안 된" 건이 생긴다.
+- **잠금 순서는 한 벌이다.** 취소 정산은 취소 행 → 적립 행 → 쿠폰 → 포인트, 적립 정산은 적립 행 → 포인트이고, 주문 생성의 쿠폰 → 포인트와 순환하지 않는다. 행을 잠근 뒤 `PENDING`을 다시 판정(`lockPending`)하므로 리스너와 batch가 같은 행을 동시에 처리해도 한쪽만 처리한다.
+- **적립 행이 `PENDING`인 현장 결제를 취소하면 적립 행을 `VOIDED`로 닫고 회수하지 않는다.** 받지 않은 적립을 다른 잔액에서 빼앗지 않기 위해서다. 스냅샷 `earnedPoint = 0`(PG 결제)이면 적립 행을 조회하지 않는다 — 없는 행에 `FOR UPDATE`를 걸면 gap lock이 생긴다.
+- **금액은 이벤트가 아니라 정산 행 스냅샷을 쓴다.** 정산 시점에 `Order`를 다시 읽으면 payment 서비스가 order 컨텍스트를 부르게 되고, batch 재처리 경로에는 이벤트 페이로드가 없다.
+- **`PaymentBenefitSettlementService`는 `PUBLIC_BY_NECESSITY`에 등재돼 있다**(`payment.listener`가 다른 패키지에서 주입). 목록에서 지우면 `publicByNecessityShouldStillBePublic` 또는 `serviceClassesShouldNotBePublic`이 깨진다.
 
 #### `ReferralRegisteredEventListener`의 처리 순서를 바꾸지 않는다
 
@@ -1094,14 +1107,14 @@ wither 3개가 빠져 **현재 13개**다 — `MenuReviewWritableItemResult#with
 | 대상 | 이유 |
 |---|---|
 | `port.in`·`port.out`·`*Result`·`*Command` | 모듈 간 계약 |
-| `..service..`의 협력 서비스 30개 | 다른 패키지가 import한다 — 허용 목록 `PUBLIC_BY_NECESSITY`(아래 표). 같은 패키지에서만 쓰이는 73개는 package-private으로 좁혔다 |
+| `..service..`의 협력 서비스 31개 | 다른 패키지가 import한다 — 허용 목록 `PUBLIC_BY_NECESSITY`(아래 표). 같은 패키지에서만 쓰이는 73개는 package-private으로 좁혔다 |
 | `SpringDomainEventPublisher` | 다른 패키지의 `SharedBeanConfig`가 참조한다(`..service..` 밖이라 허용 목록 대상 아님) |
 
 **`serviceClassesShouldNotBePublic`의 대상과 판정**: `..service..` 패키지(하위 패키지 포함)의 최상위 class 중 interface·enum·record(`isAssignableTo(Record.class)`)·중첩 클래스를 뺀 것이다. 허용 목록에 없는 것이 `public`이면 실패하고, 대상이 650개 미만이면 공허 통과로 보고 실패한다(도입 시점 681개 = 711 − 30). 짝 테스트 `publicByNecessityShouldStillBePublic`은 목록의 FQN이 사라졌거나, 더는 검사 대상(`..service..` 최상위 class)이 아니거나, 더는 `public`이 아니면 실패한다. record·enum 6개(`ProductAvailabilityChangeResult` 등)는 반환·계약 타입이라 대상에서 뺐다.
 
 **등재 기준 — 다른 *패키지*가 import할 때만이다.** 코어 클래스를 앱 모듈이 **같은 자바 패키지**에서 쓰는 것(split package)은 등재 사유가 아니다. 이름이 같은 패키지이고 fat jar의 클래스로더가 하나라서 package-private 접근이 성립하기 때문이다(73개 중 20개가 이 형태다 — 예: `shop/service/ShopLifecycleService` ← admin·ceo·web. 선례 `product/service/ProductOptionDepositAmounts`·`ShopCodeDescriptions`).
 
-**`PUBLIC_BY_NECESSITY` 30개와 사유** (`com.tastyhouse.application.` 생략, 참조는 `모듈:패키지`):
+**`PUBLIC_BY_NECESSITY` 31개와 사유** (`com.tastyhouse.application.` 생략, 참조는 `모듈:패키지`):
 
 | FQN | 참조하는 다른 패키지 |
 |---|---|
@@ -1119,6 +1132,7 @@ wither 3개가 빠져 **현재 13개**다 — `MenuReviewWritableItemResult#with
 | `member.service.OrdererLookupService` | web-application:order.service |
 | `notification.service.NotificationService` | application:notification.listener |
 | `order.service.OrderTransitionService` | application:payment.service · web-application:payment.service |
+| `payment.service.PaymentBenefitSettlementService` | application:payment.listener |
 | `payment.service.PaymentConfirmationService` | application:payment.listener |
 | `point.service.PointLedgerService` | application:member.listener · application:payment.listener · application:payment.service · web-application:order.service |
 | `product.service.OrderProductValidationService` | web-application:order.service |
@@ -1701,7 +1715,7 @@ application 모듈의 어떤 클래스도 `@ComponentScan`(직접·메타)이나
 
 | 항목 | before | after |
 |---|---|---|
-| 카탈로그 | `domain.exception.ErrorCode` 단일 enum 442개 | 7개 — `DomainErrorCode`(153, domain)·`ApplicationErrorCode`(85, 코어)·`WebErrorCode`(88)·`AdminErrorCode`(28)·`CeoErrorCode`(65)·`BatchErrorCode`(1: `ADMIN_DONG_BOUNDARY_FETCH_FAILED`)·`ApiErrorCode`(`api-common-module`) |
+| 카탈로그 | `domain.exception.ErrorCode` 단일 enum 442개 | 7개 — `DomainErrorCode`(154, domain)·`ApplicationErrorCode`(85, 코어)·`WebErrorCode`(88)·`AdminErrorCode`(28)·`CeoErrorCode`(65)·`BatchErrorCode`(1: `ADMIN_DONG_BOUNDARY_FETCH_FAILED`)·`ApiErrorCode`(`api-common-module`) |
 | 배치 규칙 | 전부 domain | **그 코드를 던지는 가장 안쪽 모듈.** domain이 던지면 `DomainErrorCode`(application도 함께 던지는 22개 포함), 코어 또는 2개 이상 앱 모듈이 던지면 `ApplicationErrorCode`, 앱 하나만 던지면 그 앱의 `{X}ErrorCode` |
 | 예외 | `BusinessException`(구체) · `ResourceNotFoundException`(domain) | `BusinessException`은 abstract. domain은 `DomainException(DomainErrorCode)`, application은 `ApplicationException(ApplicationErrorCodeSpec)` 또는 domain 코드면 `DomainException`. `ResourceNotFoundException`은 `application.shared.exception`으로 이동해 `ApplicationException`을 상속 |
 | 가드 | `domain/.../ErrorCodeConventionTest`(`ErrorCode` 하나), `ErrorContractsConsistencyTest` | `ErrorCatalogConventionTest`(7개 카탈로그 전체), `ErrorCatalogSnapshotTest`, `ErrorResponsesTest` |

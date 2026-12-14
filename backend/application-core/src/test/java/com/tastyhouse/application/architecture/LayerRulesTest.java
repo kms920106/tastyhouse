@@ -65,6 +65,7 @@ class LayerRulesTest {
         "com.tastyhouse.application.member.service.OrdererLookupService",
         "com.tastyhouse.application.notification.service.NotificationService",
         "com.tastyhouse.application.order.service.OrderTransitionService",
+        "com.tastyhouse.application.payment.service.PaymentBenefitSettlementService",
         "com.tastyhouse.application.payment.service.PaymentConfirmationService",
         "com.tastyhouse.application.point.service.PointLedgerService",
         "com.tastyhouse.application.product.service.OrderProductValidationService",

@@ -931,7 +931,7 @@ admin 목록·상세는 삭제된 쿠폰을 제외하지만, **내 쿠폰 조회
 - `.../reservation/persistence/ReservationSlotJpaEntity.java` → `version`
 - `.../payment/persistence/PaymentJpaEntity.java` → `reconcileAttemptCount`·`reconcileNextAt`
 
-IDE·정적분석이 "assigned but never accessed" / "never used" / "never assigned"로 경고하지만 **전부 정상이다.** JPA가 flush 시 리플렉션으로 읽는 컬럼 매핑이거나(스냅샷·FK), QueryDSL `.orderBy(...)`·투영 전용이거나, Q타입 경로로만 읽고 쓰는 batch 대사 일정이거나(`insertable = false, updatable = false` — 아래 `PaymentPersistenceAdapter#findAllPgAttemptedReconcileDueByStatusCreatedBetween` 절), NOT NULL 컬럼과 매핑돼야 `ddl-auto: validate`를 통과하거나, Hibernate가 관리하는 낙관적 락 버전이다.
+IDE·정적분석이 "assigned but never accessed" / "never used" / "never assigned"로 경고하지만 **전부 정상이다.** JPA가 flush 시 리플렉션으로 읽는 컬럼 매핑이거나(스냅샷·FK), QueryDSL `.orderBy(...)`·투영 전용이거나, Q타입 경로로만 읽고 쓰는 batch 대사 일정이거나(`insertable = false, updatable = false` — 아래 `PaymentPersistenceAdapter#findAllPgAttemptedReconcileDueByStatusCreatedBetween` 절과 `PaymentBenefitSettlementPersistenceAdapter` 절), NOT NULL 컬럼과 매핑돼야 `ddl-auto: validate`를 통과하거나, Hibernate가 관리하는 낙관적 락 버전이다.
 
 **제거하면**: 주문 시점 옵션 스냅샷·태그 FK가 저장되지 않고, 정렬이 사라지며, 부팅이 스키마 검증에서 거부된다. 위 대상에는 억제 어노테이션(`@SuppressWarnings`)이 하나도 없으며(`backend/CLAUDE.md`의 `@SuppressWarnings` 지양 규칙), 경고를 가리려고 새로 붙이지 않는다. 경고는 이 목록으로 정상임을 판별한다.
 
@@ -1197,6 +1197,18 @@ batch 주기 대사(`batch-application`의 `PaymentReconcileSchedulerService`)�
 - **잠그지 않는다** — 조회 결과는 PG 조회 대상 목록일 뿐이고, 상태 반영은 건마다 `findByPgOrderIdForUpdate`로 다시 잠가 판정한다. 단위 테스트가 `setLockMode` 미호출을 검사한다.
 - 쓰기 포트(`PaymentLoadPort`)에 두는 이유: 반환 값이 도메인 모델이고 명령 경로(대사 반영)의 입력이다(`backend/CLAUDE.md`의 "write 포트 잔류 판정 기준").
 - 단위 테스트 `PaymentPersistenceAdapterTest`는 "id 조회 → PK 잠금 → fetch" 순서와 행 없음 시 잠금 생략을 mock으로 검사한다. 두 트랜잭션이 실제로 기다리는지, 다른 결제 행·새 INSERT를 막지 않는지는 `PaymentConcurrencyIntegrationTest`(Testcontainers MySQL, `./gradlew :infrastructure:jpa:integrationTest` — `build`에 포함되지 않음)가 검사한다(위 비관적 락 항목의 "결제").
+
+### `PaymentBenefitSettlementPersistenceAdapter` — 정산 재처리 일정은 `PaymentPersistenceAdapter`와 같은 운영 컬럼 패턴이다
+
+**대상**: `backend/infrastructure/jpa/src/main/java/com/tastyhouse/infrastructure/jpa/payment/persistence/PaymentBenefitSettlementPersistenceAdapter.java` → `findByPaymentIdAndTypeForUpdate`·`findStatus`·`findAllRetryDue`·`findRetryAttemptCount`·`saveRetryScheduleIfDue`, 엔티티 `.../payment/persistence/PaymentBenefitSettlementJpaEntity.java` → `retryAttemptCount`·`retryNextAt`, 포트 `backend/application-core/src/main/java/com/tastyhouse/application/payment/port/out/write/PaymentBenefitSettlementLoadPort.java`·`PaymentBenefitSettlementSavePort.java`
+
+결제 취소·현장 결제 후처리가 실패해 `PENDING`으로 남은 정산 행(`PAYMENT_BENEFIT_SETTLEMENT`)을 batch가 재처리할 때 쓰는 어댑터다. 위 `PaymentPersistenceAdapter`의 대사 일정과 **같은 패턴의 두 번째 사례**이므로 같은 규칙을 지킨다([결정 0062](../../docs/domain/payment.md#decision-0062), 이 어댑터의 근거는 [결정 0076](../../docs/domain/payment.md#decision-0076)).
+
+- **`retry_attempt_count`·`retry_next_at`은 `insertable = false, updatable = false`로 매핑하고, `saveRetryScheduleIfDue`의 QueryDSL 조건부 UPDATE로만 쓴다.** 일반 매핑이면 리스너가 정산 행을 `COMPLETED`로 저장할 때 엔티티 flush가 batch가 방금 쓴 값을 옛 값으로 덮는다. INSERT 때는 DB DEFAULT(0, NULL)가 들어간다. `PaymentBenefitSettlementMapper`·`create`·`applyChanges`는 두 필드를 다루지 않고, 도메인 모델 `PaymentBenefitSettlement`에도 없다(정산 상태가 아니라 batch 재처리 일정이다). 두 필드는 getter가 없고 Q타입 경로로만 쓰이므로, IDE가 "never accessed"로 경고해도 지우거나 getter를 붙이지 않는다.
+- **`saveRetryScheduleIfDue`의 조건은 `retry_attempt_count = 읽은 값 AND (retry_next_at IS NULL OR retry_next_at <= dueAt) AND status = 'PENDING'`이다.** 횟수·시각 비교는 `saveReconcileScheduleIfDue`와 같은 이유로 둘 다 필요하고(하나라도 빼면 batch 여러 대가 같은 행을 두 번 선점한다), `status = 'PENDING'`은 선점 직전에 리스너가 이미 완료한 행을 건드리지 않게 한다. 영향 행이 1일 때만 `true`다.
+- **`findAllRetryDue`는 `status = ?`(호출부는 `PENDING`) 그리고 `created_at < createdBefore`(생성 5분 유예 — 리스너가 아직 처리 중일 수 있다) 그리고 `retry_next_at IS NULL OR retry_next_at <= dueAt`이며, `created_at ASC, id ASC`로 `limit`건만 읽는다.** 인덱스 `INDEX(status, created_at)`를 쓴다. 기간 상한(`from`)이 없다 — 정산은 결국 돼야 하므로 오래된 `PENDING`도 계속 대상이다. 잠그지 않는다.
+- **`findByPaymentIdAndTypeForUpdate`는 `PESSIMISTIC_WRITE`다**(`PaymentPersistenceAdapter`의 `*ForUpdate` 방식 그대로). 리스너·batch 재처리가 같은 행을 동시에 처리해도 잠금 뒤 `PENDING` 재판정으로 한쪽만 처리하게 하는 장치다. 같은 `(payment_id, settlement_type)` 행은 `UNIQUE`라 행이 없을 때만 gap lock이 생기므로, 호출부는 없는 행을 잠그지 않도록 조건(`earnedPoint > 0`)을 두고 부른다.
+- **`schema.sql`·엔티티를 함께 바꾼다.** 테이블이 로컬 DB에 없으면 4개 앱이 `ddl-auto: validate`로 부팅에 실패한다(`docs/tasks/*.sql`로 사람이 적용).
 
 ### `ProductQueryAdapter` — 쿼리 전략
 
@@ -2334,7 +2346,7 @@ IDE가 "assigned but never accessed" / "never used" / "never assigned"로 경고
 - **스키마 정합 전용** — 도메인이 소비하지 않지만 NOT NULL 컬럼과 매핑돼야 `ddl-auto: validate`를 통과한다(`PublicHolidayJpaEntity.substitute`).
 - **파생 값** — 바운딩박스·폴리곤 집계는 경계에서 파생되는 값이라 getter를 두면 호출자 없는 죽은 코드가 된다. 값은 SQL 집계·점검 질의가 소비한다. **필요해지는 시점에 질의와 함께 추가한다.**
 - **낙관적 락 버전** — 애플리케이션이 대입하지 않고 Hibernate가 flush 시점에 검증·증가시킨다.
-- **Q타입 전용 batch 대사 일정** — `PaymentJpaEntity`의 두 필드는 `insertable = false, updatable = false`라 엔티티로는 쓰지 않고, `PaymentPersistenceAdapter`의 QueryDSL 조회(`findAllPgAttemptedReconcileDueByStatusCreatedBetween`·`findReconcileAttemptCount`)와 bulk UPDATE(`saveReconcileSchedule`·`saveReconcileScheduleIfDue`)가 Q타입 경로로만 쓴다. 지우면 Q타입 경로가 사라져 컴파일이 깨지고, 매핑이 빠져도 `ddl-auto: validate`는 통과하므로 그 사이에 getter를 붙여 "쓰이게" 만들지 않는다.
+- **Q타입 전용 batch 대사 일정** — `PaymentJpaEntity`의 두 필드는 `insertable = false, updatable = false`라 엔티티로는 쓰지 않고, `PaymentPersistenceAdapter`의 QueryDSL 조회(`findAllPgAttemptedReconcileDueByStatusCreatedBetween`·`findReconcileAttemptCount`)와 bulk UPDATE(`saveReconcileSchedule`·`saveReconcileScheduleIfDue`)가 Q타입 경로로만 쓴다. 지우면 Q타입 경로가 사라져 컴파일이 깨지고, 매핑이 빠져도 `ddl-auto: validate`는 통과하므로 그 사이에 getter를 붙여 "쓰이게" 만들지 않는다. `PaymentBenefitSettlementJpaEntity`의 `retryAttemptCount`·`retryNextAt`도 같은 형태다(`PaymentBenefitSettlementPersistenceAdapter`의 `findAllRetryDue`·`findRetryAttemptCount`·`saveRetryScheduleIfDue`가 Q타입 경로로만 쓴다).
 
 #### replace-all 교체의 선행 삭제는 벌크 `@Modifying` delete여야 한다
 

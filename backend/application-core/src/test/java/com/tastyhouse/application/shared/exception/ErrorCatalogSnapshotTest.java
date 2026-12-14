@@ -58,7 +58,7 @@ class ErrorCatalogSnapshotTest {
             .map(entry -> entry.name() + "|" + entry.code() + "|" + entry.status() + "|" + entry.message())
             .collect(Collectors.toSet());
 
-        assertThat(before).hasSize(424);
+        assertThat(before).hasSize(425);
         assertThat(after).isEqualTo(before);
     }
 }

@@ -14,6 +14,7 @@ import com.tastyhouse.domain.order.model.OrderStatus;
 import com.tastyhouse.domain.order.vo.OrderId;
 import com.tastyhouse.domain.payment.event.PaymentCompletedEvent;
 import com.tastyhouse.domain.payment.model.Payment;
+import com.tastyhouse.domain.payment.model.PaymentBenefitSettlement;
 import com.tastyhouse.domain.payment.model.PaymentMethod;
 import com.tastyhouse.domain.payment.model.PaymentStatus;
 import com.tastyhouse.domain.payment.model.PgProvider;
@@ -47,6 +48,7 @@ public class PaymentConfirmationService {
     private final PaymentSavePort paymentSavePort;
     private final TossPaymentRecordSavePort tossPaymentRecordSavePort;
     private final OrderTransitionService orderTransitionService;
+    private final PaymentBenefitSettlementService paymentBenefitSettlementService;
     private final DomainEventPublisher domainEventPublisher;
 
     public PaymentConfirmationService(
@@ -54,12 +56,14 @@ public class PaymentConfirmationService {
         PaymentSavePort paymentSavePort,
         TossPaymentRecordSavePort tossPaymentRecordSavePort,
         OrderTransitionService orderTransitionService,
+        PaymentBenefitSettlementService paymentBenefitSettlementService,
         DomainEventPublisher domainEventPublisher
     ) {
         this.paymentLoadPort = paymentLoadPort;
         this.paymentSavePort = paymentSavePort;
         this.tossPaymentRecordSavePort = tossPaymentRecordSavePort;
         this.orderTransitionService = orderTransitionService;
+        this.paymentBenefitSettlementService = paymentBenefitSettlementService;
         this.domainEventPublisher = domainEventPublisher;
     }
 
@@ -236,6 +240,12 @@ public class PaymentConfirmationService {
 
         Payment savedPayment = paymentSavePort.save(payment);
         orderTransitionService.confirm(order);
+
+        paymentBenefitSettlementService.register(PaymentBenefitSettlement.createOnSiteEarn(
+            savedPayment.getPaymentId(),
+            order.getMemberId(),
+            order.getEarnedPoint()
+        ));
 
         domainEventPublisher.publish(new PaymentCompletedEvent(
             savedPayment.getPaymentId(),

@@ -422,7 +422,7 @@ static class ModuleScanConfig {
 | `@Configuration`의 이중 등록 | `#configurationsShouldNotRegisterStereotypedClasses` |
 | `commandRecordsShouldBeBoundaryTyped`의 batch 예외 | 클래스의 출처 모듈(`batch-application`)로 판정 |
 | `BatchSchedulerRulesTest` 대상 | `batch-application` 출처 클래스 |
-| 개수 anchor(`RuleAnchorTest`) | `#moduleBeanCounts`(web ≥83 · admin ≥65 · ceo ≥122 · batch ≥15 · core ≥47)·`#moduleUseCaseCounts`(web ≥184 · admin ≥207 · ceo ≥189 · batch =10 · core =0) |
+| 개수 anchor(`RuleAnchorTest`) | `#moduleBeanCounts`(web ≥83 · admin ≥65 · ceo ≥122 · batch ≥15 · core ≥47)·`#moduleUseCaseCounts`(web ≥184 · admin ≥207 · ceo ≥189 · batch =11 · core =0) |
 | 스캔 형태(`ApplicationLayerScanConfigTest`) | `assertScansApplicationLayerWithoutFilters` — basePackages가 정확히 `com.tastyhouse.application`, `useDefaultFilters = true`, include/exclude 필터 없음 |
 | 다른 앱 모듈의 클래스패스 유입 | 4앱 각 `ApplicationModuleClasspathTest` + `ApplicationLayerScanAssertions#assertLoadsOnlyOwnApplicationModule(ModuleOrigin.XXX)` — 앱 테스트 클래스패스의 `com.tastyhouse.application` 클래스(main 출력)를 ArchUnit으로 읽어 출처 모듈 집합이 **정확히 `{application-core, 자기 앱 모듈}`**인지 `ModuleOrigin`으로 판정한다. 테스트 전용 표식 리소스를 main 산출물에 싣지 않는다 |
 
@@ -673,7 +673,7 @@ reference 구현: `api-common-module/` 전체와 이를 `implementation`으로 �
 
 | 항목 | 현재 |
 |---|---|
-| domain 에러코드 | `domain.exception.DomainErrorCode` 153개 |
+| domain 에러코드 | `domain.exception.DomainErrorCode` 154개 |
 | core 에러코드 | `application.shared.exception.ApplicationErrorCode` 85개 |
 | 앱 에러코드 | 같은 패키지(split package) `WebErrorCode` 88 · `AdminErrorCode` 28 · `CeoErrorCode` 65 · `BatchErrorCode` 1 — 각 `{앱}-application` 모듈 |
 | api 에러코드 | `apicommon.exception.ApiErrorCode`(`RATE_LIMIT_EXCEEDED`·`ACCESS_DENIED`·`AUTH_REQUIRED`) |
@@ -1778,7 +1778,7 @@ reference 구현: `infrastructure/jpa/src/test/.../architecture/LayerRulesTest`.
 | `batch-module/.../architecture/LayerRulesTest` | `@Scheduled` 트리거 |
 | `infrastructure/jpa/.../architecture/LayerRulesTest` | infra 계층 방향(위 절) |
 | `domain/.../architecture/{DomainPurityTest,ContextBoundaryTest}` | 프레임워크 순수성 · 컨텍스트 수평 경계 |
-| `application-core/.../architecture/RuleAnchorTest` | 공허 통과 검출(아래) — **앱별 하한**을 유지해 한 앱이 통째로 사라지는 것을 잡는다. `commandServicesExist`(≥313)·`queryServicesExist`(≥267)는 `UseCaseServices` 술어로 센다. `moduleUseCaseCounts` web ≥184 · admin ≥207 · ceo ≥189 · batch =10 · core =0, `inboundPortsExist` ≥891 |
+| `application-core/.../architecture/RuleAnchorTest` | 공허 통과 검출(아래) — **앱별 하한**을 유지해 한 앱이 통째로 사라지는 것을 잡는다. `commandServicesExist`(≥313)·`queryServicesExist`(≥267)는 `UseCaseServices` 술어로 센다. `moduleUseCaseCounts` web ≥184 · admin ≥207 · ceo ≥189 · batch =11 · core =0, `inboundPortsExist` ≥891 |
 
 **계층을 모듈로 분리했기에 표현 가능한 규칙** — 한 모듈에 두 계층이 함께 있으면 컨트롤러가 정당하게 서블릿 타입을 쓰므로 모듈 전역 금지를 걸 수 없다:
 
@@ -1811,7 +1811,7 @@ reference 구현: `infrastructure/jpa/src/test/.../architecture/LayerRulesTest`.
 
 ## application 서비스 CQRS 분리 규칙 (`{도메인}CommandService`/`{도메인}QueryService`)
 
-**유스케이스 하나 = 포트 하나 = 서비스 하나다.** 제목의 `{도메인}CommandService`/`{도메인}QueryService`는 다른 문서가 이 앵커를 링크해 남겨 둔 이름이다 — 지금은 도메인당 서비스 한 쌍이 아니라 연산마다 서비스가 하나다([결정 0043](application-core/AGENTS.md#decision-0043)). batch의 `*SchedulerService` 9개도 UseCase 1개 = 서비스 1개다.
+**유스케이스 하나 = 포트 하나 = 서비스 하나다.** 제목의 `{도메인}CommandService`/`{도메인}QueryService`는 다른 문서가 이 앵커를 링크해 남겨 둔 이름이다 — 지금은 도메인당 서비스 한 쌍이 아니라 연산마다 서비스가 하나다([결정 0043](application-core/AGENTS.md#decision-0043)). batch의 `*SchedulerService` 10개도 UseCase 1개 = 서비스 1개다.
 
 | 항목 | 규칙 |
 |---|---|
@@ -1822,7 +1822,7 @@ reference 구현: `infrastructure/jpa/src/test/.../architecture/LayerRulesTest`.
 | 공유 헬퍼 | 한 연산 전용이면 그 서비스로, 순수 변환이면 대상 record의 `from(...)`(예: `PaymentViewResult.from(PaymentResult)`), 포트가 필요하면 같은 패키지의 `{도메인}{명사}Reader` |
 | 가드 — 판별 술어 | testFixtures `com.tastyhouse.architecture.UseCaseServices` — `isUseCaseService`(`..service..`의 비인터페이스 + `port.in` 인터페이스 구현 + batch 출처 제외) / `isQueryService`(구현 포트명이 `QueryUseCase`로 끝남) / `isCommandService`(나머지). `commandServicesShouldNotDependOnQueryPorts`·`queryServicesShouldNotDependOnWritePorts`·`commandServicesShouldNotDependOnRequestRecords`가 `commands()`/`queries()`로 대상을 고른다 |
 | 가드 — 1:1 강제 | application `LayerRulesTest`: `useCaseServicesShouldImplementExactlyOneUseCase`(`port.in` 인터페이스 정확히 1개 구현) · `useCasesShouldDeclareSingleOperation`(web·admin·ceo 출처 `port.in` `*UseCase`는 추상 메서드 1개 — 오버로드도 금지) · `useCaseServiceNameShouldMatchPort`(서비스명 = 포트명의 `UseCase`→`Service`) · `useCaseServicesShouldHaveSinglePublicOperation`(생성자를 뺀 public 메서드 1개). 대상 하한 580 |
-| 가드 — anchor(`RuleAnchorTest`) | 술어 기반 `commandServicesExist` ≥313 · `queryServicesExist` ≥267, `moduleUseCaseCounts` web ≥184 · admin ≥207 · ceo ≥189 · batch =10 · core =0, `inboundPortsExist` ≥891 |
+| 가드 — anchor(`RuleAnchorTest`) | 술어 기반 `commandServicesExist` ≥313 · `queryServicesExist` ≥267, `moduleUseCaseCounts` web ≥184 · admin ≥207 · ceo ≥189 · batch =11 · core =0, `inboundPortsExist` ≥891 |
 
 - **도메인 서비스는 명사형, 유스케이스 서비스는 동사형이다** — `PaymentConfirmationService`(도메인) vs `PgPaymentConfirmService`(유스케이스).
 - **오버로드는 이름으로 나눈다** — 소유자 검증 조회와 식별자만으로의 조회 → `ReservationDetailQueryUseCase`/`ReservationDetailByIdQueryUseCase`.
@@ -2040,10 +2040,11 @@ reference 구현: `web-application`의 `emailverification/service/MailVerificati
 - **이관의 이득은 컨텍스트 결합 제거입니다**: `ReferralRegistrationService`가 point의 애그리거트·리포지토리를 직접 주입해 적립 불변식(잔액 증가 + EARNED 이력 + 적립 이벤트)을 재구현하던 것을, `PointLedgerService` 단일 원천으로 되돌렸습니다. 그 결과 `member,point` 컨텍스트 순환도 함께 사라졌습니다.
 - **⚠️ 트레이드오프를 반드시 상태로 식별 가능하게 만듭니다**: AFTER_COMMIT 리스너가 실패하면 원본은 커밋됐는데 후처리만 유실됩니다. **원본의 "완료" 상태 전이를 후처리와 같은 리스너 안에, 후처리 뒤에 두십시오** — 그러면 실패 건이 `PENDING`에 남아 재처리 대상으로 식별됩니다. 전이를 원본 트랜잭션에 남겨 두면 "완료로 표시됐지만 후처리는 안 된" 건이 되어 사후 추적이 불가능해집니다(`ReferralRegistrationService`는 `reward()` 전이를 리스너로 함께 옮겼습니다).
 - **상태 전이 자체는 소유 컨텍스트의 도메인 서비스가 갖습니다**: 리스너가 write 포트를 직접 주입해 `findById → 전이 → save`를 조립하면 그 절차가 리스너에 흩어져, 다른 경로(관리자 수동 보정 등)가 생길 때 규칙이 갈립니다. reference: `ReferralRewardCompletionService`.
+- **원본 전이를 리스너로 옮길 수 없으면 "정산 행"으로 표시합니다.** 외부 부작용이 이미 확정돼 원본 전이가 무조건 커밋돼야 하는 경우(PG 환불이 끝난 결제 취소 등)에는 위 규칙을 그대로 쓸 수 없습니다. 이때는 (1) 원본 트랜잭션이 후처리에 필요한 값을 **스냅샷으로 복사한 정산 행을 `PENDING`으로 insert**하고, (2) 리스너가 후처리를 마친 뒤 **같은 트랜잭션에서 정산 행을 완료 전이**하며(후처리 중 예외면 전체 롤백 → `PENDING` 유지), (3) batch는 `PENDING` 행을 조건부 UPDATE로 선점한 트랜잭션에서 **재처리 이벤트를 발행해 같은 리스너를 다시 태웁니다**(쿠폰·포인트 조립 로직이 리스너 한 벌). 정산 서비스는 자기 컨텍스트(payment)의 상태 전이만 하고, 다른 컨텍스트 호출은 `..listener..` 패키지의 리스너가 조립합니다(`ServiceContextBoundaryTest` 대상 밖). 리스너와 batch가 같은 행을 동시에 처리해도 둘 다 행 잠금 뒤 `PENDING`을 다시 판정해 한쪽만 처리합니다. 재처리 대상 조회의 운영 컬럼(`retry_attempt_count`·`retry_next_at`)은 도메인 모델에 두지 않고 `insertable = false, updatable = false` + QueryDSL 조건부 UPDATE로만 씁니다. 도입 근거는 [결정 0076](../docs/domain/payment.md#decision-0076)입니다.
 - **리스너는 `@Transactional(propagation = REQUIRES_NEW)`를 함께 답니다**(`PaymentEventListener` 선례) — `AFTER_COMMIT`은 원본 트랜잭션이 끝난 뒤이므로 새 트랜잭션이 없으면 쓰기가 커밋되지 않습니다.
 - **회귀 방어 테스트가 필수입니다**: 리스너 단위 테스트로 (1) 후처리가 실제로 수행되는지, (2) **후처리 실패 시 완료 전이가 일어나지 않는지**를 함께 검증합니다. reference: `ReferralRegisteredEventListenerTest`.
 
-reference 구현: `ReferralRegistrationService`(등록 + 이벤트 발행만) → `ReferralRegisteredEventListener`(적립 2건 → 보상 완료 전이) → `PointLedgerService`·`ReferralRewardCompletionService`.
+reference 구현: `ReferralRegistrationService`(등록 + 이벤트 발행만) → `ReferralRegisteredEventListener`(적립 2건 → 보상 완료 전이) → `PointLedgerService`·`ReferralRewardCompletionService`. 정산 행 변형의 reference는 `backend/application-core/src/main/java/com/tastyhouse/application/payment/listener/PaymentEventListener.java`(`settleCancellation`·`settleOnSiteEarn` — 후처리 뒤 완료 전이), `backend/application-core/src/main/java/com/tastyhouse/application/payment/service/PaymentBenefitSettlementService.java`(`register`·`lock`·`lockPending`·`complete`·`voidEarn`), `backend/batch-application/src/main/java/com/tastyhouse/application/payment/service/PaymentBenefitSettlementRetryExecutor.java`(`requestRetryInNewTx` — 선점 후 재처리 이벤트 발행), 테스트 `PaymentEventListenerTest`.
 
 ## 점주 가게 관리(ceo-api) 소유권 검증 규칙
 

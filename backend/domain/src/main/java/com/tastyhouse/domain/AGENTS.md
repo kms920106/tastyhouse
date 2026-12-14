@@ -14,7 +14,7 @@ DDD(Domain-Driven Design) 패턴으로 설계된 모든 Bounded Context가 거�
 | `shared/vo/PhoneNumber.java` | 공유 커널 Value Object. `record`(compact constructor 검증) — `@Embeddable` 어노테이션 없음, 컬럼 매핑은 jpa의 `PhoneNumberEmbeddable`·`@AttributeOverride`가 소유 |
 | `shared/model/ApprovalStatus.java` | 승인 워크플로 공용 enum(PENDING/APPROVED/REJECTED). 상표·대표이미지 변경요청 등에서 재사용 |
 | `shared/geo/` | `GeoPoint`·`GeoRing`·`GeoPolygon`·`GeoBoundingBox`·`InteriorPoint`·`PointInPolygon`·`GeoDistance`·`GeoPolygonTextCodec` 등 순수 도형 계산 |
-| `exception/DomainErrorCode.java` | 도메인이 던지는 에러 코드 enum(153개, application도 함께 던지는 22개 포함). `httpStatusCode`(int)/`code`(String)/`defaultMessage`(String). Spring Web 비의존이므로 `HttpStatus` 대신 int 사용. 앱 계층 코드는 `application.shared.exception`의 `ApplicationErrorCode`·`{Web,Admin,Ceo,Batch}ErrorCode`가 소유한다 |
+| `exception/DomainErrorCode.java` | 도메인이 던지는 에러 코드 enum(154개, application도 함께 던지는 22개 포함). `httpStatusCode`(int)/`code`(String)/`defaultMessage`(String). Spring Web 비의존이므로 `HttpStatus` 대신 int 사용. 앱 계층 코드는 `application.shared.exception`의 `ApplicationErrorCode`·`{Web,Admin,Ceo,Batch}ErrorCode`가 소유한다 |
 | `exception/DomainException.java` | `DomainErrorCode`를 받는 구체 예외(`BusinessException` 상속). domain 코드는 이것만 던진다 |
 | `exception/BusinessException.java` | **abstract** 기본 비즈니스 예외(protected 생성자가 `ErrorCodeSpec`을 받는다). 직접 `new` 불가 — domain은 `DomainException`, application은 `ApplicationException`을 던진다. 전역 핸들러(`ErrorResponses.resolve`)는 `instanceof BusinessException`으로 판정한다 |
 | `exception/ErrorCodeSpec.java` | 에러코드 공통 계약 인터페이스(`getHttpStatusCode`/`getCode`/`getDefaultMessage`). 구현체는 `DomainErrorCode`와 application 계층 5개 enum(`ApplicationErrorCodeSpec` 경유)이다. 외부 연동 실패 코드(SMS 발송·메일 발송·행정동 경계 조회 실패 등)는 던지는 계층의 enum(`WebErrorCode`·`BatchErrorCode` 등)이 소유한다 |
