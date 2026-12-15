@@ -17,6 +17,10 @@
           {
             "type": "command",
             "command": "rm -rf /tmp/playwright-mcp-tastyhouse \"$CLAUDE_PROJECT_DIR/.playwright-mcp\" 2>/dev/null; exit 0"
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/korean-guard.py\""
           }
         ]
       }
