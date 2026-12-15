@@ -61,7 +61,7 @@ NO_COMMIT_OR_ROLLBACK
   - 빌드·테스트·서버 기동
   - 구현용 스킬·에이전트 호출(`autopilot`·`ralph`·`team`·`executor` 등)
 - **이 규칙은 OMC plan 스킬의 실행 단계보다 우선합니다.** 스킬이 승인 뒤 `ralph`·`team` 실행을 안내해도 따르지 않습니다.
-- **완료 보고**에는 작성한 `docs/tasks` 문서 경로와, 다른 탭에서 붙여넣을 구현 명령문(`docs/workflow/README.md`의 "2. backend 구현" — 인자 없는 `/task-autopilot` 한 번이 backend → frontend를 순서대로 수행하며, "3. frontend 구현"은 frontend만 따로 실행할 때 씁니다)을 함께 적고 끝냅니다. 구현을 이어서 할지 묻지 않습니다.
+- **완료 보고**에는 작성한 `docs/tasks` 문서 경로와, 다른 탭에서 붙여넣을 구현 명령문(`docs/workflow/README.md`의 "2. backend 구현" — 인자 없는 `/task-autopilot` 한 번이 backend → frontend를 순서대로 수행하며, "3. frontend 구현"은 frontend만 따로 실행할 때 씁니다)을 함께 적고 끝냅니다. 구현 명령문은 응답 맨 끝에 `docs/workflow/README.md`의 "세션 종료 시 다음 명령" 절 형식으로 적습니다(Stop 훅이 누락을 막습니다). 구현을 이어서 할지 묻지 않습니다.
 - 경위는 [결정 0069](docs/workflow/README.md#decision-0069).
 
 ### 플랜 재검토 루프 (ExitPlanMode 호출 전)

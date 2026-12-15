@@ -52,9 +52,7 @@ description: docs/tasks 의 api-verify.md(curl) → playwright.md(MCP Playwright
 4. `playwright-issue-v{N-1}.md`와 같은 이슈가 재현되면 "근본 원인 의심"으로 보고해.
 
 ## 4. 종료 (기본 동작)
-이슈가 없으면 "라운드 N 검증 완료, 이슈 없음"을 보고하고 이슈 파일은 만들지 마. 이슈가 있으면 여기서 멈추고, 보고에 다른 탭에서 붙여넣을 수정 명령을 **이슈 파일마다** 적어.
-- `/task-autopilot docs/tasks/api-issue-v{N}.md`
-- `/task-autopilot docs/tasks/playwright-issue-v{N}.md`
+이슈가 없으면 "라운드 N 검증 완료, 이슈 없음"을 보고하고 이슈 파일은 만들지 마. 이슈가 있으면 여기서 멈춰. 어느 쪽이든 아래 "다른 탭에서 실행할 명령" 절대로 응답을 끝내.
 
 수정 뒤 재검증은 `/task-verify`를 다시 실행하면 돼(1.4에서 최신 코드로 재빌드해). 아래 자동수정 루프는 `자동수정`일 때만 해.
 
@@ -77,7 +75,13 @@ description: docs/tasks 의 api-verify.md(curl) → playwright.md(MCP Playwright
 - 응답은 한국어로 작성해.
 
 ## 보고 형식
-수행한 단계(API/UI)와 생략·보류 사유 / 라운드 수와 종료 사유 / 다른 탭에서 붙여넣을 수정 명령 / 생성한 이슈 파일 경로 전부 / 라운드별 수정 요약(자동수정일 때) / 남은 미해결 이슈 / 시나리오별 결과 표(단계 | 번호 | 요청·조작 | 기대 | 실제 | 판정).
+수행한 단계(API/UI)와 생략·보류 사유 / 라운드 수와 종료 사유 / 생성한 이슈 파일 경로 전부 / 라운드별 수정 요약(자동수정일 때) / 남은 미해결 이슈 / 시나리오별 결과 표(단계 | 번호 | 요청·조작 | 기대 | 실제 | 판정) / 마지막에 아래 "다른 탭에서 실행할 명령".
+
+## 다른 탭에서 실행할 명령
+보고 **맨 끝**에 `**다른 탭에서 실행할 명령**` 줄을 두고, 그 아래 코드 블록에 다음 명령을 한 줄에 하나씩 적어. 형식과 전체 대응표는 `docs/workflow/README.md`의 "세션 종료 시 다음 명령" 절이 소유해.
+- 이슈 있음 → 이슈 파일마다 한 줄(API 먼저): `/task-autopilot docs/tasks/api-issue-v{N}.md`, `/task-autopilot docs/tasks/playwright-issue-v{N}.md`(덩어리 폴더면 그 폴더 경로)
+- 이슈 없음 → `/task-review`(덩어리 폴더면 기준 스펙 경로를 붙여, 예: `/task-review docs/tasks/{덩어리-slug}/backend.md`)
+- 스키마 미적용·비로컬 DB·빌드 실패로 검증을 못 하고 멈춤 → 코드 블록 대신 `다음 명령 없음: {사유}` 한 줄
 
 ## 추가 지시
 $ARGUMENTS
