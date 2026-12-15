@@ -608,6 +608,45 @@ CREATE TABLE PRODUCT_ALLERGEN
     INDEX idx_product_allergen_product_id (product_id)                       -- 인덱스: 메뉴별 조회
 );
 
+CREATE TABLE PRODUCT_SHOP_LINK
+(
+    id                  BIGINT AUTO_INCREMENT PRIMARY KEY,                  -- 메뉴-가게 연결 ID (PK)
+    product_id          BIGINT   NOT NULL,                                  -- 상품 ID (PRODUCT.id 참조)
+    shop_id             BIGINT   NOT NULL,                                  -- 노출 가게 ID (SHOP.id 참조)
+    product_category_id BIGINT,                                             -- 그 가게 메뉴판의 메뉴그룹 ID (PRODUCT_CATEGORY.id 참조, NULL이면 미분류)
+    sort                INT      NOT NULL,                                  -- 그 가게 메뉴판 내 정렬 순서
+    created_at          DATETIME NOT NULL,                                  -- 생성 일시
+    updated_at          DATETIME NOT NULL,                                  -- 수정 일시
+    UNIQUE KEY uk_product_shop_link (product_id, shop_id),                  -- 유니크: 같은 메뉴를 같은 가게에 중복 연결 방지
+    INDEX idx_product_shop_link_product (product_id),                       -- 인덱스: 메뉴별 연결 조회
+    INDEX idx_product_shop_link_shop_category_sort (shop_id, product_category_id, sort) -- 인덱스: 가게 메뉴판·메뉴그룹·정렬 복합 조회
+);
+
+CREATE TABLE PRODUCT_FEEDBACK
+(
+    id            BIGINT AUTO_INCREMENT PRIMARY KEY,                        -- 고객 의견 ID (PK)
+    product_id    BIGINT       NOT NULL,                                    -- 상품 ID (PRODUCT.id 참조)
+    shop_id       BIGINT       NOT NULL,                                    -- 장소 ID (SHOP.id 참조)
+    member_id     BIGINT       NOT NULL,                                    -- 작성 회원 ID (MEMBER.id 참조)
+    feedback_type VARCHAR(20)  NOT NULL,                                    -- 의견 유형
+    content       VARCHAR(500),                                             -- 의견 내용
+    created_at    DATETIME     NOT NULL,                                    -- 생성 일시
+    updated_at    DATETIME     NOT NULL,                                    -- 수정 일시
+    INDEX idx_product_feedback_dedup (member_id, product_id, feedback_type, created_at), -- 인덱스: 같은 회원의 중복 의견 판정
+    INDEX idx_product_feedback_product_created (product_id, created_at),   -- 인덱스: 메뉴별 최신순 조회
+    INDEX idx_product_feedback_shop_created (shop_id, created_at)          -- 인덱스: 가게별 최신순 조회
+);
+
+CREATE TABLE PRODUCT_FEEDBACK_READ
+(
+    id         BIGINT AUTO_INCREMENT PRIMARY KEY,                           -- 고객 의견 확인 이력 ID (PK)
+    shop_id    BIGINT   NOT NULL,                                           -- 장소 ID (SHOP.id 참조)
+    read_at    DATETIME NOT NULL,                                           -- 마지막 확인 일시
+    created_at DATETIME NOT NULL,                                           -- 생성 일시
+    updated_at DATETIME NOT NULL,                                           -- 수정 일시
+    UNIQUE KEY uk_product_feedback_read_shop_id (shop_id)                   -- 유니크: 가게당 확인 이력 1행
+);
+
 CREATE TABLE SHOP
 (
     id                BIGINT AUTO_INCREMENT PRIMARY KEY, -- 장소 ID (PK)
@@ -737,6 +776,8 @@ CREATE TABLE SHOP_AMENITY
     id                        BIGINT AUTO_INCREMENT PRIMARY KEY,                        -- 가게 편의시설 ID (PK)
     shop_id                  BIGINT NOT NULL,                                          -- 장소 ID (SHOP.id 참조)
     shop_amenity_category_id BIGINT NOT NULL,                                          -- 편의시설 카테고리 ID (SHOP_AMENITY_CATEGORY.id 참조)
+    created_at               DATETIME NOT NULL,                                        -- 생성 일시
+    updated_at               DATETIME NOT NULL,                                        -- 수정 일시
     UNIQUE KEY uk_shop_amenity (shop_id, shop_amenity_category_id),                  -- 유니크: 장소·편의시설 중복 방지
     INDEX idx_shop_amenity_shop_id (shop_id)                                         -- 인덱스: 장소별 조회
 );
@@ -825,6 +866,8 @@ CREATE TABLE SHOP_FOOD_TYPE
     id                          BIGINT AUTO_INCREMENT PRIMARY KEY,                      -- 가게 음식 유형 ID (PK)
     shop_id                    BIGINT NOT NULL,                                        -- 장소 ID (SHOP.id 참조)
     shop_food_type_category_id BIGINT NOT NULL,                                        -- 음식 유형 카테고리 ID (SHOP_FOOD_TYPE_CATEGORY.id 참조)
+    created_at                 DATETIME NOT NULL,                                      -- 생성 일시
+    updated_at                 DATETIME NOT NULL,                                      -- 수정 일시
     UNIQUE KEY uk_shop_food_type (shop_id, shop_food_type_category_id),              -- 유니크: 장소·음식유형 중복 방지
     INDEX idx_shop_food_type_shop_id (shop_id)                                       -- 인덱스: 장소별 조회
 );

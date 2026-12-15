@@ -1,0 +1,21 @@
+spring:
+  sql:
+    init:
+      mode: always
+      schema-locations: file:${tastyhouse.schema}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+file:
+  provider: none
+
+ceo:
+  seed:
+    password: integration-seed-password
+
+DB_URL: jdbc:mysql://overridden-by-service-connection/integration
+DB_USERNAME: integration
+DB_PASSWORD: integration
+JWT_SECRET_CEO: aW50ZWdyYXRpb24tdGVzdC1vbmx5LWp3dC1zZWNyZXQtY2VvLXh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eA==
+FIREBASE_STORAGE_BUCKET: integration-bucket

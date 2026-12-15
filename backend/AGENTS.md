@@ -1991,3 +1991,47 @@ backend 고유 컨벤션의 상세판은 전부 `backend/CLAUDE.md` 한 파일�
 - 익명 HEAD 요청은 `HttpMethod.GET` 매처에 맞지 않아 401이 됩니다.
 - 컨트롤러·서비스의 null 분기(`ShopBookmarkApiController.toggleBookmark`의 401, `ReviewWriteInfoQueryService`의 `AUTH_REQUIRED`)는 더는 도달하지 않지만 남겨 두었습니다.
 - 로그아웃 인가 규칙(web `/api/auth/logout`은 실제 경로와 다르고, admin·ceo의 `/api/auth/v1/logout`은 앞선 permitAll 뒤라 도달하지 않음)과, springdoc이 꺼진 상태에서 **인증된** 요청의 `/v3/api-docs`가 500이 되는 사전 결함은 범위 밖으로 남겼습니다.
+
+<a id="decision-0085"></a>
+
+### 0085. 앱 수준 통합 테스트를 앱 모듈 `@SpringBootTest` + Testcontainers로 둔다
+
+- 상태: 채택
+- 결정 커밋: (커밋 후 기입)
+- 대체한 결정: —
+
+#### 맥락
+
+가드 테스트(ArchUnit·컨벤션)는 "코드 구조가 규칙을 지키는가"는 잡지만 "돈이 맞는가", "남이 내 것을 바꿀 수 없는가"는 확인하지 않습니다. 실제 DB 테스트는 `infrastructure:jpa`의 `@DataJpaTest` 9개(락·어댑터 수준)뿐이었고, 각 앱의 `*ApiApplicationTests#contextLoads`는 애노테이션이 없는 빈 껍데기라 앱을 띄우지 않았습니다. 결제 승인·주문 동시성·주문 취소·예약 인가를 HTTP부터 DB까지 검증할 자리가 필요했습니다.
+
+#### 이전 규칙
+
+- 통합 테스트(`@Tag("integration")`)는 `infrastructure:jpa`의 `@DataJpaTest`뿐이었습니다.
+- `backend/schema.sql`은 엔티티 일부와 어긋나 있었습니다(`PRODUCT_FEEDBACK`·`PRODUCT_FEEDBACK_READ`·`PRODUCT_SHOP_LINK` 테이블과 `SHOP_AMENITY`·`SHOP_FOOD_TYPE`의 `created_at`/`updated_at` 누락). 그래서 jpa 통합 테스트는 엔티티 스캔을 좁히거나 `ddl-auto=none`으로 띄웠습니다.
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| 앱 수준 통합 테스트 | 없음 | `web-api`·`admin-api`·`ceo-api`마다 `integration/support/IntegrationTestSupport`(싱글턴 MySQL·Redis 컨테이너 + `@SpringBootTest` + MockMvc + 프로필 `integration`) |
+| Gradle | 앱 모듈에 `integrationTest` 없음, `test`가 모든 태그 실행 | 3앱 `test`는 `integration` 태그 제외, `integrationTest` 태스크 신설(`schema.sql`을 시스템 프로퍼티와 태스크 입력으로 전달) |
+| `schema.sql` | 위 테이블 3개·컬럼 4개 누락 | 엔티티와 로컬 DB에 맞춰 보정. 앱 컨텍스트가 `ddl-auto: validate`로 기동 |
+| `OrderListPaymentFilterIntegrationTest`·`OrderAbandonedTargetIntegrationTest` | `ddl-auto=none` | `ddl-auto=validate` |
+| `./gradlew build` | 통합 테스트 미포함 | 변경 없음 |
+
+#### 근거
+
+| 후보 | 판정 |
+|---|---|
+| `infrastructure:jpa` 통합 테스트 확장 | 탈락. 이 모듈은 `application-core`만 의존해 `web-application`·`admin-application`·`ceo-application`의 서비스를 조립할 수 없습니다. |
+| `{앱}-application` 모듈 + 실제 DB | 탈락. HTTP·보안 필터를 거치지 않아 401·403을 검증할 수 없습니다. |
+| **앱 모듈 `@SpringBootTest` + Testcontainers + MockMvc** | 채택. 실제 배선·보안 필터·트랜잭션·커밋 후 리스너를 그대로 검증합니다. |
+
+앱을 셋으로 나누는 이유는 각 앱의 `ApplicationModuleClasspathTest`가 테스트 클래스패스의 `com.tastyhouse.application` 출처를 `{application-core, 자기 앱 모듈}`로 고정하기 때문입니다. 한 모듈에서 세 앱 경로를 함께 테스트할 수 없습니다.
+
+#### 결과·감수한 손실
+
+- 앱 컨텍스트 기동 비용(앱당 약 25초)을 냅니다. 싱글턴 컨테이너와 "`@MockBean`은 기반 클래스에서만" 규칙으로 앱당 1회만 띄웁니다. 규칙 상세는 각 앱 `AGENTS.md`의 "앱 수준 통합 테스트" 절에 있습니다.
+- 시드 SQL을 유지해야 합니다. `schema.sql`이 바뀌면 시드 INSERT가 깨질 수 있으므로 시드는 앱별 `IntegrationFixtures` 한 곳에 모읍니다.
+- Docker가 없으면 `integrationTest`는 실패합니다. `@Testcontainers(disabledWithoutDocker = true)`로 조용히 통과시키지 않습니다.
+- `schema.sql`에는 엔티티가 없는 컬럼·테이블(`PAYMENT.cash_receipt_*`, `TOSS_PAYMENT_RECORD`의 현금영수증·상품권·가상계좌 컬럼 10개, `REVIEW_PRODUCT`)과 길이·정밀도 차이가 남아 있습니다. `validate`를 깨지 않으므로 이번 보정 범위에서 뺐습니다.

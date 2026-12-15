@@ -1,0 +1,36 @@
+spring:
+  sql:
+    init:
+      mode: always
+      schema-locations: file:${tastyhouse.schema}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+file:
+  provider: none
+
+DB_URL: jdbc:mysql://overridden-by-service-connection/integration
+DB_USERNAME: integration
+DB_PASSWORD: integration
+JWT_SECRET_WEB: aW50ZWdyYXRpb24tdGVzdC1vbmx5LWp3dC1zZWNyZXQtd2ViLTAxMjM0NTY3ODlhYmNkZWZnaGlqa2xtbm9wcQ==
+FIREBASE_STORAGE_BUCKET: integration-bucket
+TOSS_SECRET_KEY: test_sk_integration
+MAIL_SENDER_ADDRESS: integration@example.com
+SMS_SENDER_NUMBER: "01000000000"
+GMAIL_USERNAME: integration@example.com
+GMAIL_APP_PASSWORD: integration
+SOLAPI_API_KEY: integration
+SOLAPI_API_SECRET: integration
+KAKAO_CLIENT_ID: integration
+KAKAO_REDIRECT_URI: http://localhost/integration/kakao
+NAVER_CLIENT_ID: integration
+NAVER_CLIENT_SECRET: integration
+NAVER_REDIRECT_URI: http://localhost/integration/naver
+APPLE_TEAM_ID: integration
+APPLE_CLIENT_ID: integration
+APPLE_KEY_ID: integration
+APPLE_REDIRECT_URI: http://localhost/integration/apple
+APPLE_PRIVATE_KEY: integration
+FACEBOOK_APP_ID: integration
+FACEBOOK_APP_SECRET: integration

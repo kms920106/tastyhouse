@@ -73,6 +73,41 @@
 - `jwt.secret`은 ``JWT_SECRET_CEO``를 읽는다(앱별로 반드시 달라야 하는 이유는 위 참고).
 - **최초 점주 시드(`ceo.seed.*`)** — `ceo.seed.password`가 기본 센티넬 `__UNSET__`이면 **신규 시드를 거부**하므로, 운영·최초 기동 시 `CEO_SEED_PASSWORD` 환경변수가 필수다(위 `CeoSeeder` 항목 참고). `CEO_SEED_USERNAME`(기본 `ceo`)·`CEO_SEED_NAME`(기본 `점주`)은 선택이다.
 
+## 앱 수준 통합 테스트
+
+`@SpringBootTest` + MockMvc로 이 앱 컨텍스트 전체(보안 필터·트랜잭션·커밋 후 리스너 포함)를 Testcontainers MySQL·Redis 위에 띄워 **HTTP → 서비스 → 실제 DB**를 검증합니다. `@Tag("integration")`이라 `./gradlew build`에는 포함되지 않습니다([결정 0085](../AGENTS.md#decision-0085)).
+
+```bash
+cd backend
+DOCKER_HOST=unix://$HOME/.docker/run/docker.sock \
+TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock \
+./gradlew :ceo-api:integrationTest
+```
+
+| 파일 (`backend/ceo-api/src/test/java/com/tastyhouse/ceoapi/integration/`) | 역할 |
+|---|---|
+| `support/IntegrationTestSupport` | 모든 통합 테스트의 부모(abstract). 컨테이너·컨텍스트·대체 빈·공통 `@BeforeEach`(`resetIntegrationState`) |
+| `support/IntegrationFixtures` | 정리(`DELETE`)·시드용 `JdbcTemplate` 헬퍼. 빈이 아니라 기반 클래스가 테스트마다 만들어 `fixtures`로 제공 |
+| `support/AccessTokenIssuer` | 이 앱의 `CeoJwtTokenProvider` 빈으로 실제 서명된 access token 발급. `ceo(ceoId)`(`ROLE_CEO`)·`issue(ceoId, role)` — `issue`로 CEO 키 서명 + 다른 권한 토큰을 만들 수 있습니다, `bearer(token)` |
+| `ContextBootIntegrationTest` | 스모크 S1~S3: 컨텍스트 기동, `GET /api/shops/v1/1/reservations`(토큰 없으면 401, 점주 토큰이면 401이 아님 — 가게가 없어 404) |
+
+- **컨테이너는 싱글턴입니다.** `IntegrationTestSupport`의 static 블록에서 `start()`만 하고 `@Testcontainers`/`@Container`는 쓰지 않습니다. `@Container static`은 테스트 클래스가 끝날 때마다 컨테이너를 멈추는데, Spring이 캐시한 컨텍스트는 옛 포트를 쥐고 있어 다음 클래스에서 연결이 끊깁니다. `@ServiceConnection`은 `@Testcontainers` 없이도 상위 클래스의 static 컨테이너 필드를 찾습니다.
+- **앱당 컨텍스트는 1개입니다.** `@MockBean`·프로퍼티는 `IntegrationTestSupport`에서만 선언합니다. 하위 테스트 클래스에 `@MockBean`·`@TestPropertySource`·`@DirtiesContext`를 붙이면 Spring이 컨텍스트를 하나 더 만들고, 같은 컨테이너에 `spring.sql.init`이 다시 돌아 `schema.sql`의 `CREATE TABLE`(`IF NOT EXISTS` 없음)이 "Table already exists"로 실패합니다. 대체 빈이 더 필요하면 기반 클래스를 고칩니다.
+- **테스트 클래스·메서드에 `@Transactional`을 붙이지 않습니다.** 결제 승인·취소 실행기는 단계마다 트랜잭션을 끊고 그 사이에 PG를 호출하며, `PaymentEventListener`는 커밋 후(`AFTER_COMMIT`) `REQUIRES_NEW`로 동작합니다. 테스트가 한 트랜잭션으로 감싸면 커밋이 일어나지 않아 이 흐름이 재현되지 않습니다.
+- **프로필은 `integration`입니다(`src/test/resources/application-integration.yml`).** `test` 프로필을 쓰지 않습니다 — 통합 테스트는 반드시 실제 `backend/schema.sql`(`spring.sql.init.schema-locations: file:${tastyhouse.schema}`, Gradle `integrationTest` 태스크가 넘기는 시스템 프로퍼티)과 `ddl-auto: validate`로 띄웁니다. 엔티티와 `schema.sql`이 어긋나면 기동이 실패합니다.
+- **로컬 DB에 붙지 않는 보장은 `@ServiceConnection`입니다.** yml의 `DB_URL`·`DB_USERNAME`·`DB_PASSWORD`는 `application-mysql.yml` placeholder 해석용 더미이고, datasource·Redis 접속 정보는 컨테이너 값이 우선합니다. IDE에서 리포 루트를 작업 디렉터리로 실행해 `backend/.env`가 로드돼도 마찬가지입니다.
+- yml의 나머지 더미 값: `JWT_SECRET_CEO`(Base64 256bit 이상)·`FIREBASE_STORAGE_BUCKET`·`ceo.seed.password`(컨테이너 DB는 항상 비어 있어 `CeoSeeder`가 계정을 만들려 하고, 기본값 `__UNSET__`이면 `IllegalStateException`으로 기동이 실패합니다), `file.provider: none`.
+
+**대체 빈**
+
+| 빈 | 이유 |
+|---|---|
+| `@MockBean FileStoragePort` | `file.provider: none`이면 Firebase 구현(`FirebaseFileStorage`·`FirebaseStorageConfig`, 둘 다 `@ConditionalOnProperty(havingValue = "firebase")`)이 등록되지 않아 구현 빈이 0개가 되고, mock이 그 자리를 채웁니다. 서비스 계정 키 없이 기동하기 위한 것입니다. |
+
+- ceo는 PG를 쓰지 않으므로(`infrastructure:pg` 미의존) `PgPaymentGatewayPort`를 대체하지 않습니다.
+- **정리 방식**: 공통 `@BeforeEach`가 `CEO`에서 시드 계정(`ceo.seed.username`) 외의 행을 `DELETE`합니다. 시드 계정은 기동 시 `CeoSeeder`가 한 번만 만들므로 지우면 다시 생기지 않습니다. 시드 계정 id는 `IntegrationFixtures#seedAccountId`로 얻습니다. `schema.sql`에 FK가 없어 삭제 순서는 상관없습니다. 시나리오가 새 테이블에 쓰면 그 테이블을 `IntegrationFixtures`의 정리 대상에 추가합니다.
+- **토큰**: `Authentication`의 principal을 `CeoUserDetails`(이 앱의 `JwtPrincipal` 구현)로 만들어야 principal id claim이 채워집니다.
+
 ## Dependencies
 
 ### Internal
