@@ -99,6 +99,7 @@
 1. **경로 패턴이 HTTP 메서드를 구분하지 않는다.** 예를 들어 `PublicPaths`에
    `/api/members/v1/*/profile` 패턴이 있으면 GET(공개 조회)뿐 아니라
    `PUT /api/members/v1/me/profile`(인증 필요한 수정)까지 skip되어 `@CurrentUser`가 **null이 된다.**
+   인가 쪽에서는 메서드별 목록으로 해결했다 — [결정 0084](../AGENTS.md#decision-0084).
 2. **인가(공개/비공개) 결정은 `SecurityConfig`의 `authorizeHttpRequests`에서 단일 관리해야 한다.**
    `shouldNotFilter`는 보안 제어 수단이 아니라 성능 최적화 목적의 기능이다.
 3. **이 필터는 인증(Authentication)만 담당한다.** 토큰이 없으면 다음 필터로 통과시키고, 인가는 Spring

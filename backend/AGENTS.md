@@ -322,11 +322,14 @@ api 모듈 컴파일 클래스패스에 `domain`이 없어 도메인 enum `switc
 ### 인가는 `SecurityConfig`가 소유한다 — 컨트롤러에 `@PreAuthorize`가 없는 것은 누락이 아니다
 
 **대상**: 각 앱 `src/main/java/com/tastyhouse/{web,admin,ceo}api/config/security/SecurityConfig.java`
-→ `securityFilterChain(HttpSecurity)`, `PublicPaths.PATTERNS`
+→ `securityFilterChain(HttpSecurity)`, `PublicPaths`의 상수 배열
 
 인가 계층은 세 앱 모두 같은 형태로 선언한다.
 
-1. **공개 경로는 `PublicPaths.PATTERNS`에서 중앙 관리한다** — 컨트롤러마다 흩어 놓지 않는다. **경로를 옮기거나 바꿀 때 이 목록을 함께 고치지 않으면**, 컴파일·테스트는 그대로 통과하고 **비로그인 사용자에게 401이 나가는 형태로만** 드러난다.
+1. **공개 경로는 `PublicPaths`에서 중앙 관리한다** — 컨트롤러마다 흩어 놓지 않는다. **경로를 옮기거나 바꿀 때 이 목록을 함께 고치지 않으면**, 컴파일은 그대로 통과하고 **비로그인 사용자에게 401이 나가는 형태로** 드러난다.
+   - **web의 공개 경로는 HTTP 메서드별 허용 목록이다.** `PATTERNS`는 메서드와 무관하게 공개하는 경로(인증·메일/SMS 본인확인·제휴 문의)만 담고, 공개 조회는 `GET_PATTERNS`, 공개 쓰기는 `POST_PATTERNS`(`/api/products/v1/batch`)에 둔다. 그래서 새 쓰기 API는 등록하지 않는 한 **기본 비공개**다.
+   - **web의 `AUTHENTICATED_OVERRIDES`(`/api/members/v1/me/**`)가 맨 앞 규칙이다.** Spring Security는 위에서부터 처음 맞는 규칙을 적용하는데, `GET_PATTERNS`의 `/api/members/v1/*/profile`의 `*`가 `me`도 삼키므로 override를 뒤로 보내면 `GET /api/members/v1/me/profile`이 공개된다.
+   - **Swagger 경로(`SWAGGER_PATTERNS`)는 3앱 모두 `springdoc.api-docs.enabled`가 참일 때만 공개한다.** 이 값은 `api-common-module`의 `application-api-common.yml`이 `${SPRINGDOC_ENABLED:false}`로 소유하므로 운영 기본은 꺼짐이고, 로컬은 `backend/.env`에 `SPRINGDOC_ENABLED=true`로 켠다. 꺼졌을 때 permitAll까지 빼는 이유는 매핑 없는 경로가 `NoResourceFoundException` → `GlobalExceptionHandler`의 `Exception` 핸들러에서 500이 되기 때문이다 — permitAll이 없으면 익명 요청은 401에서 끝난다.
 2. **로그아웃(`/api/auth/v1/logout`)은 인증만 요구하고 역할을 요구하지 않는다** — 임의 토큰이 블랙리스트에 등록되는 것을 막기 위해서다.
 3. **나머지 API의 게이트는 `anyRequest()` 한 줄이 소유한다.** 그래서 개별 컨트롤러에 `@PreAuthorize`가 없는 것은 **누락이 아니다.**
 
@@ -367,6 +370,18 @@ api 모듈 컴파일 클래스패스에 `domain`이 없어 도메인 enum `switc
 <!-- 분류 A. 코드 변경을 금지·제약하는 항목. 역참조 앵커 필수 -->
 
 이 절의 항목은 **코드의 특정 지점을 이렇게 바꾸지 말라는 금지 지시**다. java 주석 금지 규칙에 따라 이 문서가 그 지시의 유일한 소재지다.
+
+### 공개 경로·Swagger 가드 — 쓰기 API와 `/me`를 공개 목록에 걸지 않는다
+
+**대상**: `backend/web-api/src/main/java/com/tastyhouse/webapi/config/security/PublicPaths.java` → 상수 배열 전체, `backend/api-common-module/src/main/resources/application-api-common.yml` → `springdoc.*.enabled`, 3앱 `application.yml` → `spring.config.import`
+
+| 가드 테스트 | 막는 것 |
+|---|---|
+| `web-api` `config/security/PublicPathsTest` | `@RestController` 전수 스캔으로 (메서드, 경로)를 모아 `SecurityConfig`의 순서를 따라 한 헬퍼로 공개 여부를 판정한다(메서드 미지정 `@RequestMapping`은 모든 메서드로 펼친다). GET 외 공개 매핑이 허용 접두사(`/api/auth/`·`/api/mail-verifications/`·`/api/sms-verifications/`·`/api/partnership-requests/`)와 `/api/products/v1/batch` 밖에 있거나, `/me` 매핑이 공개되면 실패한다 |
+| `api-common-module` `SpringdocYmlTest` | springdoc 스위치 기본값이 `${SPRINGDOC_ENABLED:false}`에서 벗어나면 실패한다 |
+| 3앱 `ApiCommonYmlImportTest` | 앱 `application.yml`이 `classpath:application-api-common.yml`을 import하지 않으면 실패한다(import가 빠지면 springdoc이 기본 on으로 돌아간다) |
+
+`PublicPathsTest`는 Spring Security 매처를 `AntPathMatcher`로 근사한다. 패턴이 `*`·`**`만 쓰는 동안은 판정이 같다. **이 테스트는 `PublicPaths` 상수의 내용만 검증하고 `SecurityConfig`의 규칙 순서는 검증하지 않는다** — 판정 순서는 테스트 헬퍼가 `SecurityConfig`를 손으로 따라 한 것이므로, `AUTHENTICATED_OVERRIDES`를 맨 앞에서 옮기거나 admin·ceo의 `if (springdocEnabled)` 분기를 지워도 이 가드들은 통과한다. 순서는 리뷰와 `api-verify.md` 실호출로 확인한다. 경위는 [결정 0084](#decision-0084).
 
 ### `ext['jackson-bom.version'] = '2.21.7'` — 내릴 때가 아니라 올릴 때만 손댄다
 
@@ -1932,3 +1947,47 @@ backend 고유 컨벤션의 상세판은 전부 `backend/CLAUDE.md` 한 파일�
 - 엔드포인트 계약은 바뀌지 않습니다. 바뀌는 것은 서버 로그 내용뿐입니다.
 - 로컬에서 바디·바인딩 SQL을 보려면 `.env`에 `API_BODY_LOG_LEVEL=DEBUG`·`P6SPY_LOG_FORMAT=%(sql)` opt-in이 필요합니다.
 - 응답 안의 분류용 `code` 필드 등도 `***`가 되는 과잉 마스킹이 생깁니다. 로그 가독성만 손해이고 보안상 안전한 방향이라 감수합니다.
+
+<a id="decision-0084"></a>
+
+### 0084. 공개 경로를 HTTP 메서드별 허용 목록으로 나누고 Swagger를 opt-in으로 바꾼다
+
+- 상태: 채택
+- 결정 커밋: (커밋 후 기입)
+- 대체한 결정: —
+
+#### 맥락
+
+보안 점검의 두 지적(L-2·L-3)에서 시작했습니다.
+
+- **L-2**: web `PublicPaths.PATTERNS`의 패턴은 HTTP 메서드를 구분하지 않았습니다. `"/api/reviews/**"` 한 줄이 리뷰 작성·수정·삭제·좋아요·댓글·블라인드 동의까지 permitAll해서, 익명 호출이 `userDetails.getMemberId()`의 NPE로 500을 냈습니다. 데이터가 바뀌지는 않았지만 401이어야 할 요청이 500이 되고 에러 로그가 오염됐습니다. web 컨트롤러를 전수 대조한 결과 `GET`·`PUT /api/members/v1/me/profile`(`/api/members/v1/*/profile`의 `*`가 `me`를 삼킴), `GET /api/members/v1/me/stats`, `POST /api/products/v1/{id}/feedbacks`(500), `POST /api/shops/v1/{id}/bookmark`(컨트롤러가 직접 빈 본문 401)도 같은 결함이었습니다.
+- **L-3**: 3앱이 모두 swagger 경로를 permitAll하고 springdoc도 항상 켜져 있어, 운영에서 admin·ceo의 전체 API 목록과 스키마가 익명에게 노출됐습니다.
+
+#### 이전 규칙
+
+- 공개 경로는 앱마다 메서드 무관 `PATTERNS` 배열 하나였고, swagger 경로도 그 안에 있었습니다.
+- springdoc은 설정 없이 기본값(켜짐)으로 동작했습니다.
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| web 공개 경로 | `PATTERNS` 단일 배열(메서드 무관) | `AUTHENTICATED_OVERRIDES`(맨 앞) → `PATTERNS`(메서드 무관 4개) → `GET_PATTERNS` → `POST_PATTERNS` → 조건부 `SWAGGER_PATTERNS` |
+| web 리뷰 공개 범위 | `/api/reviews/**` 전 메서드 | GET 7개(`best`·`latest`·`*`·`*/product`·`*/comments`·`*/like`·`members/*`) |
+| admin·ceo 공개 경로 | `PATTERNS`에 swagger 포함 | `PATTERNS`=`/api/auth/v1/**`, swagger는 `SWAGGER_PATTERNS`로 분리 |
+| springdoc | 상시 켜짐 | `application-api-common.yml`의 `${SPRINGDOC_ENABLED:false}`, swagger permitAll도 같은 키로 조건부 |
+| 가드 | 없음 | `PublicPathsTest`·`SpringdocYmlTest`·`ApiCommonYmlImportTest` |
+
+#### 근거
+
+- 허용 목록(allow-list)을 메서드별로 두면 새 쓰기 API가 공개 패턴에 실수로 걸리지 않고 기본 비공개가 됩니다. 실수로 걸려도 `PublicPathsTest`가 잡습니다.
+- springdoc을 끄고 permitAll만 남기면 익명 요청이 `NoResourceFoundException` → `Exception` 핸들러로 가서 500이 됩니다. 스위치 하나(`springdoc.api-docs.enabled`)로 springdoc과 permitAll을 함께 움직여 익명 요청이 401에서 끝나게 했습니다.
+- springdoc 의존을 `api-common-module`이 소유하므로 설정값도 그 모듈의 yml이 소유합니다(`docs/conventions/modules.md`의 "도메인 포트 없는 공유 기술은 별도 공유 모듈이 소유한다" 항목). 로그 바디 opt-in([결정 0080](#decision-0080))과 같은 환경변수 opt-in 패턴입니다.
+
+#### 결과·감수한 손실
+
+- 요청·응답 본문은 바뀌지 않습니다. 익명 요청의 응답 상태만 500 → 401(`ApiErrorCode.AUTH_REQUIRED`)로 바뀝니다. bookmark POST는 빈 본문 401이 `ProblemDetail` 401이 됩니다.
+- 로컬에서도 Swagger를 보려면 `backend/.env`에 `SPRINGDOC_ENABLED=true`가 필요합니다.
+- 익명 HEAD 요청은 `HttpMethod.GET` 매처에 맞지 않아 401이 됩니다.
+- 컨트롤러·서비스의 null 분기(`ShopBookmarkApiController.toggleBookmark`의 401, `ReviewWriteInfoQueryService`의 `AUTH_REQUIRED`)는 더는 도달하지 않지만 남겨 두었습니다.
+- 로그아웃 인가 규칙(web `/api/auth/logout`은 실제 경로와 다르고, admin·ceo의 `/api/auth/v1/logout`은 앞선 permitAll 뒤라 도달하지 않음)과, springdoc이 꺼진 상태에서 **인증된** 요청의 `/v3/api-docs`가 500이 되는 사전 결함은 범위 밖으로 남겼습니다.

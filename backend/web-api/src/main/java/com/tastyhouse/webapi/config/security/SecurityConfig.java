@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -25,7 +26,11 @@ import com.tastyhouse.security.jwt.JwtAccessDeniedHandler;
 import com.tastyhouse.security.jwt.JwtAuthenticationEntryPoint;
 import com.tastyhouse.security.jwt.JwtAuthenticationFilter;
 
+import static com.tastyhouse.webapi.config.security.PublicPaths.AUTHENTICATED_OVERRIDES;
+import static com.tastyhouse.webapi.config.security.PublicPaths.GET_PATTERNS;
 import static com.tastyhouse.webapi.config.security.PublicPaths.PATTERNS;
+import static com.tastyhouse.webapi.config.security.PublicPaths.POST_PATTERNS;
+import static com.tastyhouse.webapi.config.security.PublicPaths.SWAGGER_PATTERNS;
 
 @Configuration
 @EnableWebSecurity
@@ -38,6 +43,9 @@ class SecurityConfig {
 
     @Value("${cors.allowed-origins}")
     private String allowedOriginsRaw;
+
+    @Value("${springdoc.api-docs.enabled:false}")
+    private boolean springdocEnabled;
 
     public SecurityConfig(
         JwtAuthenticationFilter jwtAuthenticationFilter,
@@ -79,14 +87,19 @@ class SecurityConfig {
             .csrf(AbstractHttpConfigurer::disable)
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(authorize -> authorize
-
-                .requestMatchers(PATTERNS).permitAll()
-
-                .requestMatchers("/api/auth/logout").authenticated()
-
-                .anyRequest().authenticated()
-            )
+            .authorizeHttpRequests(authorize -> {
+                authorize
+                    .requestMatchers(AUTHENTICATED_OVERRIDES).authenticated()
+                    .requestMatchers(PATTERNS).permitAll()
+                    .requestMatchers(HttpMethod.GET, GET_PATTERNS).permitAll()
+                    .requestMatchers(HttpMethod.POST, POST_PATTERNS).permitAll();
+                if (springdocEnabled) {
+                    authorize.requestMatchers(SWAGGER_PATTERNS).permitAll();
+                }
+                authorize
+                    .requestMatchers("/api/auth/logout").authenticated()
+                    .anyRequest().authenticated();
+            })
             .exceptionHandling(ex -> ex
                 .authenticationEntryPoint(jwtAuthenticationEntryPoint)
                 .accessDeniedHandler(jwtAccessDeniedHandler)

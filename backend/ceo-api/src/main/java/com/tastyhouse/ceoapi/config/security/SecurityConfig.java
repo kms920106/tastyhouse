@@ -26,6 +26,7 @@ import com.tastyhouse.security.jwt.JwtAuthenticationEntryPoint;
 import com.tastyhouse.security.jwt.JwtAuthenticationFilter;
 
 import static com.tastyhouse.ceoapi.config.security.PublicPaths.PATTERNS;
+import static com.tastyhouse.ceoapi.config.security.PublicPaths.SWAGGER_PATTERNS;
 
 @Configuration
 @EnableWebSecurity
@@ -48,6 +49,9 @@ class SecurityConfig {
 
     @Value("${cors.allowed-origins}")
     private String allowedOriginsRaw;
+
+    @Value("${springdoc.api-docs.enabled:false}")
+    private boolean springdocEnabled;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -79,14 +83,15 @@ class SecurityConfig {
             .csrf(AbstractHttpConfigurer::disable)
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(authorize -> authorize
-
-                .requestMatchers(PATTERNS).permitAll()
-
-                .requestMatchers("/api/auth/v1/logout").authenticated()
-
-                .anyRequest().hasRole("CEO")
-            )
+            .authorizeHttpRequests(authorize -> {
+                authorize.requestMatchers(PATTERNS).permitAll();
+                if (springdocEnabled) {
+                    authorize.requestMatchers(SWAGGER_PATTERNS).permitAll();
+                }
+                authorize
+                    .requestMatchers("/api/auth/v1/logout").authenticated()
+                    .anyRequest().hasRole("CEO");
+            })
             .exceptionHandling(ex -> ex
                 .authenticationEntryPoint(jwtAuthenticationEntryPoint)
                 .accessDeniedHandler(jwtAccessDeniedHandler)

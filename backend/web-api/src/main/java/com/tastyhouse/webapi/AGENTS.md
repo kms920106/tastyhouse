@@ -10,7 +10,7 @@
 | Package | Description |
 |---------|-------------|
 | `auth/` | JWT 발급/검증, OAuth 로그인(Apple/Facebook/Kakao/Naver), 인증 정보 추출. `service/`는 AuthService(일반 로그인), PhoneLoginService, AuthPasswordResetService 포함. OAuth 각 제공자별 하위 디렉토리. request/response 구분 저장. |
-| `config/` | Spring 설정 — SecurityConfig(필터체인, CORS), RedisConfig, OpenApiConfig(Swagger). `WebClientConfig`는 존재하지 않는다 — HTTP 클라이언트 설정은 코어 `infrastructure:restclient`의 `RestClientConfig`가 소유한다. jwt/ 하위에 JwtTokenProvider(발급/검증), JwtAuthenticationFilter, JwtProperties, TokenType. security/ 하위에 JwtAuthenticationEntryPoint, JwtAccessDeniedHandler, CustomUserDetailsService(UserDetailsService 구현), CustomUserDetails(UserDetails 래퍼). PublicPaths 에서 인증 불필요 경로 관리. |
+| `config/` | Spring 설정 — SecurityConfig(필터체인, CORS), RedisConfig, OpenApiConfig(Swagger). `WebClientConfig`는 존재하지 않는다 — HTTP 클라이언트 설정은 코어 `infrastructure:restclient`의 `RestClientConfig`가 소유한다. jwt/ 하위에 JwtTokenProvider(발급/검증), JwtAuthenticationFilter, JwtProperties, TokenType. security/ 하위에 JwtAuthenticationEntryPoint, JwtAccessDeniedHandler, CustomUserDetailsService(UserDetailsService 구현), CustomUserDetails(UserDetails 래퍼). PublicPaths 에서 인증 불필요 경로를 HTTP 메서드별로 관리. |
 | `exception/` | 중앙화된 예외 처리. GlobalExceptionHandler가 BusinessException (abstract, domain `com.tastyhouse.domain.exception` — 에러코드는 던지는 모듈별 enum(`DomainErrorCode`·`ApplicationErrorCode`·`WebErrorCode` 등)이고, 외부 연동 실패 코드(`WebErrorCode.SMS_SEND_*`·`MAIL_SEND_FAILED` 등)도 같은 `BusinessException` 계층이므로 같은 핸들러가 처리. rate limit 상수는 `ApiErrorCode.RATE_LIMIT_EXCEEDED`. **덩어리 01부터 타입으로 잡지 않고 `Exception` 폴백 `handleException`이 `application`의 `ErrorResponses.resolve`로 판정** — 이 모듈은 domain을 import하지 않는다), RateLimitException, Security 예외, 유효성 검사 예외를 처리하며 RFC7807 `ProblemDetail` + `errorCode` property로 응답(조립은 공용 `apicommon.exception.ProblemDetails`). 레거시 `UnauthorizedException`은 제거되고 `AUTH_*`(401) 에러코드(`WebErrorCode`)로 흡수됨. 과거 `ExternalApiException`(BusinessException 상속)은 완전히 삭제됐다. |
 | `logging/` | AOP 기반 요청/응답 로깅. ApiLoggingFilter (서블릿 필터로 전체 요청 추적), ApiLoggingAspect (컨트롤러 진입 로깅), SensitiveFieldMasker (민감정보 마스킹). |
 | `security/` | Spring Security 보조 컴포넌트. CurrentUser (메서드 파라미터 주입 애노테이션). JwtAccessDeniedHandler, JwtAuthenticationEntryPoint, CustomUserDetailsService, CustomUserDetails는 config/security/ 에 위치. |
@@ -88,7 +88,7 @@
 ### External
 - Spring Boot 3.2.4 (web, security, aop, validation, data-redis).
 - JJWT 0.12.3 — JWT 발급/검증.
-- springdoc-openapi 2.3.0 — Swagger UI (/swagger-ui.html).
+- springdoc-openapi 2.3.0 — Swagger UI (/swagger-ui.html). `SPRINGDOC_ENABLED=true`일 때만 켜진다.
 - spring-security-test — 통합 테스트 지원.
 - Redis (distributed rate limiting, JWT 블랙리스트 등).
 - p6spy — SQL 로깅.
@@ -190,7 +190,7 @@ Response record는 읽기 계약(`*Result`)을 표현 계약으로 **옮겨 담�
 ### 알레르기 표시는 비로그인에게도 열린다
 **대상**: `product/adapter/in/web/ProductNutritionApiController.java` → 타입
 
-`/api/products/**`가 이미 `PublicPaths`에 등록돼 있어 이 경로도 비로그인으로 열린다 — **알레르기 표시는 로그인 여부와 무관하게 보여야 하는 안전 정보**이기 때문이다.
+`/api/products/**`가 `PublicPaths.GET_PATTERNS`에 등록돼 있어 이 경로의 GET도 비로그인으로 열린다(products의 공개 쓰기는 `POST /api/products/v1/batch`뿐이고, 제보 `POST /api/products/v1/{id}/feedbacks`는 인증 필요) — **알레르기 표시는 로그인 여부와 무관하게 보여야 하는 안전 정보**이기 때문이다.
 
 ### `ProductSummaryResponse.from` 오버로드가 두 벌인 이유
 **대상**: `product/adapter/in/web/response/ProductSummaryResponse.java` → `from(SearchProductItemResult)`, `from(ShopProductItemResult)`
@@ -276,18 +276,22 @@ command(생성·승인·취소·현장완료·환불)와 조회를 CQRS로 분�
 
 `products`가 `null`이면 빈 배열로 내린다 — **추천 상품이 없는 초이스도 목록에 나와야 하므로 응답 계약이 빈 배열**이고, 이는 값을 만들지 않는 순수 `null` 기본값이라 "Response는 계산하지 않는다"(B-6)와 충돌하지 않는다.
 
-### 시큐리티 필터체인의 3단 인가 규칙
+### 시큐리티 필터체인의 인가 규칙 순서
 **대상**: `config/security/SecurityConfig.java` → `securityFilterChain(HttpSecurity)`
 
-인가 규칙은 세 줄이고 순서가 의미를 갖는다.
+인가 규칙은 아래 순서이고 순서가 의미를 갖는다(Spring Security는 위에서부터 처음 맞는 규칙을 적용한다). 경로 목록은 `PublicPaths`에서 **중앙 관리**한다(컨트롤러마다 흩어 두지 않는다).
 
-1. 공개 경로 — `PublicPaths.PATTERNS`에서 **중앙 관리**한다(컨트롤러마다 흩어 두지 않는다)
-2. `/api/auth/logout`은 공개 경로가 아니라 **인증 필요** — 임의 토큰을 블랙리스트에 등록하는 것을 막기 위함
-3. 나머지 API는 인증 필요(`anyRequest().authenticated()`)
+1. `AUTHENTICATED_OVERRIDES`(`/api/members/v1/me/**`) — 인증 필요. **맨 앞이어야 한다** — 뒤에 두면 `GET_PATTERNS`의 `/api/members/v1/*/profile`의 `*`가 `me`를 삼켜 `GET /api/members/v1/me/profile`이 공개된다
+2. `PATTERNS` — 메서드 무관 공개(`/api/auth/**`·`/api/mail-verifications/**`·`/api/sms-verifications/**`·`/api/partnership-requests/**`)
+3. `GET_PATTERNS` — GET만 공개(공개 조회 전부)
+4. `POST_PATTERNS` — POST만 공개(`/api/products/v1/batch`)
+5. `SWAGGER_PATTERNS` — `springdoc.api-docs.enabled`(`SPRINGDOC_ENABLED`)가 참일 때만 공개
+6. `/api/auth/logout`은 공개 경로가 아니라 **인증 필요** — 임의 토큰을 블랙리스트에 등록하는 것을 막기 위함. 단 이 규칙은 실제 경로(`/api/auth/v1/logout`)와 다르고 앞의 `PATTERNS`(`/api/auth/**`)가 먼저 맞으므로 **현재는 적용되지 않는다**(`backend/AGENTS.md` [결정 0084](../../../../../../../AGENTS.md#decision-0084)의 결과 절)
+7. 나머지 API는 인증 필요(`anyRequest().authenticated()`)
 
 ### Swagger 진입점
 **대상**: `config/OpenApiConfig.java` → 타입
 
-Swagger UI는 `http://localhost:8080/swagger-ui.html`, OpenAPI JSON은 `http://localhost:8080/v3/api-docs`. (포트 8080은 web-api 기본값.)
+Swagger UI는 `http://localhost:8080/swagger-ui.html`, OpenAPI JSON은 `http://localhost:8080/v3/api-docs`. (포트 8080은 web-api 기본값.) **`backend/.env`에 `SPRINGDOC_ENABLED=true`가 있을 때만 열린다** — 기본은 꺼짐이고, 꺼져 있으면 익명 요청은 401이다.
 
 ---

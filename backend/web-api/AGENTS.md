@@ -219,7 +219,9 @@ web-api에는 시더가 없어 대상 0건이므로(**공허 통과 회피**) ad
 - `backend/web-api/src/main/java/com/tastyhouse/webapi/shop/adapter/in/web/ShopPriceBadgeApiController.java` → 타입
 - `backend/web-api/src/main/java/com/tastyhouse/webapi/shop/adapter/in/web/ShopMenuCollectionImageApiController.java` → 타입
 
-주문안내·원산지·매장가격 뱃지·메뉴모음컷은 로그인 없이 가게를 둘러보는 손님도 봐야 하는 정보이므로 `PublicPaths`에 등록돼 있다(`/api/shops/v1/*/order-notice`, `/api/shops/v1/*/origin`, `/api/shops/v1/*/price-badges`). **이 컨트롤러를 옮기거나 경로를 바꿀 때는 `PublicPaths` 목록을 반드시 함께 고친다** — 등록을 빠뜨려도 컴파일·테스트는 통과하고, 비로그인 손님에게 401이 나가면서 메뉴판 최상단·원산지 영역·뱃지가 통째로 비는 형태로만 드러난다. 원산지는 법령이 요구하는 표시 정보라 특히 그렇다.
+주문안내·원산지·매장가격 뱃지·메뉴모음컷은 로그인 없이 가게를 둘러보는 손님도 봐야 하는 정보이므로 `PublicPaths.GET_PATTERNS`에 등록돼 있다(`/api/shops/v1/*/order-notice`, `/api/shops/v1/*/origin`, `/api/shops/v1/*/price-badges`). **이 컨트롤러를 옮기거나 경로를 바꿀 때는 `PublicPaths` 목록을 반드시 함께 고친다** — 등록을 빠뜨려도 컴파일·테스트는 통과하고, 비로그인 손님에게 401이 나가면서 메뉴판 최상단·원산지 영역·뱃지가 통째로 비는 형태로만 드러난다. 원산지는 법령이 요구하는 표시 정보라 특히 그렇다.
+
+등록 위치는 HTTP 메서드로 정한다. 공개 조회는 `GET_PATTERNS`, 공개 쓰기는 `POST_PATTERNS`(현재 `/api/products/v1/batch`뿐), 메서드와 무관하게 여는 경로는 `PATTERNS`(인증·본인확인·제휴 문의)다. 쓰기 API를 공개 패턴에 걸면 `PublicPathsTest`가 실패한다(`backend/AGENTS.md`의 "공개 경로·Swagger 가드" 항목).
 ### `Request` record → `Command` 변환은 반드시 이름 기반 접근자로 짚어 넘긴다
 
 **대상**: 아래 record들의 `toCommand(...)` (공통 가드 1건)
@@ -262,7 +264,7 @@ web-api에는 시더가 없어 대상 0건이므로(**공허 통과 회피**) ad
 
 컨트롤러 분할(`backend/docs/conventions/api-layer.md`의 "컨트롤러 분할 기준" 절)로 null 분기가 여러 컨트롤러에 흩어졌다. `memberIdOrNull` 헬퍼는 공유 유틸 없이 쓰는 컨트롤러마다 복제돼 있다.
 
-`/api/shops/**`·`/api/reviews/**`는 `PublicPaths`의 공개 경로라 비로그인 접근이 가능하고, 그때 principal이 `null`로 들어온다. `@CurrentUser`를 필수로 취급하거나 NPE 방어를 걷어내면 비로그인 손님 경로가 500으로 깨진다. 비로그인 시 배달지역 필터를 걸지 않고, 배달팁은 확정 계산 대신 **범위 모드**로 떨어뜨리며, 사장님만보기 리뷰는 본인 판정을 하지 않는다.
+shop·review의 공개 조회(GET)는 `PublicPaths.GET_PATTERNS`에 있어 비로그인 접근이 가능하고, 그때 principal이 `null`로 들어온다. 리뷰 쓰기(작성·수정·삭제·좋아요·댓글)·`/api/reviews/v1/{id}/blind`·`/api/reviews/v1/write/order-items/{id}`와 `POST /api/shops/v1/{id}/bookmark`는 인증이 필요해 익명이면 컨트롤러에 닿기 전에 401이 된다. `@CurrentUser`를 필수로 취급하거나 NPE 방어를 걷어내면 비로그인 손님 경로가 500으로 깨진다. 비로그인 시 배달지역 필터를 걸지 않고, 배달팁은 확정 계산 대신 **범위 모드**로 떨어뜨리며, 사장님만보기 리뷰는 본인 판정을 하지 않는다.
 ### `ProductBatchRequest.orderMethod` — 화면이 배달가/픽업가를 고르게 하지 않는다
 
 **대상**: `backend/web-api/src/main/java/com/tastyhouse/webapi/product/adapter/in/web/request/ProductBatchRequest.java`

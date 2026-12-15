@@ -56,7 +56,7 @@ public record PaginationResponse<T>(
 
 reference 구현: `api-common-module`의 `common/PaginationResponse.java` + 이를 사용하는 전 도메인의 페이징 조회 메서드(admin `NoticeManagementListQueryService#getNotices`, web `NoticeListQueryService#getNoticeList` 등).
 
-**적용 확인 (위치·네이밍 정렬)**: `ApiResponse`/`PageRequest`/`PaginationResponse`는 `api-common-module`이 단독 소유합니다. 반면 `SecurityConfig`(인증 주체·필터체인·인가 정책이 모듈마다 다름)와 `PublicPaths.PATTERNS`(공개 경로 목록이 모듈마다 전혀 다름 — web은 18줄, admin/ceo는 3줄)는 **내용이 실제로 다른 정책 파일**이므로 모듈별로 각각 둡니다. 위치·패키지 이름만 세 모듈에서 통일합니다(`config/security/`).
+**적용 확인 (위치·네이밍 정렬)**: `ApiResponse`/`PageRequest`/`PaginationResponse`는 `api-common-module`이 단독 소유합니다. 반면 `SecurityConfig`(인증 주체·필터체인·인가 정책이 모듈마다 다름)와 `PublicPaths`(공개 경로 목록이 모듈마다 전혀 다름 — web은 HTTP 메서드별 허용 목록 `AUTHENTICATED_OVERRIDES`·`PATTERNS`·`GET_PATTERNS`·`POST_PATTERNS`·`SWAGGER_PATTERNS`, admin/ceo는 `PATTERNS`(인증 경로)와 `SWAGGER_PATTERNS`)는 **내용이 실제로 다른 정책 파일**이므로 모듈별로 각각 둡니다. 위치·패키지 이름만 세 모듈에서 통일합니다(`config/security/`).
 
 ## 컨트롤러 조회 파라미터 수신 규칙 (조회 파라미터는 `@ModelAttribute` Request record)
 

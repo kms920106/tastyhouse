@@ -14,6 +14,7 @@
 | File | Description |
 |------|-------------|
 | `build.gradle` | `java-library` + web/validation/aop starter, springdoc. 내부 의존은 `application-core`(**api** — 공개 시그니처에 `PageResult` 노출. 핸들러는 `ErrorResponses`를 쓰고, 필터·핸들러 에러 상수는 이 모듈의 `ApiErrorCode`다)와 `security-core`(implementation)다. **`domain`과 `infrastructure:redis`는 의존하지 않는다.** `bootJar` 비활성 |
+| `src/main/resources/application-api-common.yml` | springdoc 스위치 — `springdoc.api-docs.enabled`·`springdoc.swagger-ui.enabled`를 `${SPRINGDOC_ENABLED:false}`로 둔다. springdoc 의존을 이 모듈이 소유하므로 설정값도 여기 둔다. web/admin/ceo-api가 `spring.config.import`로 로딩하고, 3앱 `SecurityConfig`는 같은 키로 swagger permitAll을 조건부로 건다. 가드는 `SpringdocYmlTest` |
 
 ## Subdirectories
 | Directory | Purpose |
@@ -47,7 +48,7 @@
 목록은 각 앱 `ApplicationLayerScanConfigTest`의 `assertScansModulesWithoutFilters`가 정확 일치로 검사한다.
 
 ## 여기에 두면 안 되는 것
-- **모듈마다 내용이 다른 정책 파일** — `SecurityConfig`(필터체인·인가 정책), `PublicPaths`(공개 경로 목록: web 18줄 vs admin/ceo 3줄), `TokenService`/`AuthService`(인증 주체 `Admin`/`Ceo`와 JWT 시크릿이 분리되어야 함).
+- **모듈마다 내용이 다른 정책 파일** — `SecurityConfig`(필터체인·인가 정책), `PublicPaths`(공개 경로 목록: web은 HTTP 메서드별 허용 목록 5개 배열, admin/ceo는 인증 경로 `PATTERNS`와 조건부 `SWAGGER_PATTERNS`), `TokenService`/`AuthService`(인증 주체 `Admin`/`Ceo`와 JWT 시크릿이 분리되어야 함).
 - **필드 셋이나 `@Schema` 문구가 다른 응답 record** — 예: `ShopDetailResponse`(admin은 감사 시각, ceo는 `trademarkImageUrl`/`hidden`), `ShopAmenityResponse`("가게" vs "내 가게").
 - **도메인 포트가 있는 기술 어댑터** — 그것은 외부 연동 모듈(`infrastructure:restclient` 코어 + `infrastructure:{firebase,aws-s3,aws-ses,aws-sns,kakao-oauth,naver-oauth,apple-oauth,facebook-oauth,pg,tosspayments,mail,javamail,sms,solapi,bbq,admdongkor}` 어댑터)이나 `infrastructure:jpa`(DB 어댑터) 소관이다.
 - **기술 구현체** — 이 모듈은 rate limit의 표현(애노테이션·aspect·예외)만 두고, 카운터 계약(`RateLimitCounterPort`)은 `security-core`가, 구현은 인프라 모듈이 맡는다. 표현 계층이 인프라 모듈을 의존하면 표현 → 구현 역방향 의존이 생긴다.

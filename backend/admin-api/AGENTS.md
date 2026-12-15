@@ -218,7 +218,7 @@ web-api에 있는 이 규칙을 **이 모듈에 복제하지 않는다** — adm
 **대상**: `backend/admin-api/src/main/java/com/tastyhouse/adminapi/config/security/SecurityConfig.java`
 → `securityFilterChain(HttpSecurity)`
 
-- 공개 경로는 `PublicPaths.PATTERNS`에서 **중앙 관리**한다(여기에 개별 경로를 흩어 놓지 말 것).
+- 공개 경로는 `PublicPaths.PATTERNS`에서 **중앙 관리**한다(여기에 개별 경로를 흩어 놓지 말 것). Swagger 경로는 `PublicPaths.SWAGGER_PATTERNS`로 분리돼 `springdoc.api-docs.enabled`(`SPRINGDOC_ENABLED`)가 참일 때만 공개된다.
 - 로그아웃(`/api/auth/v1/logout`)은 **인증만** 필요하다 — 특정 역할을 요구하지 않는 이유는 임의 토큰이 블랙리스트에 등록되는 것을 막기 위함이다.
 - 나머지 API는 **관리자 역할 필수**다. 이것은 심층 방어로, 잘못 발급·유출된 비-관리자 토큰이 `authenticated()`만으로 통과하는 것을 차단한다. **`authenticated()`로 낮추지 말 것.**
 
