@@ -1,8 +1,10 @@
 package com.tastyhouse.application.member.port.out.write;
 
+import java.util.List;
 import java.util.Optional;
 
 import com.tastyhouse.domain.member.model.Member;
+import com.tastyhouse.domain.member.model.MemberGrade;
 import com.tastyhouse.domain.member.model.MemberStatus;
 import com.tastyhouse.domain.member.vo.MemberId;
 
@@ -21,4 +23,6 @@ public interface MemberLoadPort {
     boolean existsByPhoneNumberAndStatusNot(String phoneNumber, MemberStatus memberStatus);
 
     Optional<Member> findByPhoneNumberAndStatusNot(String phoneNumber, MemberStatus memberStatus);
+
+    List<Long> findIdsByGradeNot(MemberGrade grade);
 }

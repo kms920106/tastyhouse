@@ -212,6 +212,11 @@ class MailVerificationServiceTest {
     private record FakeMemberPersistence(boolean usernameExists) implements MemberLoadPort, MemberSavePort {
 
         @Override
+        public List<Long> findIdsByGradeNot(MemberGrade grade) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public boolean existsByUsername(String username) {
             return usernameExists;
         }

@@ -93,6 +93,14 @@ class MemberPersistenceAdapter implements MemberLoadPort, MemberSavePort {
     }
 
     @Override
+    public List<Long> findIdsByGradeNot(MemberGrade grade) {
+        return queryFactory.select(memberJpaEntity.id)
+            .from(memberJpaEntity)
+            .where(memberJpaEntity.memberGrade.ne(grade.name()))
+            .fetch();
+    }
+
+    @Override
     public long bulkUpdateGrade(List<Long> memberIds, MemberGrade grade) {
         return queryFactory.update(memberJpaEntity)
             .set(memberJpaEntity.memberGrade, grade == null ? null : grade.name())

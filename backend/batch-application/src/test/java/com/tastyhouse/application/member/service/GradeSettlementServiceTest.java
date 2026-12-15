@@ -40,7 +40,7 @@ class GradeSettlementServiceTest {
             reviewCount(9L, 5000L)
         ));
         MemberPersistenceFake repository = new MemberPersistenceFake();
-        GradeSettlementService service = new GradeSettlementService(port, repository);
+        GradeSettlementService service = new GradeSettlementService(port, repository, repository);
 
         service.settleAll(NOW);
 
@@ -60,7 +60,7 @@ class GradeSettlementServiceTest {
             reviewCount(33L, 10L)
         ));
         MemberPersistenceFake repository = new MemberPersistenceFake();
-        GradeSettlementService service = new GradeSettlementService(port, repository);
+        GradeSettlementService service = new GradeSettlementService(port, repository, repository);
 
         service.settleAll(NOW);
 
@@ -73,7 +73,7 @@ class GradeSettlementServiceTest {
     @DisplayName("전체 기간(2000-01-01 ~ 현재 시각)으로 리뷰 수를 조회한다")
     void settleAll_queriesAllTimePeriod() {
         MemberReviewCountPortFake port = new MemberReviewCountPortFake(List.of());
-        GradeSettlementService service = new GradeSettlementService(port, new MemberPersistenceFake());
+        GradeSettlementService service = new GradeSettlementService(port, new MemberPersistenceFake(), new MemberPersistenceFake());
 
         service.settleAll(NOW);
 
@@ -89,7 +89,7 @@ class GradeSettlementServiceTest {
             reviewCount(2L, 1000L)
         ));
         MemberPersistenceFake repository = new MemberPersistenceFake();
-        GradeSettlementService service = new GradeSettlementService(port, repository);
+        GradeSettlementService service = new GradeSettlementService(port, repository, repository);
 
         long updated = service.settleAll(NOW);
 
@@ -99,16 +99,81 @@ class GradeSettlementServiceTest {
     }
 
     @Test
-    @DisplayName("리뷰 작성 회원이 없으면 아무 등급도 갱신하지 않는다")
+    @DisplayName("리뷰 작성 회원도 상위 등급 회원도 없으면 아무 등급도 갱신하지 않는다")
     void settleAll_doesNothingWhenNoReviewCounts() {
         MemberPersistenceFake repository = new MemberPersistenceFake();
         GradeSettlementService service = new GradeSettlementService(
-            new MemberReviewCountPortFake(List.of()), repository);
+            new MemberReviewCountPortFake(List.of()), repository, repository);
 
         long updated = service.settleAll(NOW);
 
         assertThat(updated).isZero();
         assertThat(repository.updatedIdsByGrade).isEmpty();
+    }
+
+    @Test
+    @DisplayName("집계 목록에 없는 상위 등급 회원은 신입으로 강등한다")
+    void settleAll_demotesUpperGradeMemberWithoutReviews() {
+        MemberPersistenceFake repository = new MemberPersistenceFake();
+        repository.upperGradeMemberIds = List.of(50L);
+        GradeSettlementService service = new GradeSettlementService(
+            new MemberReviewCountPortFake(List.of(reviewCount(1L, 5L))), repository, repository);
+
+        service.settleAll(NOW);
+
+        assertThat(repository.updatedIdsByGrade.get(MemberGrade.NEWCOMER)).containsExactly(1L, 50L);
+    }
+
+    @Test
+    @DisplayName("집계 목록에 있는 상위 등급 회원은 강등 대상에 중복으로 들어가지 않는다")
+    void settleAll_doesNotDuplicateCountedMember() {
+        MemberPersistenceFake repository = new MemberPersistenceFake();
+        repository.upperGradeMemberIds = List.of(3L);
+        GradeSettlementService service = new GradeSettlementService(
+            new MemberReviewCountPortFake(List.of(reviewCount(3L, 100L))), repository, repository);
+
+        service.settleAll(NOW);
+
+        assertThat(repository.updatedIdsByGrade.get(MemberGrade.ACTIVE)).containsExactly(3L);
+        assertThat(repository.updatedIdsByGrade.get(MemberGrade.NEWCOMER)).isNull();
+    }
+
+    @Test
+    @DisplayName("리뷰 집계가 비어도 상위 등급 회원은 모두 신입으로 갱신한다")
+    void settleAll_demotesAllWhenReviewCountsEmpty() {
+        MemberPersistenceFake repository = new MemberPersistenceFake();
+        repository.upperGradeMemberIds = List.of(7L, 8L);
+        GradeSettlementService service = new GradeSettlementService(
+            new MemberReviewCountPortFake(List.of()), repository, repository);
+
+        service.settleAll(NOW);
+
+        assertThat(repository.updatedIdsByGrade.get(MemberGrade.NEWCOMER)).containsExactly(7L, 8L);
+    }
+
+    @Test
+    @DisplayName("반환값은 집계 회원 갱신 수와 강등 인원의 합이다")
+    void settleAll_returnsSumIncludingDemoted() {
+        MemberPersistenceFake repository = new MemberPersistenceFake();
+        repository.upperGradeMemberIds = List.of(50L, 51L);
+        GradeSettlementService service = new GradeSettlementService(
+            new MemberReviewCountPortFake(List.of(reviewCount(1L, 0L))), repository, repository);
+
+        long updated = service.settleAll(NOW);
+
+        assertThat(updated).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("상위 등급 회원은 신입 등급을 제외하고 조회한다")
+    void settleAll_queriesMembersWithGradeNotNewcomer() {
+        MemberPersistenceFake repository = new MemberPersistenceFake();
+        GradeSettlementService service = new GradeSettlementService(
+            new MemberReviewCountPortFake(List.of()), repository, repository);
+
+        service.settleAll(NOW);
+
+        assertThat(repository.requestedGrade).isEqualTo(MemberGrade.NEWCOMER);
     }
 
     private static MemberReviewCount reviewCount(long memberId, long count) {
@@ -140,6 +205,14 @@ class GradeSettlementServiceTest {
     private static class MemberPersistenceFake implements MemberLoadPort, MemberSavePort {
 
         private final Map<MemberGrade, List<Long>> updatedIdsByGrade = new EnumMap<>(MemberGrade.class);
+        private List<Long> upperGradeMemberIds = List.of();
+        private MemberGrade requestedGrade;
+
+        @Override
+        public List<Long> findIdsByGradeNot(MemberGrade grade) {
+            this.requestedGrade = grade;
+            return upperGradeMemberIds;
+        }
 
         @Override
         public long bulkUpdateGrade(List<Long> memberIds, MemberGrade grade) {
