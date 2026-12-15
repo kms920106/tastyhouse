@@ -193,6 +193,19 @@ public class Member {
         this.memberStatus = MemberStatus.ACTIVE;
     }
 
+    public void validateLoginAllowed() {
+        if (this.memberStatus == MemberStatus.DELETED) {
+            throw new DomainException(DomainErrorCode.MEMBER_WITHDRAWN);
+        }
+        if (this.memberStatus == MemberStatus.SUSPENDED) {
+            throw new DomainException(DomainErrorCode.MEMBER_SUSPENDED);
+        }
+    }
+
+    public boolean isLoginAllowed() {
+        return this.memberStatus != MemberStatus.DELETED && this.memberStatus != MemberStatus.SUSPENDED;
+    }
+
     public Long getId() {
         return this.id;
     }

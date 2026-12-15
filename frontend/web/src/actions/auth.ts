@@ -1,6 +1,7 @@
 'use server'
 
-import { SocialProfile } from '@/domains/auth'
+import { isLoginDeniedErrorCode, SocialProfile } from '@/domains/auth'
+import type { LoginDeniedErrorCode } from '@/domains/auth'
 import { authRepository } from '@/domains/auth/auth.repository'
 import type { SocialProvider } from '@/domains/auth/auth.types'
 import type { MemberGender } from '@/domains/member'
@@ -18,6 +19,19 @@ function validateLoginInput(username: string, password: string): string | null {
     return '비밀번호를 입력해 주세요.'
   }
   return null
+}
+
+// 로그인 거부(탈퇴·정지) 응답이면 backend 문구를, 그 밖은 기본 문구를 돌려준다.
+function resolveLoginFailureMessage(
+  response: { error?: string; errorCode?: string },
+  deniedCodes: readonly LoginDeniedErrorCode[],
+  fallback: string,
+): string {
+  const { error, errorCode } = response
+  if (error && isLoginDeniedErrorCode(errorCode) && deniedCodes.includes(errorCode)) {
+    return error
+  }
+  return fallback
 }
 
 export type LoginResult = {
@@ -38,10 +52,18 @@ export async function loginFormAction(
     return { success: false, error: validationError }
   }
 
-  const { data, error } = await authRepository.login({ username, password })
+  const loginResponse = await authRepository.login({ username, password })
+  const { data, error } = loginResponse
 
   if (error || !data) {
-    return { success: false, error: '아이디 또는 비밀번호가 올바르지 않습니다.' }
+    return {
+      success: false,
+      error: resolveLoginFailureMessage(
+        loginResponse,
+        ['MEMBER_SUSPENDED'],
+        '아이디 또는 비밀번호가 올바르지 않습니다.',
+      ),
+    }
   }
 
   const cookieStore = await cookies()
@@ -152,14 +174,22 @@ export async function socialLinkAccountAction(
 ): Promise<SocialLinkAccountResult> {
   const LINK_ERROR = '계정 연동에 실패했습니다. 다시 시도해 주세요.'
 
-  const { data, error } = await authRepository.linkSocialAccount({
+  const linkResponse = await authRepository.linkSocialAccount({
     provider,
     tempToken,
     phoneVerifyToken,
   })
+  const { data, error } = linkResponse
 
   if (error || !data) {
-    return { success: false, error: LINK_ERROR }
+    return {
+      success: false,
+      error: resolveLoginFailureMessage(
+        linkResponse,
+        ['MEMBER_SUSPENDED', 'MEMBER_WITHDRAWN'],
+        LINK_ERROR,
+      ),
+    }
   }
 
   const { status, jwt, socialProfile } = data
@@ -208,10 +238,18 @@ export type FacebookLoginResult =
   | { success: false; error: string }
 
 export async function facebookLoginAction(accessToken: string): Promise<FacebookLoginResult> {
-  const { data, error } = await authRepository.facebookLogin({ accessToken })
+  const facebookResponse = await authRepository.facebookLogin({ accessToken })
+  const { data, error } = facebookResponse
 
   if (error || !data) {
-    return { success: false, error: '페이스북 로그인에 실패했습니다. 다시 시도해 주세요.' }
+    return {
+      success: false,
+      error: resolveLoginFailureMessage(
+        facebookResponse,
+        ['MEMBER_WITHDRAWN', 'MEMBER_SUSPENDED'],
+        '페이스북 로그인에 실패했습니다. 다시 시도해 주세요.',
+      ),
+    }
   }
 
   const { status, jwt, tempToken } = data

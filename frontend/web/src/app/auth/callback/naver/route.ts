@@ -4,6 +4,7 @@ import { PAGE_PATHS } from '@/lib/paths'
 import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
 import { type NextRequest, NextResponse } from 'next/server'
+import { resolveSocialLoginFailedUrl } from '../_lib/resolveSocialLoginFailedUrl'
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl
@@ -18,10 +19,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(authFailedUrl)
   }
 
-  const { data, error: apiError } = await authRepository.naverLogin({ code, state })
+  const { data, error: apiError, errorCode } = await authRepository.naverLogin({ code, state })
 
   if (apiError || !data) {
-    return NextResponse.redirect(loginFailedUrl)
+    return NextResponse.redirect(
+      resolveSocialLoginFailedUrl(errorCode, loginFailedUrl, request.url),
+    )
   }
 
   const { status, jwt, tempToken } = data

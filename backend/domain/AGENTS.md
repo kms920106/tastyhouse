@@ -272,7 +272,7 @@ backend 전체 `*.java`를 소스 파일로 읽어(`build`·`bin`·`.gradle` 제
 
 ### 에러 카탈로그 규약 — 그룹 주석에서 이관
 
-**대상**: `domain/src/main/java/com/tastyhouse/domain/exception/DomainErrorCode.java`(이 모듈 소유 155개). 아래 표의 `INVALID_INPUT`은 `backend/application-core/src/main/java/com/tastyhouse/application/shared/exception/ApplicationErrorCode.java`, `AUTH_REQUIRED`는 `WebErrorCode`(미러 `ApiErrorCode`), `ACCESS_DENIED`는 `ApiErrorCode`에 있다.
+**대상**: `domain/src/main/java/com/tastyhouse/domain/exception/DomainErrorCode.java`(이 모듈 소유 159개). 아래 표의 `INVALID_INPUT`은 `backend/application-core/src/main/java/com/tastyhouse/application/shared/exception/ApplicationErrorCode.java`, `AUTH_REQUIRED`는 `WebErrorCode`(미러 `ApiErrorCode`), `ACCESS_DENIED`는 `ApiErrorCode`에 있다.
 
 에러코드는 그것을 던지는 가장 안쪽 모듈의 카탈로그가 소유한다 — 이 모듈은 `DomainErrorCode`, 나머지는 `ApplicationErrorCode`·`{Web,Admin,Ceo,Batch}ErrorCode`·`ApiErrorCode`. `BusinessException`은 abstract(protected 생성자, `ErrorCodeSpec` 수신)이고 domain은 `DomainException(DomainErrorCode)`만 던진다. wire 계약(HTTP 상태·code 문자열·메시지)은 `ErrorCatalogSnapshotTest`가 지킨다([결정 0042](../AGENTS.md#decision-0042)).
 

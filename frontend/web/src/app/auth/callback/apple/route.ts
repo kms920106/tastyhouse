@@ -4,6 +4,7 @@ import { PAGE_PATHS } from '@/lib/paths'
 import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
 import { type NextRequest, NextResponse } from 'next/server'
+import { resolveSocialLoginFailedUrl } from '../_lib/resolveSocialLoginFailedUrl'
 
 // Apple은 response_mode=form_post 방식으로 POST 요청을 보낸다
 export async function POST(request: NextRequest) {
@@ -27,10 +28,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.redirect(authFailedUrl)
   }
 
-  const { data, error: apiError } = await authRepository.appleLogin({ code, idToken })
+  const { data, error: apiError, errorCode } = await authRepository.appleLogin({ code, idToken })
 
   if (apiError || !data) {
-    return NextResponse.redirect(loginFailedUrl)
+    return NextResponse.redirect(
+      resolveSocialLoginFailedUrl(errorCode, loginFailedUrl, request.url),
+    )
   }
 
   const { status, jwt, tempToken } = data

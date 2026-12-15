@@ -6,6 +6,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.tastyhouse.domain.exception.BusinessException;
+import com.tastyhouse.domain.exception.DomainErrorCode;
 import com.tastyhouse.domain.file.vo.UploadedFileId;
 import com.tastyhouse.domain.member.vo.MemberId;
 import com.tastyhouse.domain.shared.vo.PhoneNumber;
@@ -168,5 +169,51 @@ class MemberTest {
         assertThat(member.getMemberGrade()).isEqualTo(MemberGrade.ACTIVE);
         assertThat(member.getCreatedAt()).isEqualTo(createdAt);
         assertThat(member.getUpdatedAt()).isEqualTo(updatedAt);
+    }
+
+    @Test
+    @DisplayName("validateLoginAllowed: ACTIVE 회원은 통과한다")
+    void validateLoginAllowed_active_passes() {
+        Member member = memberWithStatus(MemberStatus.ACTIVE);
+
+        member.validateLoginAllowed();
+
+        assertThat(member.getMemberStatus()).isEqualTo(MemberStatus.ACTIVE);
+    }
+
+    @Test
+    @DisplayName("validateLoginAllowed: 탈퇴(DELETED) 회원은 MEMBER_WITHDRAWN으로 거부한다")
+    void validateLoginAllowed_deleted_throwsWithdrawn() {
+        Member member = memberWithStatus(MemberStatus.DELETED);
+
+        assertThatThrownBy(member::validateLoginAllowed)
+            .isInstanceOf(BusinessException.class)
+            .hasFieldOrPropertyWithValue("errorCode", DomainErrorCode.MEMBER_WITHDRAWN);
+    }
+
+    @Test
+    @DisplayName("validateLoginAllowed: 정지(SUSPENDED) 회원은 MEMBER_SUSPENDED로 거부한다")
+    void validateLoginAllowed_suspended_throwsSuspended() {
+        Member member = memberWithStatus(MemberStatus.SUSPENDED);
+
+        assertThatThrownBy(member::validateLoginAllowed)
+            .isInstanceOf(BusinessException.class)
+            .hasFieldOrPropertyWithValue("errorCode", DomainErrorCode.MEMBER_SUSPENDED);
+    }
+
+    @Test
+    @DisplayName("isLoginAllowed: ACTIVE만 true이고 탈퇴·정지는 false다")
+    void isLoginAllowed_onlyActiveIsTrue() {
+        assertThat(memberWithStatus(MemberStatus.ACTIVE).isLoginAllowed()).isTrue();
+        assertThat(memberWithStatus(MemberStatus.DELETED).isLoginAllowed()).isFalse();
+        assertThat(memberWithStatus(MemberStatus.SUSPENDED).isLoginAllowed()).isFalse();
+    }
+
+    private static Member memberWithStatus(MemberStatus status) {
+        return Member.reconstitute(
+            1L, "user1", "pw", "닉네임", "홍길동", 19900101, MemberGender.MALE,
+            new PhoneNumber("01012345678"), MemberGrade.ACTIVE, null, null,
+            true, true, true, status, null, null
+        );
     }
 }

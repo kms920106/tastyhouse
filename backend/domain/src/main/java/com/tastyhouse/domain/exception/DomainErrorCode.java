@@ -31,6 +31,8 @@ public enum DomainErrorCode implements ErrorCodeSpec {
     MEMBER_ALREADY_SUSPENDED(409, "MEMBER_ALREADY_SUSPENDED", "이미 정지된 회원입니다."),
     MEMBER_ALREADY_ACTIVE(409, "MEMBER_ALREADY_ACTIVE", "이미 활성 상태인 회원입니다."),
     MEMBER_STATUS_CHANGE_NOT_ALLOWED(400, "MEMBER_STATUS_CHANGE_NOT_ALLOWED", "탈퇴한 회원은 상태를 변경할 수 없습니다."),
+    MEMBER_WITHDRAWN(403, "MEMBER_WITHDRAWN", "탈퇴한 계정입니다."),
+    MEMBER_SUSPENDED(403, "MEMBER_SUSPENDED", "이용이 정지된 계정입니다. 고객센터로 문의해 주세요."),
 
     ADMIN_ROLE_UNKNOWN(400, "ADMIN_ROLE_UNKNOWN", "알 수 없는 관리자 권한입니다."),
 

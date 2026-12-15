@@ -92,11 +92,12 @@ class SocialLoginService {
 
         if (socialAccountOpt.isPresent()) {
             MemberSocialAccount socialAccount = socialAccountOpt.get();
-            socialAccount.updateProviderInfo(profile.email(), accountNickname(provider, profile), profile.profileImageUrl());
-            memberSocialAccountSavePort.save(socialAccount);
-
             Member member = memberLoadPort.findById(socialAccount.getMemberId())
                 .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.MEMBER_NOT_FOUND));
+            member.validateLoginAllowed();
+
+            socialAccount.updateProviderInfo(profile.email(), accountNickname(provider, profile), profile.profileImageUrl());
+            memberSocialAccountSavePort.save(socialAccount);
             return SocialLoginResult.ofLogin(issueJwt(member));
         }
 
@@ -143,6 +144,7 @@ class SocialLoginService {
         }
 
         Member member = memberOpt.get();
+        member.validateLoginAllowed();
         saveSocialAccount(provider, member, providerId, profile);
 
         socialTempTokenRepository.delete(tempTokenProviderOf(provider), tempToken);

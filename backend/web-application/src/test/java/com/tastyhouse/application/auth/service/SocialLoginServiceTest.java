@@ -102,6 +102,25 @@ class SocialLoginServiceTest {
         assertThat(tempTokens.saved).isEmpty();
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "DELETED, MEMBER_WITHDRAWN",
+        "SUSPENDED, MEMBER_SUSPENDED"
+    })
+    @DisplayName("login: 연결된 소셜 계정의 회원이 탈퇴·정지 상태면 거부하고 연결 기록을 갱신하지 않는다")
+    void login_existingAccount_deniedMember_isRejectedWithoutSave(MemberStatus status, DomainErrorCode expected) {
+        MemberSocialAccount account = MemberSocialAccount.of(MemberId.of(7L), MemberSocialProvider.KAKAO, "pid", null, null, null);
+        when(memberSocialAccountLoadPort.findByProviderAndProviderId(MemberSocialProvider.KAKAO, "pid")).thenReturn(Optional.of(account));
+        Member member7 = member(7L, status);
+        when(memberLoadPort.findById(MemberId.of(7L))).thenReturn(Optional.of(member7));
+
+        assertThatThrownBy(() -> service.login(SocialProvider.KAKAO, SocialAuthorization.of("code")))
+            .isInstanceOf(BusinessException.class)
+            .hasFieldOrPropertyWithValue("errorCode", expected);
+        verify(memberSocialAccountSavePort, never()).save(any());
+        assertThat(account.getProviderNickname()).isNull();
+    }
+
     @Test
     @DisplayName("login: 페이스북은 provider 닉네임 자리에 이름을 저장한다(SocialProfile.nickname이 없다)")
     void login_facebook_storesNameAsNickname() {
@@ -171,6 +190,22 @@ class SocialLoginServiceTest {
         assertThat(captor.getValue().getProvider()).isEqualTo(MemberSocialProvider.FACEBOOK);
         assertThat(captor.getValue().getProviderNickname()).isEqualTo("name");
         assertThat(tempTokens.saved).isEmpty();
+    }
+
+    @Test
+    @DisplayName("linkAccount: 휴대폰 회원이 정지 상태면 MEMBER_SUSPENDED로 거부하고 계정 연결과 임시토큰 삭제를 하지 않는다")
+    void linkAccount_suspendedMember_isRejectedWithoutLinking() {
+        tempTokens.save(SocialTempTokenProvider.KAKAO, "temp", "stored-credential");
+        when(memberSocialAccountLoadPort.existsByProviderAndProviderId(MemberSocialProvider.KAKAO, "pid")).thenReturn(false);
+        when(jwtTokenProvider.getPhoneNumberFromSmsVerifyToken("sms-token")).thenReturn("01012345678");
+        Member member9 = member(9L, MemberStatus.SUSPENDED);
+        when(memberLoadPort.findByPhoneNumberAndStatusNot("01012345678", MemberStatus.DELETED)).thenReturn(Optional.of(member9));
+
+        assertThatThrownBy(() -> service.linkAccount(SocialProvider.KAKAO, "temp", "sms-token"))
+            .isInstanceOf(BusinessException.class)
+            .hasFieldOrPropertyWithValue("errorCode", DomainErrorCode.MEMBER_SUSPENDED);
+        verify(memberSocialAccountSavePort, never()).save(any());
+        assertThat(tempTokens.saved).containsKey(SocialTempTokenProvider.KAKAO + ":temp");
     }
 
     @Test
@@ -247,6 +282,13 @@ class SocialLoginServiceTest {
         Member member = mock(Member.class);
         when(member.getMemberId()).thenReturn(MemberId.of(id));
         return member;
+    }
+
+    private static Member member(long id, MemberStatus status) {
+        return Member.reconstitute(
+            id, "user@tastyhouse.com", "encoded", "nick", "name", null, null, null,
+            null, null, null, false, false, false, status, null, null
+        );
     }
 
     private static final class ClientStub implements SocialOAuthClientPort {

@@ -44,6 +44,7 @@ Next.js 15 App Router 라우팅 계층입니다. `page.tsx`는 params/searchPara
 - 비동기 Server Component는 `<Suspense fallback={<...Skeleton />}>`으로 감싸기
 - `@tanstack/react-query` 직접 import 금지 → domain hook 사용
 - DTO 타입(`*Response`/`*Request`/`*Query`)을 컴포넌트 Props에 직접 사용 금지 → model 타입 사용
+- **로그인 실패 안내는 `/auth/login?error={키}`로 넘긴다.** 키와 문구 매핑은 `src/domains/auth/auth.constants.ts`의 `LOGIN_ERROR_QUERY_MESSAGES` 하나에만 둔다. 지금 쓰는 키는 `member_withdrawn`·`member_suspended`(로그인 거부), `{kakao,naver,apple}_login_failed`, `{kakao,naver,apple}_auth_failed`다. 로그인 화면의 `auth/login/_components/LoginErrorToast.tsx`가 이 키를 읽어 토스트를 한 번 띄우고 URL에서 `error`를 지운다. 매핑에 없는 키는 무시한다. 소셜 콜백 라우트는 실패 URL을 `auth/callback/_lib/resolveSocialLoginFailedUrl.ts`로 정한다. backend `errorCode`가 `MEMBER_WITHDRAWN`·`MEMBER_SUSPENDED`이면 사유별 키로 보내고, 그 밖의 실패는 provider별 `*_login_failed`로 보낸다. 새 키를 추가하면 매핑에도 함께 넣는다.
 
 ### Common Patterns (파일 suffix)
 

@@ -11,13 +11,17 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
+import com.tastyhouse.domain.exception.BusinessException;
+import com.tastyhouse.domain.exception.DomainErrorCode;
 import com.tastyhouse.domain.member.model.Member;
 import com.tastyhouse.domain.member.model.MemberStatus;
 import com.tastyhouse.domain.member.vo.MemberId;
 import com.tastyhouse.application.auth.port.out.MemberJwtResult;
 import com.tastyhouse.application.auth.security.MemberUserDetails;
 import com.tastyhouse.application.member.port.out.write.MemberLoadPort;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shared.exception.WebErrorCode;
 import com.tastyhouse.security.jwt.JwtProperties;
 import com.tastyhouse.security.token.BlacklistRepository;
@@ -135,16 +139,87 @@ class MemberTokenServiceTest {
     }
 
     @Test
-    @DisplayName("정지(SUSPENDED) 회원은 지금과 같이 갱신에 성공한다")
-    void refreshAllowsSuspendedMember() {
+    @DisplayName("정지(SUSPENDED) 회원의 refresh token이면 저장값을 지우고 AUTH_REFRESH_TOKEN_EXPIRED로 거부한다")
+    void refreshRejectsSuspendedMember() {
         String refreshToken = jwtTokenProvider.createRefreshToken(authentication(MEMBER_ID));
         storedRefreshTokenIs(refreshToken);
         memberStatusIs(MemberStatus.SUSPENDED);
 
-        MemberJwtResult result = service.refresh(refreshToken);
+        assertThatThrownBy(() -> service.refresh(refreshToken))
+            .isInstanceOf(ApplicationException.class)
+            .hasFieldOrPropertyWithValue("errorCode", WebErrorCode.AUTH_REFRESH_TOKEN_EXPIRED);
+        verify(refreshTokenRepository).delete(USERNAME);
+        verify(refreshTokenRepository, never()).save(anyString(), anyString(), anyLong());
+    }
 
-        assertThat(result.refreshToken()).isNotBlank();
-        verify(refreshTokenRepository, never()).delete(anyString());
+    @Test
+    @DisplayName("issue(Member): ACTIVE 회원이면 토큰을 발급하고 회원을 다시 조회하지 않는다")
+    void issueMemberActive() {
+        MemberJwtResult result = service.issue(member(MemberStatus.ACTIVE), false);
+
+        assertThat(result.accessToken()).isNotBlank();
+        verify(refreshTokenRepository).save(eq(USERNAME), eq(result.refreshToken()), anyLong());
+        verifyNoInteractions(memberLoadPort);
+    }
+
+    @Test
+    @DisplayName("issue(Member): 정지 회원이면 MEMBER_SUSPENDED로 거부하고 토큰을 저장하지 않는다")
+    void issueMemberRejectsSuspended() {
+        assertThatThrownBy(() -> service.issue(member(MemberStatus.SUSPENDED), false))
+            .isInstanceOf(BusinessException.class)
+            .hasFieldOrPropertyWithValue("errorCode", DomainErrorCode.MEMBER_SUSPENDED);
+        verifyNoInteractions(memberLoadPort, refreshTokenRepository);
+    }
+
+    @Test
+    @DisplayName("issue(Member): 탈퇴 회원이면 MEMBER_WITHDRAWN으로 거부하고 토큰을 저장하지 않는다")
+    void issueMemberRejectsWithdrawn() {
+        assertThatThrownBy(() -> service.issue(member(MemberStatus.DELETED), false))
+            .isInstanceOf(BusinessException.class)
+            .hasFieldOrPropertyWithValue("errorCode", DomainErrorCode.MEMBER_WITHDRAWN);
+        verifyNoInteractions(memberLoadPort, refreshTokenRepository);
+    }
+
+    @Test
+    @DisplayName("issue(Authentication): ACTIVE 회원이면 토큰을 발급하고 refresh token을 저장한다")
+    void issueAuthenticationActive() {
+        memberStatusIs(MemberStatus.ACTIVE);
+
+        MemberJwtResult result = service.issue(authentication(MEMBER_ID), true);
+
+        assertThat(result.accessToken()).isNotBlank();
+        verify(refreshTokenRepository).save(eq(USERNAME), eq(result.refreshToken()), anyLong());
+    }
+
+    @Test
+    @DisplayName("issue(Authentication): 정지 회원이면 MEMBER_SUSPENDED로 거부하고 토큰을 저장하지 않는다")
+    void issueAuthenticationRejectsSuspended() {
+        memberStatusIs(MemberStatus.SUSPENDED);
+
+        assertThatThrownBy(() -> service.issue(authentication(MEMBER_ID), false))
+            .isInstanceOf(BusinessException.class)
+            .hasFieldOrPropertyWithValue("errorCode", DomainErrorCode.MEMBER_SUSPENDED);
+        verifyNoInteractions(refreshTokenRepository);
+    }
+
+    @Test
+    @DisplayName("issue(Authentication): 회원 행이 없으면 MEMBER_NOT_FOUND로 거부한다")
+    void issueAuthenticationRejectsMissingMember() {
+        when(memberLoadPort.findById(MemberId.of(MEMBER_ID))).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.issue(authentication(MEMBER_ID), false))
+            .isInstanceOf(ResourceNotFoundException.class)
+            .hasFieldOrPropertyWithValue("errorCode", ApplicationErrorCode.MEMBER_NOT_FOUND);
+        verifyNoInteractions(refreshTokenRepository);
+    }
+
+    @Test
+    @DisplayName("issue(Authentication): memberId가 없으면 회원을 조회하지 않고 MEMBER_NOT_FOUND로 거부한다")
+    void issueAuthenticationRejectsMissingMemberId() {
+        assertThatThrownBy(() -> service.issue(authentication(null), false))
+            .isInstanceOf(ResourceNotFoundException.class)
+            .hasFieldOrPropertyWithValue("errorCode", ApplicationErrorCode.MEMBER_NOT_FOUND);
+        verifyNoInteractions(memberLoadPort, refreshTokenRepository);
     }
 
     @Test

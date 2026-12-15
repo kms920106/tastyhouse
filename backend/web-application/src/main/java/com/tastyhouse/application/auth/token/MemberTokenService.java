@@ -10,12 +10,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import com.tastyhouse.domain.member.model.Member;
-import com.tastyhouse.domain.member.model.MemberStatus;
 import com.tastyhouse.domain.member.vo.MemberId;
 import com.tastyhouse.application.auth.port.out.MemberJwtResult;
 import com.tastyhouse.application.auth.security.MemberUserDetails;
 import com.tastyhouse.application.member.port.out.write.MemberLoadPort;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shared.exception.WebErrorCode;
 import com.tastyhouse.security.jwt.TokenType;
 import com.tastyhouse.security.token.BlacklistRepository;
@@ -42,15 +43,27 @@ public class MemberTokenService {
     }
 
     public MemberJwtResult issue(Member member, boolean rememberMe) {
+        member.validateLoginAllowed();
         MemberUserDetails userDetails = new MemberUserDetails(
             member.getId(),
             member.getUsername(),
             List.of(new SimpleGrantedAuthority("ROLE_USER"))
         );
-        return issue(new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities()), rememberMe);
+        return createTokens(new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities()), rememberMe);
     }
 
     public MemberJwtResult issue(Authentication authentication, boolean rememberMe) {
+        if (!(authentication.getPrincipal() instanceof MemberUserDetails userDetails)
+                || userDetails.getMemberId() == null) {
+            throw new ResourceNotFoundException(ApplicationErrorCode.MEMBER_NOT_FOUND);
+        }
+        Member member = memberLoadPort.findById(MemberId.of(userDetails.getMemberId()))
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.MEMBER_NOT_FOUND));
+        member.validateLoginAllowed();
+        return createTokens(authentication, rememberMe);
+    }
+
+    private MemberJwtResult createTokens(Authentication authentication, boolean rememberMe) {
         String accessToken = jwtTokenProvider.createAccessToken(authentication);
         String refreshToken = jwtTokenProvider.createRefreshToken(authentication, rememberMe);
 
@@ -86,7 +99,7 @@ public class MemberTokenService {
 
         Authentication authentication = jwtTokenProvider.getAuthentication(refreshToken);
 
-        if (isWithdrawnOrMissing(authentication)) {
+        if (isLoginDenied(authentication)) {
             refreshTokenRepository.delete(username);
             throw new ApplicationException(WebErrorCode.AUTH_REFRESH_TOKEN_EXPIRED);
         }
@@ -124,13 +137,13 @@ public class MemberTokenService {
         }
     }
 
-    private boolean isWithdrawnOrMissing(Authentication authentication) {
+    private boolean isLoginDenied(Authentication authentication) {
         if (!(authentication.getPrincipal() instanceof MemberUserDetails userDetails)
                 || userDetails.getMemberId() == null) {
             return true;
         }
         return memberLoadPort.findById(MemberId.of(userDetails.getMemberId()))
-                .map(member -> member.getMemberStatus() == MemberStatus.DELETED)
+                .map(member -> !member.isLoginAllowed())
                 .orElse(true);
     }
 
