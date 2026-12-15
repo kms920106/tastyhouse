@@ -14,7 +14,7 @@ export default function FoodTypeItemContent({ name, imageUrl, isSelected }: Prop
     <>
       <div className="relative flex items-center justify-center">
         <div className="relative w-14 h-9">
-          <Image src={imageUrl} alt={name} fill className="object-contain" />
+          <Image src={imageUrl} alt={name} fill className="object-contain" sizes="56px" />
         </div>
       </div>
       <span

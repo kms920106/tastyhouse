@@ -7,6 +7,9 @@ import 'swiper/css'
 import { Autoplay } from 'swiper/modules'
 import { Swiper, SwiperSlide } from 'swiper/react'
 
+const BANNER_IMAGE_SIZES =
+  '(max-width: 460px) 384px, (max-width: 639px) 533px, (max-width: 767px) 320px, 214px'
+
 export default function MenuSidebarBanners() {
   const { banners } = useSidebarBanners()
 
@@ -36,6 +39,7 @@ export default function MenuSidebarBanners() {
                     alt={banner.title}
                     fill
                     className="object-cover"
+                    sizes={BANNER_IMAGE_SIZES}
                     priority={index === 0}
                   />
                 </Link>
@@ -45,6 +49,7 @@ export default function MenuSidebarBanners() {
                   alt={banner.title}
                   fill
                   className="object-cover"
+                  sizes={BANNER_IMAGE_SIZES}
                   priority={index === 0}
                 />
               )}
