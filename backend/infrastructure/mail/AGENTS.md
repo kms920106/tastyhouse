@@ -65,7 +65,7 @@ backend/infrastructure/mail/
 ## 주의
 
 - **실행 단위가 아니다** — `bootJar` 비활성 + plain jar.
-- **발송 실패는 인증 레코드 저장을 롤백시킨다** — 발송되지 않은 인증코드는 존재 가치가 0이다. 상세는 `backend/CLAUDE.md`의 "인증코드 발송은 발급과 원자적으로 수행하는 규칙". 이 규칙을 구현하는 코드(`MailVerificationService`)는 `web-application`에 있다.
+- **발송 실패는 인증 레코드 저장을 롤백시킨다** — 발송되지 않은 인증코드는 존재 가치가 0이다. 상세는 `backend/docs/conventions/domain-model.md`의 "인증코드 발송은 발급과 원자적으로 수행하는 규칙". 이 규칙을 구현하는 코드(`MailVerificationService`)는 `web-application`에 있다.
 - **`@RateLimit keyPrefix`는 개명하지 않는다** — Redis 카운터 키라 바꾸면 배포 시점에 발송 한도가 전원 리셋된다.
 
 ## 봉인·가드 목록

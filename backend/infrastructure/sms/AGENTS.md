@@ -58,7 +58,7 @@ backend/infrastructure/sms/
 ## 주의
 
 - **실행 단위가 아니다** — `bootJar` 비활성 + plain jar.
-- **발송 실패는 인증 레코드 저장을 롤백시킨다.** 상세는 `backend/CLAUDE.md`의 "인증코드 발송은 발급과 원자적으로 수행하는 규칙". 이 규칙을 구현하는 코드(`SmsVerificationService`)는 `web-application`에 있다.
+- **발송 실패는 인증 레코드 저장을 롤백시킨다.** 상세는 `backend/docs/conventions/domain-model.md`의 "인증코드 발송은 발급과 원자적으로 수행하는 규칙". 이 규칙을 구현하는 코드(`SmsVerificationService`)는 `web-application`에 있다.
 - **`@RateLimit keyPrefix`는 개명하지 않는다** — Redis 카운터 키다.
 
 ## 봉인·가드 목록

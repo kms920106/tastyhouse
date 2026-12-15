@@ -31,7 +31,7 @@
 
 **이 모듈에는 `exception/` 패키지가 없다.** 외부 연동 실패 코드(`SMS_SEND_NO_RESPONSE`·`SMS_SEND_FAILED`·`SMS_SEND_API_ERROR`·`MAIL_SEND_FAILED`·`ADMIN_DONG_BOUNDARY_FETCH_FAILED`, HTTP 502)는 그 실패를 번역하는 앱 모듈의 에러코드 enum이 소유한다 — `WebErrorCode`(`SMS_SEND_*`·`MAIL_SEND_FAILED`)·`BatchErrorCode`(`ADMIN_DONG_BOUNDARY_FETCH_FAILED`). 벤더 어댑터는 예외를 던지지 않고 결과 record(`SmsSendResult`·`MailSendResult` 등)를 돌려주며, 번역은 `SmsVerificationService`(web-application)·batch-application이 맡는다. 코드 문자열·HTTP 502는 `ErrorCatalogSnapshotTest`가 지킨다([결정 0042](../../AGENTS.md#decision-0042)).
 
-**왜 이 모듈에 두지 않는가**: 이 실패들은 전부 "채널 발송 실패"이고 어느 것도 "HTTP 클라이언트 오류"가 아니다 — SES·SNS SDK 호출과 JavaMail SMTP 연동은 `RestClient`를 쓰지도 않는다. 이 모듈에 예외를 두면 HTTP를 쓰지 않는 벤더까지 예외 하나 때문에 코어를 의존하게 된다. 생성자 위임만 하는 전용 예외 서브클래스도 만들지 않는다 — 타입으로 구분해 catch하는 지점이 없고, 전용 핸들러가 없는 앱에서 의도한 상태 코드 대신 500으로 응답되는 결함을 낳는다. 에러코드 소유 규칙 전문은 [예외·에러코드 소유 규칙](../../CLAUDE.md#예외에러코드-소유-규칙-errorcodespec-공통-계약--businessexception-단일-계층).
+**왜 이 모듈에 두지 않는가**: 이 실패들은 전부 "채널 발송 실패"이고 어느 것도 "HTTP 클라이언트 오류"가 아니다 — SES·SNS SDK 호출과 JavaMail SMTP 연동은 `RestClient`를 쓰지도 않는다. 이 모듈에 예외를 두면 HTTP를 쓰지 않는 벤더까지 예외 하나 때문에 코어를 의존하게 된다. 생성자 위임만 하는 전용 예외 서브클래스도 만들지 않는다 — 타입으로 구분해 catch하는 지점이 없고, 전용 핸들러가 없는 앱에서 의도한 상태 코드 대신 500으로 응답되는 결함을 낳는다. 에러코드 소유 규칙 전문은 [예외·에러코드 소유 규칙](../../docs/conventions/errors.md#예외에러코드-소유-규칙-errorcodespec-공통-계약--businessexception-단일-계층).
 
 ## 패키지 구조
 
@@ -153,7 +153,7 @@ override는 `MockRestServiceServer.bindTo(builder)`가 심어 둔 목 팩토리�
 |---|---|
 | `com.tastyhouse.infrastructure.restclient.HttpRequestFactories` | `infrastructure:bbq`·`infrastructure:admdongkor`가 다른 모듈에서 per-client 타임아웃용으로 호출한다 |
 
-`publicByNecessityShouldStillBePublic`은 허용 목록이 낡지 않았는지(그 FQN이 아직 public인지) 검사한다. 새로 public이 필요해지면 FQN을 이 상수에 추가하고 이 표에 이유를 적는다. 근거와 전체 범주는 `backend/CLAUDE.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
+`publicByNecessityShouldStillBePublic`은 허용 목록이 낡지 않았는지(그 FQN이 아직 public인지) 검사한다. 새로 public이 필요해지면 FQN을 이 상수에 추가하고 이 표에 이유를 적는다. 근거와 전체 범주는 `backend/docs/conventions/code-style.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
 
 ## 코드 주석에서 이관된 설계 근거
 

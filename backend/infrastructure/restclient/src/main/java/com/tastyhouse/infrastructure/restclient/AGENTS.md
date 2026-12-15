@@ -51,7 +51,7 @@
 
 **대상**: `backend/infrastructure/restclient/src/test/java/com/tastyhouse/infrastructure/restclient/architecture/PackageRootTest.java` → `topLevelClassesShouldNotBePublic`
 
-이 패키지의 최상위 타입은 `HttpRequestFactories`(다른 모듈 `bbq`·`admdongkor`가 호출)를 빼고 전부 package-private이다. 상세는 모듈 문서 `backend/infrastructure/restclient/AGENTS.md`의 같은 항목과 `backend/CLAUDE.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
+이 패키지의 최상위 타입은 `HttpRequestFactories`(다른 모듈 `bbq`·`admdongkor`가 호출)를 빼고 전부 package-private이다. 상세는 모듈 문서 `backend/infrastructure/restclient/AGENTS.md`의 같은 항목과 `backend/docs/conventions/code-style.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
 
 ## 코드 주석에서 이관된 설계 근거
 
@@ -61,4 +61,4 @@
 
 **대상**: 이 디렉터리(`com.tastyhouse.infrastructure.restclient`) — `exception/` 부재
 
-외부 연동 실패는 채널 발송 실패이지 HTTP 클라이언트 오류가 아니므로, 그 실패 코드는 이 패키지가 아니라 실패를 번역하는 앱 모듈의 `WebErrorCode`·`BatchErrorCode`가 소유한다. 생성자 위임만 하는 전용 예외 서브클래스를 두면 전용 핸들러가 없는 앱에서 의도한 502 대신 `Exception` 폴백의 500으로 응답되는 결함이 생긴다. 상세는 모듈 문서의 "예외·에러코드를 두지 않는 이유" 절과 `backend/CLAUDE.md`의 "예외·에러코드 소유 규칙" 절.
+외부 연동 실패는 채널 발송 실패이지 HTTP 클라이언트 오류가 아니므로, 그 실패 코드는 이 패키지가 아니라 실패를 번역하는 앱 모듈의 `WebErrorCode`·`BatchErrorCode`가 소유한다. 생성자 위임만 하는 전용 예외 서브클래스를 두면 전용 핸들러가 없는 앱에서 의도한 502 대신 `Exception` 폴백의 500으로 응답되는 결함이 생긴다. 상세는 모듈 문서의 "예외·에러코드를 두지 않는 이유" 절과 `backend/docs/conventions/errors.md`의 "예외·에러코드 소유 규칙" 절.

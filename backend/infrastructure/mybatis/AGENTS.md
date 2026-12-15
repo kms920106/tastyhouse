@@ -22,7 +22,7 @@ notice는 예전에 MyBatis로 구현돼 있었고 지금은 JPA만 쓴다. 이 
 
 1. **포트는 그대로 두고 구현 기술만 바꿀 수 있다는 것을 실제 코드로 보이기 위해서다.** notice 서비스(web `NoticeListQueryService`, admin `NoticeCreateService`·`NoticeUpdateService`·`NoticeDeleteService`·`NoticeManagementListQueryService`·`NoticeManagementDetailQueryService`)는 JPA든 MyBatis든 한 줄도 바뀌지 않는다.
 2. **레거시 구현을 지우지 않고 유지하기 위해서다.** 비활성 구현도 포트를 `implements`하므로 포트가 바뀌면 컴파일 에러로 함께 고쳐진다. 되돌릴 때는 `@Primary` 한 줄을 옮기고 재빌드한다.
-3. **MyBatis를 필요한 앱에만 싣기 위해서다.** 처음 파일럿에서는 MyBatis가 `infrastructure:persistence` 안에 있어 4앱 전부에서 MyBatis 자동 설정이 켜졌다. 모듈을 나누면서 이 모듈을 의존하는 앱에서만 켜진다(backend/CLAUDE.md "클래스패스 존재 = 활성화"). notice를 쓰는 앱이 web(공개 목록)과 admin(관리 CRUD)이므로 **web-api·admin-api 두 앱**이 의존한다. ceo·batch에는 공지 기능이 없어 싣지 않는다.
+3. **MyBatis를 필요한 앱에만 싣기 위해서다.** 처음 파일럿에서는 MyBatis가 `infrastructure:persistence` 안에 있어 4앱 전부에서 MyBatis 자동 설정이 켜졌다. 모듈을 나누면서 이 모듈을 의존하는 앱에서만 켜진다(backend/docs/conventions/modules.md "클래스패스 존재 = 활성화"). notice를 쓰는 앱이 web(공개 목록)과 admin(관리 CRUD)이므로 **web-api·admin-api 두 앱**이 의존한다. ceo·batch에는 공지 기능이 없어 싣지 않는다.
 
 참고한 구조: board-project(헥사고날 멀티모듈 예제 프로젝트)의 `adapter-out-persistence-jpa`·`-mybatis` 분리. 다른 점은 board-project가 포트마다 한 기술만 구현(JPA=쓰기, MyBatis=조회)하는 반면, 여기서는 **같은 포트를 두 모듈이 모두 구현**하고 `@Primary`로 고른다는 것이다. JPA 모듈 `infrastructure:jpa`에 어댑터 100여 개가 함께 있어 web-api·admin-api가 그 모듈을 뺄 수 없기 때문이다.
 
@@ -50,9 +50,9 @@ src/main/resources/
     └── NoticeQueryMyBatisMapper.xml          namespace = …mybatis.notice.query.NoticeQueryMyBatisMapper
 ```
 
-- 루트 패키지는 `com.tastyhouse.infrastructure.mybatis`다(backend/CLAUDE.md "infrastructure 패키지 규칙").
+- 루트 패키지는 `com.tastyhouse.infrastructure.mybatis`다(backend/docs/conventions/modules.md "infrastructure 패키지 규칙").
 - 컨텍스트 아래를 jpa 모듈처럼 `{ctx}.{persistence|query}`로 나눈다. 쓰기와 조회가 함께 있기 때문이다. 두 패키지의 경계는 `LayerRulesTest`가 강제한다(아래 봉인 목록).
-- 이름 규칙(backend/CLAUDE.md "아웃바운드 포트·어댑터 네이밍 규칙"의 예외 표):
+- 이름 규칙(backend/docs/conventions/ports-cqrs.md "아웃바운드 포트·어댑터 네이밍 규칙"의 예외 표):
   - 이 저장소에서 `XxxMapper`는 도메인 변환기다. 그래서 MyBatis SQL 인터페이스는 `XxxMyBatisMapper`, 행 ↔ 도메인 변환기는 `XxxRowMapper`로 짓는다.
   - 같은 포트를 JPA 구현과 함께 가지므로 어댑터에 기술 한정어를 붙인다 — 쓰기 `NoticeMyBatisPersistenceAdapter`, 조회 `NoticeMyBatisQueryAdapter`(`{Ctx}{기술}QueryAdapter`).
   - 조회 SQL 인터페이스는 `NoticeQueryMyBatisMapper`(`{Ctx}QueryMyBatisMapper`)다. 어댑터와 어순이 다른 이유는 `MyBatisMapper` 접미어를 유지해 도메인 변환기 `…Mapper`와 한눈에 구분하기 위해서다.

@@ -126,7 +126,7 @@ public interface BannerSavePort {
 //  - detached merge 금지(@CreatedDate(updatable=false) 감사 필드 파손 방지)
 ```
 
-같은 포트를 두 기술(JPA·MyBatis)이 구현하는 예외 사례(notice)의 이름 규칙은 `backend/CLAUDE.md`의 "아웃바운드 포트·어댑터 네이밍 규칙" 예외 항목에 있다.
+같은 포트를 두 기술(JPA·MyBatis)이 구현하는 예외 사례(notice)의 이름 규칙은 `backend/docs/conventions/ports-cqrs.md`의 "아웃바운드 포트·어댑터 네이밍 규칙" 예외 항목에 있다.
 
 **순수 도메인 모델 (팩토리 2종 + final 필드)**:
 ```java

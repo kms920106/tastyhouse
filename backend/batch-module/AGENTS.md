@@ -77,7 +77,7 @@ com.tastyhouse.application/       ← application 계층 (batch-application + ap
 
 ## 빈 배선 — 부트스트랩 중첩 스캔 설정
 
-**`BatchApplication`에는 `@Import`가 하나도 없다.** 배선은 `BatchApplication`의 두 번째 중첩 클래스 `ModuleScanConfig`(`@ComponentScan(basePackages = {"com.tastyhouse.infrastructure", "com.tastyhouse.logging"})`)가 한다 — 클래스패스에 있는 persistence·file-storage(firebase)·bbq·admdongkor·logging 빈이 이 문자열 스캔으로 등록되고, `FirebaseModuleConfig`·`BbqModuleConfig`·`AdmdongkorModuleConfig`가 각자 `@EnableConfigurationProperties`만 갖는다. imports 파일은 0개다. batch **앱 자신의 정체성**(`@ComponentScan`, 필터 없음)은 `BatchApplication`의 static 중첩 `ApplicationLayerScanConfig`가 소유한다. `application` 모듈은 설정 클래스도 스캔 선언도 갖지 않는다 — 위 `backend/CLAUDE.md`의 모듈 등록 컨벤션 참고. **왜 중첩 클래스인가**: Spring Framework 6.1.5는 설정 클래스에 직접 붙은 `@ComponentScan`이 있으면 `@SpringBootApplication`의 메타 `@ComponentScan`을 무시해 앱 기본 스캔이 사라지므로 직접 선언은 금지이고, 중첩 `@Configuration`은 별도 설정 클래스로 처리돼 안전하다. 부작용으로 application 클래스패스 스캔이 기동 시 2회 돌지만 빈 집합은 같다. ([결정 0038](../AGENTS.md#decision-0038))
+**`BatchApplication`에는 `@Import`가 하나도 없다.** 배선은 `BatchApplication`의 두 번째 중첩 클래스 `ModuleScanConfig`(`@ComponentScan(basePackages = {"com.tastyhouse.infrastructure", "com.tastyhouse.logging"})`)가 한다 — 클래스패스에 있는 persistence·file-storage(firebase)·bbq·admdongkor·logging 빈이 이 문자열 스캔으로 등록되고, `FirebaseModuleConfig`·`BbqModuleConfig`·`AdmdongkorModuleConfig`가 각자 `@EnableConfigurationProperties`만 갖는다. imports 파일은 0개다. batch **앱 자신의 정체성**(`@ComponentScan`, 필터 없음)은 `BatchApplication`의 static 중첩 `ApplicationLayerScanConfig`가 소유한다. `application` 모듈은 설정 클래스도 스캔 선언도 갖지 않는다 — 위 `backend/docs/conventions/modules.md`의 모듈 등록 컨벤션 참고. **왜 중첩 클래스인가**: Spring Framework 6.1.5는 설정 클래스에 직접 붙은 `@ComponentScan`이 있으면 `@SpringBootApplication`의 메타 `@ComponentScan`을 무시해 앱 기본 스캔이 사라지므로 직접 선언은 금지이고, 중첩 `@Configuration`은 별도 설정 클래스로 처리돼 안전하다. 부작용으로 application 클래스패스 스캔이 기동 시 2회 돌지만 빈 집합은 같다. ([결정 0038](../AGENTS.md#decision-0038))
 
 **batch가 non-servlet인 이유는 이 문서가 유일하게 담보한다** — 아래 절.
 
@@ -138,7 +138,7 @@ com.tastyhouse.application/       ← application 계층 (batch-application + ap
 | 동작 | 자동 실행 안 됨 | **동일** — 자동 실행 안 됨 |
 | 켜는 방법 | 코드에 `@Scheduled(fixedDelay = 10000)`과 import를 되살리고 억제 2개 제거 | `product.option-crawl.cron` 프로퍼티에 cron 식을 준다(코드 변경 없음) |
 
-억제 어노테이션을 쓰지 않게 된 이유는 `backend/CLAUDE.md`의 "`@SuppressWarnings` 지양 규칙"이다. 과거 주석으로 보존돼 있던 주기는 10초 고정 지연(`fixedDelay = 10000`)이었다 — cron으로 켜려면 `*/10 * * * * *`에 해당한다. 크롤링 대상이 남의 서비스이므로(`../infrastructure/bbq/AGENTS.md`), 켜기 전에 그 주기가 상대 서비스에 과한 부하인지부터 판단한다.
+억제 어노테이션을 쓰지 않게 된 이유는 `backend/docs/conventions/code-style.md`의 "`@SuppressWarnings` 지양 규칙"이다. 과거 주석으로 보존돼 있던 주기는 10초 고정 지연(`fixedDelay = 10000`)이었다 — cron으로 켜려면 `*/10 * * * * *`에 해당한다. 크롤링 대상이 남의 서비스이므로(`../infrastructure/bbq/AGENTS.md`), 켜기 전에 그 주기가 상대 서비스에 과한 부하인지부터 판단한다.
 
 ### `GradeScheduler`·`RankScheduler`는 활성이다 — "비활성"으로 오해하지 말 것
 
@@ -217,7 +217,7 @@ com.tastyhouse.application/       ← application 계층 (batch-application + ap
 
 **대상**: `backend/batch-module/src/test/java/com/tastyhouse/batch/architecture/LayerRulesTest.java` → `schedulersShouldNotBePublic`
 
-`*Scheduler` 10개는 전부 package-private이다. 스캔으로만 등록되고 각자 `batch-application`의 UseCase(`*SchedulerService`, 역시 package-private)를 인터페이스로 주입받으므로 이름이 패키지 밖에 나타날 필요가 없다. `@Scheduled` 메서드의 가시성은 손대지 않는다. 근거와 전체 범주는 `backend/CLAUDE.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
+`*Scheduler` 10개는 전부 package-private이다. 스캔으로만 등록되고 각자 `batch-application`의 UseCase(`*SchedulerService`, 역시 package-private)를 인터페이스로 주입받으므로 이름이 패키지 밖에 나타날 필요가 없다. `@Scheduled` 메서드의 가시성은 손대지 않는다. 근거와 전체 범주는 `backend/docs/conventions/code-style.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
 
 ## 코드 주석에서 이관된 설계 근거
 

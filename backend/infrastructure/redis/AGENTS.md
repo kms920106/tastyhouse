@@ -103,7 +103,7 @@ com.tastyhouse.infrastructure.redis/
 **대상**: `backend/infrastructure/redis/src/main/java/com/tastyhouse/infrastructure/redis/RedisConfig.java`
 → `stringRedisTemplate`
 
-붙이면 Boot 쪽이 이겨 **serializer 명시 지정이 사라진다** — 우리가 이 빈을 소유하는 이유 자체가 없어진다. 이름 충돌은 조건이 아니라 **사용자 설정이 auto-config보다 먼저 처리되는 순서로** 해소한다. 게다가 일반 `@Configuration`에 빈 존재 조건을 다는 것은 금지 규칙이다(`backend/CLAUDE.md` 모듈 등록 컨벤션). "조건을 안 붙인 실수"로 보고 추가하지 않는다.
+붙이면 Boot 쪽이 이겨 **serializer 명시 지정이 사라진다** — 우리가 이 빈을 소유하는 이유 자체가 없어진다. 이름 충돌은 조건이 아니라 **사용자 설정이 auto-config보다 먼저 처리되는 순서로** 해소한다. 게다가 일반 `@Configuration`에 빈 존재 조건을 다는 것은 금지 규칙이다(`backend/docs/conventions/modules.md` 모듈 등록 컨벤션). "조건을 안 붙인 실수"로 보고 추가하지 않는다.
 
 ### `@SuppressWarnings("ConstantConditions")` — null 방어 코드를 지우지 않는다
 
@@ -129,7 +129,7 @@ com.tastyhouse.infrastructure.redis/
 |---|---|
 | `com.tastyhouse.infrastructure.redis.token.RedisTokenStoreProperties` | 상위 패키지의 `RedisModuleConfig`가 `@EnableConfigurationProperties`로 이 타입을 참조한다 — 패키지가 다르므로 package-private이면 컴파일되지 않는다 |
 
-`publicByNecessityShouldStillBePublic`은 허용 목록이 낡지 않았는지(그 FQN이 아직 public인지) 검사한다. 새로 public이 필요해지면 FQN을 이 상수에 추가하고 이 표에 이유를 적는다. 근거와 전체 범주는 `backend/CLAUDE.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
+`publicByNecessityShouldStillBePublic`은 허용 목록이 낡지 않았는지(그 FQN이 아직 public인지) 검사한다. 새로 public이 필요해지면 FQN을 이 상수에 추가하고 이 표에 이유를 적는다. 근거와 전체 범주는 `backend/docs/conventions/code-style.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
 
 ## 코드 주석에서 이관된 설계 근거
 

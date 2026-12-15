@@ -86,7 +86,7 @@ dependencies {
 
 **대상**: `backend/logging-module/src/test/java/com/tastyhouse/logging/architecture/VisibilityRulesTest.java` → `topLevelClassesShouldNotBePublic`
 
-`SensitiveFieldMasker`·`ApiLoggingAspect`·`ApiLoggingFilter`를 package-private으로 좁혔다. 앱 `ModuleScanConfig`의 문자열 스캔으로만 등록되고 다른 모듈이 이름으로 부르지 않는다. 이 가드를 위해 이 모듈 `build.gradle`에 `testImplementation 'com.tngtech.archunit:archunit-junit5:1.2.1'`을 추가했다(이 모듈의 첫 ArchUnit 테스트). 근거와 전체 범주는 `backend/CLAUDE.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
+`SensitiveFieldMasker`·`ApiLoggingAspect`·`ApiLoggingFilter`를 package-private으로 좁혔다. 앱 `ModuleScanConfig`의 문자열 스캔으로만 등록되고 다른 모듈이 이름으로 부르지 않는다. 이 가드를 위해 이 모듈 `build.gradle`에 `testImplementation 'com.tngtech.archunit:archunit-junit5:1.2.1'`을 추가했다(이 모듈의 첫 ArchUnit 테스트). 근거와 전체 범주는 `backend/docs/conventions/code-style.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
 
 ## 코드 주석에서 이관된 설계 근거
 

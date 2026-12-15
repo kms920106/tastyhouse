@@ -43,7 +43,7 @@ class TypeBodyBlankLineConventionTest {
         assertThat(violations)
             .as("타입 본문 여는 중괄호 다음 줄은 빈 줄 정확히 1개여야 한다. "
                 + "IntelliJ Code Style > Java > Blank Lines > After class header: 1 로 설정 후 reformat 하거나 "
-                + "backend/CLAUDE.md 타입 본문 첫 줄 빈 줄 규칙대로 고친다")
+                + "backend/docs/conventions/code-style.md 타입 본문 첫 줄 빈 줄 규칙대로 고친다")
             .isEmpty();
     }
 

@@ -53,7 +53,7 @@ class ImportOrderConventionTest {
         .thenComparing(Comparator.naturalOrder());
 
     @Test
-    @DisplayName("backend 전체 java 파일의 import 블록은 backend/CLAUDE.md의 import 순서 규칙을 따른다")
+    @DisplayName("backend 전체 java 파일의 import 블록은 backend/docs/conventions/code-style.md의 import 순서 규칙을 따른다")
     void importsFollowConvention() throws IOException {
         Path backendRoot = findBackendRoot();
         List<Path> javaFiles = collectJavaFiles(backendRoot);
@@ -70,7 +70,7 @@ class ImportOrderConventionTest {
             .as("스캔한 java 파일 수가 너무 적다. backend 루트(%s)를 잘못 찾았을 수 있다", backendRoot)
             .isGreaterThan(MINIMUM_SCANNED_FILES);
         assertThat(violations)
-            .as("import 순서 위반. 위 기대·실제 줄과 backend/CLAUDE.md 규칙대로 고친다")
+            .as("import 순서 위반. 위 기대·실제 줄과 backend/docs/conventions/code-style.md 규칙대로 고친다")
             .isEmpty();
     }
 
@@ -135,7 +135,7 @@ class ImportOrderConventionTest {
         for (String name : names) {
             if (group(name) == 4 && !TOP_SEGMENT_RANK.containsKey(topSegment(name))) {
                 return "순위 표에 없는 최상위 세그먼트: " + name
-                    + " (backend/CLAUDE.md 순위 표와 이 테스트의 TOP_SEGMENT_RANK에 함께 추가한다)";
+                    + " (backend/docs/conventions/code-style.md 순위 표와 이 테스트의 TOP_SEGMENT_RANK에 함께 추가한다)";
             }
         }
 

@@ -287,7 +287,7 @@ jar mtime이 더 나중이면 실행 중에 덮어쓴 것입니다. `내리기 �
 | 문서 | 내용 |
 |---|---|
 | 루트 `CLAUDE.md` | 저장소 공통 규칙, 검증→수정 자동 루프의 상세 절차, backend 실행·빌드 규칙 |
-| `backend/CLAUDE.md`·`backend/AGENTS.md` | backend 컨벤션 |
+| `backend/CLAUDE.md`(색인)·`backend/docs/conventions/*.md`(주제별 상세)·`backend/AGENTS.md` | backend 컨벤션 |
 | `frontend/{admin,ceo}/CLAUDE.md` | frontend 앱별 컨벤션 |
 | `docs/domain/{도메인}.md` | 주문·쿠폰·포인트·등급 등 도메인 비즈니스 규칙 |
 

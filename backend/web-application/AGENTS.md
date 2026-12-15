@@ -1,6 +1,6 @@
 # web-application
 
-**web(사용자 모바일 웹, `web-api`) 하나만 쓰는 application 계층을 담는 앱 모듈.** 앱 마커 제거로 신설됐다. 과거에는 이 코드가 `application` 한 모듈 안에서 `@WebApp` 마커로 구분됐으나, 지금은 **이 모듈에 있다는 사실 자체가 "web 소속"** 이다. 5모듈 공통 규칙의 정본은 `backend/application-core/AGENTS.md`(코어)이고, 모듈 지도와 배치 기준은 `backend/CLAUDE.md`의 "앱 모듈 경계 규칙" 절이다. 이 문서는 요약만 둔다.
+**web(사용자 모바일 웹, `web-api`) 하나만 쓰는 application 계층을 담는 앱 모듈.** 앱 마커 제거로 신설됐다. 과거에는 이 코드가 `application` 한 모듈 안에서 `@WebApp` 마커로 구분됐으나, 지금은 **이 모듈에 있다는 사실 자체가 "web 소속"** 이다. 5모듈 공통 규칙의 정본은 `backend/application-core/AGENTS.md`(코어)이고, 모듈 지도와 배치 기준은 `backend/docs/conventions/modules.md`의 "앱 모듈 경계 규칙" 절이다. 이 문서는 요약만 둔다.
 
 ## 무엇이 여기 사는가
 

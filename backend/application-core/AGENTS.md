@@ -64,7 +64,7 @@
 | FQCN 중복 | `SplitPackageUniquenessTest` |
 
 - **아키텍처 테스트는 이 코어 모듈의 테스트에 둔다.** `application-core/build.gradle`이 `testImplementation project(':{web,admin,ceo,batch}-application')` 4줄을 가져 ArchUnit이 5모듈을 모두 본다. test → main 방향이라 Gradle 순환이 아니다.
-- **공유 테스트 더블 20개**(`Fake*`/`Stub*`/`Recording*`/`LogCapture`)는 코어 testFixtures의 `com.tastyhouse.testsupport.<ctx>..`에 있다. 앱 모듈의 테스트도 이 더블을 써야 하기 때문이다(그래서 public이다). 새 최상위 import 세그먼트 `testsupport`는 4순위다(`ImportOrderConventionTest.TOP_SEGMENT_RANK`, `backend/CLAUDE.md`의 import 순서 표).
+- **공유 테스트 더블 20개**(`Fake*`/`Stub*`/`Recording*`/`LogCapture`)는 코어 testFixtures의 `com.tastyhouse.testsupport.<ctx>..`에 있다. 앱 모듈의 테스트도 이 더블을 써야 하기 때문이다(그래서 public이다). 새 최상위 import 세그먼트 `testsupport`는 4순위다(`ImportOrderConventionTest.TOP_SEGMENT_RANK`, `backend/docs/conventions/code-style.md`의 import 순서 표).
 - 새 규칙은 전부 위반 probe로 실패를 확인했다(코어가 `MailSenderPort`를 import하면 컴파일 에러인 것도 확인).
 
 ## 앱 축 통합 (챕터 01) — 폐기됨
@@ -170,10 +170,10 @@ Service → XxxLoadPort·XxxSavePort(도메인 타입) ← persistence XxxPersis
 
 - **`XxxLoadPort`(조회)·`XxxSavePort`(변경)는 `<ctx>/port/out/write/`에 둔다**(분리 전에는 `XxxPersistencePort` 하나, 2026-10-09 Load/Save 분리). 시그니처는 도메인 타입(`Optional<Notice> findById(NoticeId)`)이고, 구현은 persistence `<ctx>/persistence/XxxPersistenceAdapter`가 두 포트를 함께 구현한다(`@Repository`, 4앱 부트스트랩 `ModuleScanConfig`의 `com.tastyhouse.infrastructure` 스캔으로 4앱 전부에 뜬다)이다. 이 모듈에는 구현을 두지 않는다.
 - **write 포트는 `java..`·`com.tastyhouse.domain..`·`com.tastyhouse.application..port.out..`만 의존한다** — `LayerRulesTest#writePortsShouldOnlyDependOnDomainAndPortOut`. 서비스·UseCase·설정을 참조하면 persistence가 그 타입까지 봐야 해 `shouldNotDependOnApiModules`에 걸린다.
-- **변환은 persistence `XxxMapper`가 한다** — `toDomain(entity)`(`reconstitute` 호출)·`toEntity(domain)`·`applyChanges(entity, domain)`. enum은 `valueOf`/`name()`, ID·단일값 VO는 `Xxx.of(...)`/`.value()`, 복합 VO는 persistence 소유 `*Embeddable` 또는 평탄 컬럼으로 바꾼다. nullable enum·VO·FK는 `x == null ? null : ...` 삼항 가드를 **모든 FK에 예외 없이** 둔다(`backend/CLAUDE.md` "ID VO 경계 규칙").
+- **변환은 persistence `XxxMapper`가 한다** — `toDomain(entity)`(`reconstitute` 호출)·`toEntity(domain)`·`applyChanges(entity, domain)`. enum은 `valueOf`/`name()`, ID·단일값 VO는 `Xxx.of(...)`/`.value()`, 복합 VO는 persistence 소유 `*Embeddable` 또는 평탄 컬럼으로 바꾼다. nullable enum·VO·FK는 `x == null ? null : ...` 삼항 가드를 **모든 FK에 예외 없이** 둔다(`backend/docs/conventions/domain-model.md` "ID VO 경계 규칙").
 - **도메인 정책을 원시값으로 푸는 일은 PersistenceAdapter가 한다** — 빈 컬렉션 조기 반환, `LinkedHashSet` 수집, 도메인 정책 상수 호출(예: `backend/infrastructure/jpa/src/main/java/com/tastyhouse/infrastructure/jpa/reservation/persistence/ReservationPersistenceAdapter.java`가 `ReservationStatus.blockingStatuses()`를 `name()` 목록으로 풀어 쿼리에 넘긴다). 인터페이스 여럿을 함께 구현할 수 있다(`ShopDeliveryTipPersistenceAdapter`가 배달팁 Load·Save 포트와 `ShopDeliveryTipRegionLoadPort`를 구현).
 - **write 어댑터 빈 등록 설정은 없다** — persistence `@Repository` 스캔으로 4앱 전부에 뜬다. 그래서 web 전용인 `MailVerificationPersistencePort`·`SmsVerificationPersistencePort` 구현(분리 후 Load·Save 포트)도 전 앱에 뜨고, admin·ceo·batch에는 주입처가 없다.
-- **서비스 테스트의 fake는 도메인 타입 write 포트를 구현한다** — 예: `FakeMailVerificationPersistence`(두 포트를 함께 구현하면 접미어 `Port`를 뗀다, `backend/CLAUDE.md`의 아웃바운드 포트·어댑터 네이밍 규칙).
+- **서비스 테스트의 fake는 도메인 타입 write 포트를 구현한다** — 예: `FakeMailVerificationPersistence`(두 포트를 함께 구현하면 접미어 `Port`를 뗀다, `backend/docs/conventions/ports-cqrs.md`의 아웃바운드 포트·어댑터 네이밍 규칙).
 
 ### 매퍼 테스트는 두 방향으로 나눠 검증한다
 
@@ -243,7 +243,7 @@ class BugReportRegistrationService { ... }
 | `*Result`의 enum 라벨(`{field}Description`/`{field}DisplayName`) | **QueryService가 채운다** — DAO는 `Expressions.nullExpression(String.class)`로 자리만 두고, QueryService가 `XxxEnum.valueOf(result.status()).getDescription()`을 Result wither(`withDescriptions(...)` 등)에 넘긴다. 참고: ceo-application `shop/service/ShopChangeHistoryListQueryService` → `shop/port/out/ShopChangeHistoryResult#withDescriptions`, ceo-application `ceo/service/CeoLoginHistoryListQueryService` → `ceo/port/out/CeoLoginHistoryResult` |
 | DAO가 enum 상수와 비교 | `.eq(status)` — 비교값을 **포트 인자**로 받고, application(QueryService)이 도메인 enum의 `name()`으로 넘긴다(아래 "enum 비교값 전달 규칙") |
 
-**enum 비교값 전달 규칙** — **조회 DAO는 enum 어휘를 전혀 모른다.** 비교할 값은 application이 도메인 enum의 `name()`으로 만들어 포트 인자로 넘긴다. `port.out`에 도메인 enum을 복제한 문자열 상수 클래스(`XxxCodes`)를 두지 않는다 — 복제본은 도메인 enum과 두 벌이 돼 일치 검사가 따로 필요하고, DAO가 쓰지 않는 상수마다 미사용 경고가 나 억제 어노테이션이 붙으며(`backend/CLAUDE.md`의 `@SuppressWarnings` 지양 규칙), "판매 완료 주문만 센다"·"탈퇴 회원 제외" 같은 **도메인 정책이 persistence에 박힌다.** 경위는 [결정 0029](../AGENTS.md#decision-0029).
+**enum 비교값 전달 규칙** — **조회 DAO는 enum 어휘를 전혀 모른다.** 비교할 값은 application이 도메인 enum의 `name()`으로 만들어 포트 인자로 넘긴다. `port.out`에 도메인 enum을 복제한 문자열 상수 클래스(`XxxCodes`)를 두지 않는다 — 복제본은 도메인 enum과 두 벌이 돼 일치 검사가 따로 필요하고, DAO가 쓰지 않는 상수마다 미사용 경고가 나 억제 어노테이션이 붙으며(`backend/docs/conventions/code-style.md`의 `@SuppressWarnings` 지양 규칙), "판매 완료 주문만 센다"·"탈퇴 회원 제외" 같은 **도메인 정책이 persistence에 박힌다.** 경위는 [결정 0029](../AGENTS.md#decision-0029).
 
 | 형태 | 언제 | 예 |
 |---|---|---|
@@ -325,7 +325,7 @@ com.tastyhouse.application/
 
 공유되는 것은 `domain`의 도메인 모델·write 포트·도메인 서비스와, 이 모듈 안에서 여러 앱이 함께 쓰는 `{Ctx}QueryPort` 계약이다(write 포트는 이 모듈의 `port/out/write/XxxLoadPort`·`XxxSavePort`, 공유 도메인 서비스는 `<ctx>/service/`에 있다). 그 시그니처를 바꿀 때는 소비 앱 전체를 함께 확인한다.
 
-**앱 간 타입명 충돌 시 `Management`/`Owner` 한정어**를 상시 적용한다 — `Result`·`QueryPort`뿐 아니라 `*UseCase`·`*Service`·`*Command`·협력 빈(`*Reader`·`*View`)까지가 대상이다(규칙 전문과 한정어 삽입 위치는 루트 `backend/CLAUDE.md` 참고). 동명 클래스 **182건의 일괄 개명은 챕터 02에서 완료**했다.
+**앱 간 타입명 충돌 시 `Management`/`Owner` 한정어**를 상시 적용한다 — `Result`·`QueryPort`뿐 아니라 `*UseCase`·`*Service`·`*Command`·협력 빈(`*Reader`·`*View`)까지가 대상이다(규칙 전문과 한정어 삽입 위치는 `backend/docs/conventions/ports-cqrs.md` 참고). 동명 클래스 **182건의 일괄 개명은 챕터 02에서 완료**했다.
 
 ### 읽기 계약을 이 모듈이 소유한다
 
@@ -542,7 +542,7 @@ reference 구현: `PaymentEventListenerTest`(협력자 mock + 조건 분기 3종
 
 **대상**: `backend/application-core/src/test/java/com/tastyhouse/application/architecture/LayerRulesTest.java` → `applicationShouldNotDependOnPersistenceTechnology`
 
-원문 취지: application 5모듈은 `org.springframework.dao..`·`org.springframework.orm..`·`org.springframework.data..`·`jakarta.persistence..`·`org.apache.ibatis..`·`org.mybatis..`에 의존하지 않는다. 도입 시점 위반은 `web-application`의 `ReservationCreateService`가 `DataIntegrityViolationException`을 catch하던 1건이었고, 어댑터가 `UniqueConstraintConflictException`(`application/shared/port/out/`)으로 번역하도록 바꿔 0건이 됐다. 같은 테스트의 두 번째 단정(try-catch 블록의 잡는 타입 검사)을 지우지 않는다 — ArchUnit 1.2.1은 catch 절 타입을 의존으로 기록하지 않아, 그 단정 없이는 도입 시점 위반(`catch (… | DataIntegrityViolationException e)`)도 통과했다(반증 probe로 확인). 패키지 목록은 `PERSISTENCE_TECHNOLOGY_PACKAGES` 상수 한 곳에 있고 두 단정이 함께 쓴다. 규칙에서 패키지를 빼지 않는다 — 빼면 어댑터를 MyBatis 등으로 바꿀 때 서비스까지 고쳐야 하는 결합이 조용히 되살아난다. 근거는 `backend/CLAUDE.md`의 "영속 포트 기술 중립 규칙" 절.
+원문 취지: application 5모듈은 `org.springframework.dao..`·`org.springframework.orm..`·`org.springframework.data..`·`jakarta.persistence..`·`org.apache.ibatis..`·`org.mybatis..`에 의존하지 않는다. 도입 시점 위반은 `web-application`의 `ReservationCreateService`가 `DataIntegrityViolationException`을 catch하던 1건이었고, 어댑터가 `UniqueConstraintConflictException`(`application/shared/port/out/`)으로 번역하도록 바꿔 0건이 됐다. 같은 테스트의 두 번째 단정(try-catch 블록의 잡는 타입 검사)을 지우지 않는다 — ArchUnit 1.2.1은 catch 절 타입을 의존으로 기록하지 않아, 그 단정 없이는 도입 시점 위반(`catch (… | DataIntegrityViolationException e)`)도 통과했다(반증 probe로 확인). 패키지 목록은 `PERSISTENCE_TECHNOLOGY_PACKAGES` 상수 한 곳에 있고 두 단정이 함께 쓴다. 규칙에서 패키지를 빼지 않는다 — 빼면 어댑터를 MyBatis 등으로 바꿀 때 서비스까지 고쳐야 하는 결합이 조용히 되살아난다. 근거는 `backend/docs/conventions/ports-cqrs.md`의 "영속 포트 기술 중립 규칙" 절.
 
 ### write 포트는 조회(LoadPort)와 변경(SavePort)으로 나눈다 — 이름과 메서드 접두어가 분류다 (2026-10-09 Load/Save 분리)
 
@@ -554,7 +554,7 @@ reference 구현: `PaymentEventListenerTest`(협력자 mock + 조건 분기 3종
 - **`*LoadPort`의 메서드는 `LOAD_PREFIXES`(`find`·`exists`·`count`·`filter`)로만 시작한다**(`loadPortsShouldOnlyQuery`). 상태를 바꾸는 메서드가 LoadPort에 들어오면 조회 서비스가 변경을 호출할 수 있게 된다.
 - **`*SavePort`의 메서드는 `SAVE_PREFIXES`(`save`·`delete`·`sync`·`bulk`·`expire`)로만 시작한다**(`savePortsShouldOnlyMutate`). 두 목록 모두 지금 포트가 실제로 쓰는 접두어만 담는다 — 미리 넓혀 두면 `getOrCreate…` 같은 변경 메서드가 LoadPort에 들어와도 통과하므로, 새 접두어는 필요해질 때 추가한다. **이름이 Save여도 삭제를 포함한다**(사용자 결정) — `DeletePort`를 따로 만들지 않는다. 조회 메서드가 SavePort에 들어오면 분리가 무의미해진다.
 - **`writePortsExist` 하한을 낮추지 않는다**(192 = 읽기+쓰기 85쌍 170 + 쓰기만 18 + 읽기만 4). 규칙이 대상을 잃고 공허하게 통과하는 것을 막는 앵커이며, 접미어를 바꾸면 대상이 0이 된다.
-- 어댑터 이름은 불변이다 — `{Ctx}PersistenceAdapter implements {Ctx}LoadPort, {Ctx}SavePort`(어댑터 1 : 포트 N). 규칙·네이밍 표는 `backend/CLAUDE.md`의 "아웃바운드 포트·어댑터 네이밍 규칙" 절.
+- 어댑터 이름은 불변이다 — `{Ctx}PersistenceAdapter implements {Ctx}LoadPort, {Ctx}SavePort`(어댑터 1 : 포트 N). 규칙·네이밍 표는 `backend/docs/conventions/ports-cqrs.md`의 "아웃바운드 포트·어댑터 네이밍 규칙" 절.
 
 ### 앱 모듈 경계 가드 — 마커를 되살리지 않고, 다른 앱 모듈을 클래스패스에 올리지 않는다 (앱 마커 제거)
 
@@ -627,7 +627,7 @@ testFixtures에는 두 패키지가 있다 — `com.tastyhouse.architecture`(`Ap
 - `{web,admin,ceo}-api/src/test/.../architecture/LayerRulesTest`
 - `batch-module/src/test/.../architecture/LayerRulesTest`
 
-- **검사 내용**: `port.in` 인터페이스 타입 필드는 이름이 `UseCase`로 끝나야 한다. 변수명이 타입을 따르게 하려는 것이다(backend/CLAUDE.md 포트·어댑터 네이밍 규칙).
+- **검사 내용**: `port.in` 인터페이스 타입 필드는 이름이 `UseCase`로 끝나야 한다. 변수명이 타입을 따르게 하려는 것이다(backend/docs/conventions/ports-cqrs.md 포트·어댑터 네이밍 규칙).
 - **도입 배경**: 도입 전에는 컨트롤러 69곳이 `MemberAuthCommandUseCase authCommandService`처럼 UseCase를 주입하면서 필드 이름은 `*Service`였다. 코드만 보면 구체 서비스를 주입한 것으로 읽혔다.
 - **공허 통과 방지**: 모듈별로 대상 필드 수의 하한을 단정한다(도입 시점 실측의 약 80%: application 15 · web 40 · admin 80 · ceo 80 · batch 5). 필드 타입 해석이 일부만 깨져도 공허 통과하지 않게 하려는 것이다. 필드가 크게 줄어드는 리팩터링을 하면 하한을 함께 조정한다.
 - **판정식은 5개 파일이 같아야 한다**: `isPortInInterface`와 테스트 본문은 모듈별 테스트에 복제돼 있다(공유 testFixtures를 두지 않는 관행). 판정식을 바꿀 때는 5곳을 함께 고친다.
@@ -685,7 +685,7 @@ testFixtures에는 두 패키지가 있다 — `com.tastyhouse.architecture`(`Ap
 
 **이 목록에 새 항목을 추가하지 않는다.**
 
-**이 규칙은 직접 주입만 본다.** 조회 유스케이스 서비스가 도메인 서비스·`@Component` 협력 빈을 거쳐 write 포트를 읽는 간접 경로는 걸리지 않는다. 그 경로의 허용 여부는 `backend/CLAUDE.md`의 "write 포트 잔류 판정 기준" 절 아래 "간접 경로 판정"이 정한다 — 도메인 계산·판정의 입력이면 허용하고, 계산 없이 화면으로 나가는 읽기면 `{Ctx}QueryPort`로 옮긴다. 그 기준으로 옮긴 4건(`ProductPriceQueryService`·`ProductExposureQueryService`·`ShopStorePriceVerificationQueryService`·`MemberMyGradeQueryService`)의 before/after도 그 절에 있다.
+**이 규칙은 직접 주입만 본다.** 조회 유스케이스 서비스가 도메인 서비스·`@Component` 협력 빈을 거쳐 write 포트를 읽는 간접 경로는 걸리지 않는다. 그 경로의 허용 여부는 `backend/docs/conventions/ports-cqrs.md`의 "write 포트 잔류 판정 기준" 절 아래 "간접 경로 판정"이 정한다 — 도메인 계산·판정의 입력이면 허용하고, 계산 없이 화면으로 나가는 읽기면 `{Ctx}QueryPort`로 옮긴다. 그 기준으로 옮긴 4건(`ProductPriceQueryService`·`ProductExposureQueryService`·`ShopStorePriceVerificationQueryService`·`MemberMyGradeQueryService`)의 before/after도 그 절에 있다.
 
 ### `commandRecordsShouldBeBoundaryTyped` carve-out 3건 — 느슨한 판을 batch에 적용하지 않는다
 
@@ -935,7 +935,7 @@ wither 3개가 빠져 **현재 13개**다 — `MenuReviewWritableItemResult#with
 
 **대상**: `backend/application-core/src/main/java/com/tastyhouse/application/payment/listener/PaymentEventListener.java` → `onPaymentCancelled` · `onPaymentCompleted` · `onSettlementRetryRequested`(공유 private 메서드 `settleCancellation` · `settleOnSiteEarn`), `backend/application-core/src/main/java/com/tastyhouse/application/payment/service/PaymentBenefitSettlementService.java`
 
-원본 전이(PG 환불이 끝난 결제 취소)를 리스너로 옮길 수 없어, **원본 트랜잭션이 결제 혜택 정산 행을 `PENDING`으로 넣고 이 리스너가 후처리 뒤 같은 트랜잭션에서 `COMPLETED`로 바꾼다**(규칙 일반형은 `backend/CLAUDE.md`의 "크로스 컨텍스트 후처리를 AFTER_COMMIT 리스너로 이관할 때의 규칙", 근거는 [결정 0076](../docs/domain/payment.md#decision-0076)).
+원본 전이(PG 환불이 끝난 결제 취소)를 리스너로 옮길 수 없어, **원본 트랜잭션이 결제 혜택 정산 행을 `PENDING`으로 넣고 이 리스너가 후처리 뒤 같은 트랜잭션에서 `COMPLETED`로 바꾼다**(규칙 일반형은 `backend/docs/conventions/domain-model.md`의 "크로스 컨텍스트 후처리를 AFTER_COMMIT 리스너로 이관할 때의 규칙", 근거는 [결정 0076](../docs/domain/payment.md#decision-0076)).
 
 - **쿠폰·포인트 호출은 리스너 한 곳에만 둔다.** `..listener..` 패키지는 `ServiceContextBoundaryTest` 대상이 아니라 크로스 컨텍스트 조립이 허용되는 자리다. `PaymentBenefitSettlementService`는 payment 포트·모델만 쓰고 다른 컨텍스트를 참조하지 않는다 — **`SEALED_VIOLATIONS`·`EXCLUDED_COLLABORATORS`에 추가하지 않는다.** batch 재처리 경로도 별도 조립 없이 재처리 이벤트로 같은 `settleCancellation`·`settleOnSiteEarn`을 탄다.
 - **완료 전이를 후처리 앞으로 옮기지 않는다.** 쿠폰·포인트 중 하나라도 예외가 나면 완료 전이에 도달하지 못하고 리스너 트랜잭션 전체가 롤백돼 정산 행이 `PENDING`에 남는다. 전이를 앞에 두면 "완료로 표시됐는데 후처리는 안 된" 건이 생긴다.
@@ -1152,7 +1152,7 @@ wither 3개가 빠져 **현재 13개**다 — `MenuReviewWritableItemResult#with
 
 목록에 FQN을 추가할 때는 이 표에 사유 행을 함께 추가하고, 참조가 사라져 좁혔으면 두 곳에서 함께 지운다.
 
-새 UseCase 구현 서비스·협력 서비스·리스너·`@Configuration`은 `public` 없이 만든다. 근거와 전체 범주는 `backend/CLAUDE.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
+새 UseCase 구현 서비스·협력 서비스·리스너·`@Configuration`은 `public` 없이 만든다. 근거와 전체 범주는 `backend/docs/conventions/code-style.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
 
 ### 관리자 취소 행위자는 admin 경로에서만 만든다
 
@@ -1699,7 +1699,7 @@ application 모듈의 어떤 클래스도 `@ComponentScan`(직접·메타)이나
 · `backend/application-core/src/main/java/com/tastyhouse/application/shared/error/ErrorDescriptor.java`
 · 가드: `backend/application-core/src/test/java/com/tastyhouse/application/shared/error/ErrorResponsesTest.java`
 
-표현 계층(web-api·api-common-module의 `GlobalExceptionHandler`, security-module의 필터 단계 핸들러)이 `com.tastyhouse.domain.exception`을 보지 않고도 에러 응답을 만들게 하는 번역점이다(덩어리 01). 규칙 본문은 `backend/CLAUDE.md` "예외·에러코드 소유 규칙".
+표현 계층(web-api·api-common-module의 `GlobalExceptionHandler`, security-module의 필터 단계 핸들러)이 `com.tastyhouse.domain.exception`을 보지 않고도 에러 응답을 만들게 하는 번역점이다(덩어리 01). 규칙 본문은 `backend/docs/conventions/errors.md` "예외·에러코드 소유 규칙".
 
 - **최상위 예외만 본다 — `getCause()`를 따라가지 않는다.** `resolve`는 넘겨받은 예외 자체가 `BusinessException`(하위 타입 `ResourceNotFoundException` 등 포함)일 때만 `ErrorDescriptor(status, code, message)`를 돌려주고, 그 밖은 `Optional.empty()`다(`message`는 `getMessage()`). 삭제된 전용 `@ExceptionHandler(BusinessException.class)`도 최상위 타입으로만 매칭했으므로 이것이 기존 동작과 같은 의미다. cause를 따라가면 **오늘 500으로 응답되는, 다른 예외에 감싸인 `BusinessException`이 조용히 4xx로 바뀐다** — wire 계약 변경이다. "더 친절하게" 만들려고 cause 탐색을 넣지 않는다.
 - **빈이 아니라 정적 유틸이다.** 빈으로 만들면 application 계층 스캔은 앱 부트스트랩의 중첩 `ApplicationLayerScanConfig`가 하므로, api-common의 `ratelimit/ApiCommonRateLimitConfigTest`처럼 앱 부트스트랩 없이 뜨는 컨텍스트에서는 빈을 찾지 못해 실패한다. 상태 없는 순수 번역이라 빈일 이유도 없다(`ProblemDetails`가 static인 것과 같은 판단).
@@ -1729,7 +1729,7 @@ application 모듈의 어떤 클래스도 `@ComponentScan`(직접·메타)이나
 
 **`ErrorCatalogConventionTest`가 검사하는 것과 봉인 집합** — 전역 code 유일성(봉인: `AUTH_REQUIRED` 미러 1건), `name == code`(봉인: `*_VERIFICATION_CODE_*` 6건 — `SMS_`/`MAIL_` × `NOT_FOUND`·`EXPIRED`·`MISMATCH`), `*_NOT_FOUND → 404`(봉인 4건: `SMS_VERIFICATION_CODE_NOT_FOUND`·`MAIL_VERIFICATION_CODE_NOT_FOUND`·`REFERRAL_REFERRER_NOT_FOUND`·`FOLLOW_NOT_FOUND`), HTTP 상태 400~599, 메시지 비공백, 계층 계약(각 enum이 자기 계층 예외로만 던져지는 구조). 봉인 사유는 프론트가 분기하는 wire 계약이라 지금 고치면 클라이언트가 깨지는 것이다 — `backend/domain/AGENTS.md`의 같은 이름 봉인 항목 참고. **봉인 집합에 새 항목을 추가하지 않는다.** 노후 감지 짝 테스트(`whitelistIsNotStale`)가 고쳐진 봉인을 알려준다.
 
-**`ErrorCatalogSnapshotTest`** — 7개 카탈로그의 `(code, status, message)` 합집합이 스냅샷 `error-catalog-before.tsv`(445행)에서 삭제한 23개를 뺀 **422건**과 같음을 단정한다. 분할이 wire 계약을 바꾸지 않았다는 증거다. **스냅샷 파일을 갱신해 테스트를 맞추지 않는다** — 기존 코드의 코드·상태·메시지를 바꾸면 이 테스트가 실패해야 정상이다. 의도한 wire 변경이라면 그 사실을 문서에 먼저 적는다. **신규 에러코드는 additive라 wire 계약을 깨지 않으므로** 다음 절차로 추가한다 — (1) 소유 카탈로그 enum에 상수 추가, (2) tsv에 `NAME\tstatus\tCODE\tmessage` 한 행 추가, (3) `hasSize`를 1 올림, (4) `backend/CLAUDE.md`의 "예외·에러코드 소유 규칙" 절과 이 문서 위 표의 개수 표기를 함께 갱신. ([결정 0056](#decision-0056)) `application`의 build.gradle에 `testImplementation project(':api-common-module')`가 추가됐다(`ApiErrorCode`를 검사하기 위함).
+**`ErrorCatalogSnapshotTest`** — 7개 카탈로그의 `(code, status, message)` 합집합이 스냅샷 `error-catalog-before.tsv`(445행)에서 삭제한 23개를 뺀 **422건**과 같음을 단정한다. 분할이 wire 계약을 바꾸지 않았다는 증거다. **스냅샷 파일을 갱신해 테스트를 맞추지 않는다** — 기존 코드의 코드·상태·메시지를 바꾸면 이 테스트가 실패해야 정상이다. 의도한 wire 변경이라면 그 사실을 문서에 먼저 적는다. **신규 에러코드는 additive라 wire 계약을 깨지 않으므로** 다음 절차로 추가한다 — (1) 소유 카탈로그 enum에 상수 추가, (2) tsv에 `NAME\tstatus\tCODE\tmessage` 한 행 추가, (3) `hasSize`를 1 올림, (4) `backend/docs/conventions/errors.md`의 "예외·에러코드 소유 규칙" 절과 이 문서 위 표의 개수 표기를 함께 갱신. ([결정 0056](#decision-0056)) `application`의 build.gradle에 `testImplementation project(':api-common-module')`가 추가됐다(`ApiErrorCode`를 검사하기 위함).
 
 ### 03a로 domain에서 옮겨 온 설계 근거 (도메인 서비스)
 
@@ -2330,7 +2330,7 @@ UseCase를 구현한 클래스는 application 안에서도 구체 타입으로 �
 - 규칙 수는 application `LayerRulesTest` 26 → 28, `{web,admin,ceo}-api` `LayerRulesTest` 각 14 → 13이 됐습니다. 신설 1:1 규칙 4개는 대상 하한 582를 스스로 단정하고 각각 반증 probe로 실패를 확인했습니다.
 - `moduleUseCaseCounts`는 web ≥187 · admin ≥207 · ceo ≥188(batch =7 · core =0 불변)이 됐습니다. ceo는 서비스 88개가 유스케이스 서비스 188개(명령 120 · 조회 68)가 됐습니다.
 - 컨트롤러 분할 기준의 "남은 긴장"이 해소됐습니다. web `MemberScreenUseCase`·`MemberAuthCommandUseCase`는 사라졌고(예: `MemberLoginUseCase`·`MemberVerifiedPasswordUpdateUseCase`), admin `ShopManagementQueryUseCase`는 per-operation 조회 포트 17개(예: `ShopListManagementQueryUseCase`·`ShopDetailManagementQueryUseCase`)로 나뉘었습니다.
-- `backend/CLAUDE.md` import 순서 예시의 `BannerCommandUseCase`는 분리 전 이름이지만 정렬 예시로서 그대로 둡니다(지금은 `BannerCreateUseCase` 등).
+- `backend/docs/conventions/code-style.md` import 순서 예시의 `BannerCommandUseCase`는 분리 전 이름이지만 정렬 예시로서 그대로 둡니다(지금은 `BannerCreateUseCase` 등).
 - split package(`com.tastyhouse.application.<ctx>.service`를 세 앱이 나눠 씀) 때문에 앱별 작업은 병렬이 아니라 순차로 진행했습니다.
 
 <a id="decision-0046"></a>
@@ -2529,10 +2529,10 @@ write 포트 예시는 분리 전 단일 포트 하나였습니다. 분리 후 �
 
 신규 상수 추가 절차:
 
-1. 소유 카탈로그 enum에 상수를 추가한다(배치는 `backend/CLAUDE.md`의 예외·에러코드 소유 규칙).
+1. 소유 카탈로그 enum에 상수를 추가한다(배치는 `backend/docs/conventions/errors.md`의 예외·에러코드 소유 규칙).
 2. tsv에 `NAME⇥status⇥CODE⇥message` 한 행을 추가한다(⇥ = 탭).
 3. `ErrorCatalogSnapshotTest`의 `hasSize`를 1 올린다.
-4. `backend/CLAUDE.md`와 `backend/application-core/AGENTS.md`의 카탈로그 개수 표기를 함께 갱신한다.
+4. `backend/docs/conventions/errors.md`와 `backend/application-core/AGENTS.md`의 카탈로그 개수 표기를 함께 갱신한다.
 
 #### 근거
 
@@ -2582,4 +2582,4 @@ write 포트 예시는 분리 전 단일 포트 하나였습니다. 분리 후 �
 #### 결과·감수한 손실
 
 - 의도한 삭제인지는 리뷰가 판단합니다. 하한을 내리는 diff에는 삭제한 유스케이스 목록이 함께 있어야 합니다.
-- 하한 수치가 `backend/CLAUDE.md`와 `backend/application-core/AGENTS.md`에 여러 번 적혀 있어 함께 고쳐야 합니다.
+- 하한 수치가 `backend/docs/conventions/modules.md`·`backend/docs/conventions/ports-cqrs.md`와 `backend/application-core/AGENTS.md`에 여러 번 적혀 있어 함께 고쳐야 합니다.

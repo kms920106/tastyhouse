@@ -188,9 +188,9 @@ domain에는 25개 바운디드 컨텍스트가 한 모듈에 공존한다. 컨�
 → `importsFollowConvention` · `TOP_SEGMENT_RANK` · `PRESENTATION_SHARED_SEGMENTS` · `MINIMUM_SCANNED_FILES`
 짝 설정: `backend/domain/build.gradle` → `tasks.named('test')`의 `importOrderSources` 입력
 
-backend 전체 `*.java`를 **소스 파일로** 읽어(`build`·`bin`·`.gradle` 제외) import 블록이 `backend/CLAUDE.md` "코딩 스타일 (import 순서)" 규칙대로인지 검사한다. 클래스패스가 아니라 소스를 읽는 이유는 import 순서가 바이트코드에 남지 않기 때문이다.
+backend 전체 `*.java`를 **소스 파일로** 읽어(`build`·`bin`·`.gradle` 제외) import 블록이 `backend/docs/conventions/code-style.md` "코딩 스타일 (import 순서)" 규칙대로인지 검사한다. 클래스패스가 아니라 소스를 읽는 이유는 import 순서가 바이트코드에 남지 않기 때문이다.
 
-- **순위 표는 두 곳에 있다** — `backend/CLAUDE.md`의 표와 이 테스트의 `TOP_SEGMENT_RANK`·`PRESENTATION_SHARED_SEGMENTS`. **표를 바꾸면 두 곳을 함께 바꾼다.**
+- **순위 표는 두 곳에 있다** — `backend/docs/conventions/code-style.md`의 표와 이 테스트의 `TOP_SEGMENT_RANK`·`PRESENTATION_SHARED_SEGMENTS`. **표를 바꾸면 두 곳을 함께 바꾼다.**
 - **3순위(driven 어댑터)는 `infrastructure` 하나다.** infrastructure 모듈의 패키지는 전부 `com.tastyhouse.infrastructure.{모듈}` 아래에 있으므로 `TOP_SEGMENT_RANK`에 `external`·`restclient` 같은 다른 세그먼트를 두지 않는다 — 그런 세그먼트가 생기면 아래 규칙대로 실패한다.
 - **표에 없는 최상위 세그먼트는 실패시킨다.** 새 모듈이 생겼는데 순위가 정해지지 않은 상태를 드러내기 위해서다. 테스트를 느슨하게 바꾸지 말고 순위를 정해 두 곳에 추가한다.
 - **`MINIMUM_SCANNED_FILES`(3000) 단정을 지우지 않는다.** backend 루트(`settings.gradle`이 있는 디렉터리)를 잘못 찾아 0개를 스캔하고 공허하게 통과하는 것을 막는다(`allowEmptyShould(true)` 금지와 같은 취지).
@@ -203,7 +203,7 @@ backend 전체 `*.java`를 **소스 파일로** 읽어(`build`·`bin`·`.gradle`
 → `typeBodiesStartWithSingleBlankLine` · `violatingLines` · `typeBodyBraces` · `isViolation` · `MINIMUM_SCANNED_FILES`
 짝 설정: `backend/domain/build.gradle` → `tasks.named('test')`의 `importOrderSources` 입력 (이름은 import 가드 때 지었지만 `:domain:test` 태스크 전체의 입력이라 이 가드도 보호한다)
 
-backend 전체 `*.java`를 소스 파일로 읽어(`build`·`bin`·`.gradle` 제외) 타입 본문 여는 중괄호 다음 줄이 빈 줄 정확히 1개인지 검사한다. 규칙과 제외 대상은 `backend/CLAUDE.md` "타입 본문 첫 줄 빈 줄 규칙" 절이 정본이다.
+backend 전체 `*.java`를 소스 파일로 읽어(`build`·`bin`·`.gradle` 제외) 타입 본문 여는 중괄호 다음 줄이 빈 줄 정확히 1개인지 검사한다. 규칙과 제외 대상은 `backend/docs/conventions/code-style.md` "타입 본문 첫 줄 빈 줄 규칙" 절이 정본이다.
 
 - **판정을 정규식 한 줄로 단순화하지 않는다.** 단순 매칭은 `public void record(...)` 메서드, `(record, markers) -> {` 람다, `for (JavaClass record : ...)` 반복문을 타입으로 오인해 메서드·람다 본문에 빈 줄을 요구한다(도입 당시 실측 오탐 5건 — `ShopRequestIndexRecorder` 등). 그래서 스캐너는 ① 리터럴·텍스트 블록·주석을 건너뛰고 ② 키워드를 완전한 식별자로만 인정하며(직전 토큰 `.` 제외) ③ 바로 다음 토큰이 식별자(타입 이름)일 때만 선언으로 보고 ④ 괄호·제네릭 깊이가 음수가 되거나 `;`를 만나면 판정을 취소한다.
 - **반증 테스트 7개를 지우지 않는다.** 위 오탐 사례와 `@Target({...})`·`sealed … permits`·`>>>` 제네릭·텍스트 블록·`'{'` 문자 리터럴이 각각 단정돼 있다. 스캐너를 고치면 이 테스트가 먼저 깨져야 한다.

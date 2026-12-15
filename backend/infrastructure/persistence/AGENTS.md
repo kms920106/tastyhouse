@@ -57,11 +57,11 @@ backend/infrastructure/persistence/
 ## 왜 드라이버·datasource는 mysql 모듈에 두나
 
 - **JPA·MyBatis가 같은 DataSource를 쓴다.** web-api·admin-api에서는 JPA(`infrastructure:jpa`)와 MyBatis(`infrastructure:mybatis`)가 같은 커넥션 풀을 공유하고, `JpaTransactionManager` 하나가 두 기술을 같은 트랜잭션으로 묶는다. 드라이버·접속 정보는 어느 한 구현 모듈의 것이 아니므로, 두 구현 아래의 DB 연결 코어 `infrastructure:mysql`이 갖는다. 이 모듈이 mysql을 조립하므로 web-api·admin-api의 MyBatis도 같은 풀을 받는다.
-- **이 모듈은 구현 선택 스위치를 갖지 않는다.** 같은 포트의 구현 선택은 설정이 아니라 코드(JPA 어댑터의 `@Primary`)가 한다 — 컨텍스트마다 설정 키·메타데이터·조건 애노테이션·조건 테스트를 반복하지 않기 위해서다([결정 0052](#decision-0052)). 규칙은 `backend/CLAUDE.md`의 "영속 포트 기술 중립 규칙", 현재 사례(notice 쓰기·조회)는 `../jpa/AGENTS.md`의 "notice 쓰기·조회 — JPA 구현과 MyBatis 구현의 공존"과 `../mybatis/AGENTS.md`에 있다.
+- **이 모듈은 구현 선택 스위치를 갖지 않는다.** 같은 포트의 구현 선택은 설정이 아니라 코드(JPA 어댑터의 `@Primary`)가 한다 — 컨텍스트마다 설정 키·메타데이터·조건 애노테이션·조건 테스트를 반복하지 않기 위해서다([결정 0052](#decision-0052)). 규칙은 `backend/docs/conventions/ports-cqrs.md`의 "영속 포트 기술 중립 규칙", 현재 사례(notice 쓰기·조회)는 `../jpa/AGENTS.md`의 "notice 쓰기·조회 — JPA 구현과 MyBatis 구현의 공존"과 `../mybatis/AGENTS.md`에 있다.
 
 ## mybatis는 조립하지 않는다
 
-이 모듈은 `infrastructure:jpa`·`infrastructure:mysql`만 `runtimeOnly`로 싣는다. `infrastructure:mybatis`는 **web-api·admin-api가 직접** `runtimeOnly`로 의존한다(각 앱 `application.yml`에 `classpath:application-mybatis.yml` import도 함께). MyBatis 자동 설정(`mybatis-spring-boot-starter`·`@MapperScan`·XML 파싱)은 필요한 앱(notice를 쓰는 web-api·admin-api)에서만 켜져야 하기 때문이다. 이 모듈에 mybatis를 넣으면 4앱 전부(ceo·batch 포함)의 클래스패스에 실려 그 판단이 무너진다("클래스패스 존재 = 활성화" — `backend/CLAUDE.md`).
+이 모듈은 `infrastructure:jpa`·`infrastructure:mysql`만 `runtimeOnly`로 싣는다. `infrastructure:mybatis`는 **web-api·admin-api가 직접** `runtimeOnly`로 의존한다(각 앱 `application.yml`에 `classpath:application-mybatis.yml` import도 함께). MyBatis 자동 설정(`mybatis-spring-boot-starter`·`@MapperScan`·XML 파싱)은 필요한 앱(notice를 쓰는 web-api·admin-api)에서만 켜져야 하기 때문이다. 이 모듈에 mybatis를 넣으면 4앱 전부(ceo·batch 포함)의 클래스패스에 실려 그 판단이 무너진다("클래스패스 존재 = 활성화" — `backend/docs/conventions/modules.md`).
 
 ## 구현 모듈을 바꾸거나 추가하는 절차
 
@@ -72,7 +72,7 @@ backend/infrastructure/persistence/
 
 DB 연결 코어(mysql)를 다른 DB로 바꿀 때도 같은 쌍이다 — `runtimeOnly project(':infrastructure:mysql')`과 `classpath:application-mysql.yml`을 함께 바꾼다.
 
-같은 포트를 새 구현도 구현한다면 이 yml은 고치지 않는다. 두 구현 모두 포트를 `implements`하고 쓰는 쪽에만 `@Primary`를 붙인다(`backend/CLAUDE.md`의 "영속 포트 기술 중립 규칙"). 특정 앱에서만 켜야 하는 구현(mybatis처럼)은 여기가 아니라 그 앱의 `build.gradle`·`application.yml`에 둔다.
+같은 포트를 새 구현도 구현한다면 이 yml은 고치지 않는다. 두 구현 모두 포트를 `implements`하고 쓰는 쪽에만 `@Primary`를 붙인다(`backend/docs/conventions/ports-cqrs.md`의 "영속 포트 기술 중립 규칙"). 특정 앱에서만 켜야 하는 구현(mybatis처럼)은 여기가 아니라 그 앱의 `build.gradle`·`application.yml`에 둔다.
 
 ## 가드
 

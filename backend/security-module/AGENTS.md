@@ -54,7 +54,7 @@
 
 서블릿-프리 타입(`JwtTokenProvider`·`JwtPrincipal`·`JwtPrincipalFactory`·`JwtProperties`·`TokenType`, 토큰 저장소 포트 3종(`RefreshTokenRepository`·`BlacklistRepository`·`SocialTempTokenRepository`))을 신설 모듈 `security-core`로 옮기고, `application`은 `security-module` 대신 `security-core`만 의존하도록 교체했다(batch 유스케이스는 원래 security 의존이 없어 대상 아님). `{web,admin,ceo}-api`는 기존대로 이 모듈(`security-module`)을 의존하며 `security-core`를 전이로 수신한다.
 
-자바 패키지(`com.tastyhouse.security..`)는 두 모듈 모두 그대로 쓴다(split package — 모듈 재편 선례와 동일). 상세는 `security-core/AGENTS.md`와 루트 [CLAUDE.md 모듈 지도](../CLAUDE.md#모듈-지도-모듈-재편-완료--application-모듈-통합--external-분리--앱-모듈-재분리) 참고.
+자바 패키지(`com.tastyhouse.security..`)는 두 모듈 모두 그대로 쓴다(split package — 모듈 재편 선례와 동일). 상세는 `security-core/AGENTS.md`와 루트 [CLAUDE.md 모듈 지도](../docs/conventions/modules.md#모듈-지도-모듈-재편-완료--application-모듈-통합--external-분리--앱-모듈-재분리) 참고.
 
 ## Redis 위임 (챕터 05)
 
@@ -117,7 +117,7 @@
 
 **대상**: `backend/security-module/src/test/java/com/tastyhouse/security/architecture/LayerRulesTest.java` → `configurationsShouldNotBePublic`
 
-`SecurityModuleConfig`를 package-private으로 좁혔다(앱 `ModuleScanConfig`의 문자열 스캔으로만 등록). 가드는 이 모듈의 `@Configuration` 전부에 `public`을 금지한다. **public으로 남는 것**: `CurrentUser`, `jwt/*` — 각 앱 `SecurityConfig`·컨트롤러가 다른 모듈에서 주입·참조한다. 근거와 전체 범주는 `backend/CLAUDE.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
+`SecurityModuleConfig`를 package-private으로 좁혔다(앱 `ModuleScanConfig`의 문자열 스캔으로만 등록). 가드는 이 모듈의 `@Configuration` 전부에 `public`을 금지한다. **public으로 남는 것**: `CurrentUser`, `jwt/*` — 각 앱 `SecurityConfig`·컨트롤러가 다른 모듈에서 주입·참조한다. 근거와 전체 범주는 `backend/docs/conventions/code-style.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
 
 ## 코드 주석에서 이관된 설계 근거
 

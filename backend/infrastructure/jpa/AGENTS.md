@@ -106,7 +106,7 @@ com.tastyhouse.infrastructure.jpa/
     - `coupon/persistence/MemberCouponPersistenceAdapter#findByIdForUpdate` — 호출부 `application-core`의 `CouponIssueService#useCoupon`(주문 생성)·`#restoreCoupon`(혜택 반환). 판정 값(`is_used`)을 락 로드 자체가 읽는 경우다. 같은 쿠폰으로 동시에 들어온 주문 두 건 중 뒤 건은 앞 건의 커밋을 기다렸다가 사용 완료를 보고 `COUPON_NOT_AVAILABLE`로 거절된다. 일반 `findById`는 없다 — 쓰기 경로 호출부가 이 둘뿐이라 함께 바꿨다. **없는 id를 잠금 조회하면 InnoDB가 그 자리의 gap(또는 supremum)을 잠가, 트랜잭션이 끝날 때까지 `MEMBER_COUPON`의 새 INSERT(`issueCoupon`)가 기다릴 수 있다.** 결제의 `findByOrderIdForUpdate`처럼 id를 먼저 스칼라로 찾는 두 단계로 만들지 않고 감수했다 — 없는 id는 `useCoupon`에서 곧바로 `MEMBER_COUPON_NOT_FOUND`로 롤백되고, `restoreCoupon`은 삭제되지 않는 회원 쿠폰을 주문이 가리키는 경우라 실제로는 거의 없으며, 생기더라도 교착이 아니라 짧은 대기다. 가드는 셋이다. `MemberCouponPersistenceAdapterTest`가 `setLockMode(PESSIMISTIC_WRITE)` 호출을, `CouponIssueServiceTest`가 두 메서드의 잠금 조회 사용을, `MemberCouponConcurrencyIntegrationTest`가 실제 MySQL의 대기·행 단위 잠금을 검사한다([결정 0070](../../../docs/domain/order.md#decision-0070)).
     - `point/persistence/PointPersistenceAdapter#findByMemberIdForUpdate` — 호출부 `application-core`의 `PointLedgerService`. 주문 경로 `OrderPlacementService#place`는 상품을 먼저 일반 조회하고 회원 쿠폰을 잠금 조회한 뒤 포인트를 잠그는 두 번째 경우다. 적립 `PointLedgerService#earnPoints`는 `PointPersistenceAdapter#saveIfAbsent`로 행을 보장한 뒤 잠그는 "없으면 만든다" 경우다. 가드는 셋이다. `PointPersistenceAdapterTest`가 `setLockMode(PESSIMISTIC_WRITE)` 호출을 검사하고(이 호출을 떼면 잔액 lost update가 재발한다), `PointLedgerServiceTest`가 각 경로의 로드 순서를 검사하며, `PointConcurrencyIntegrationTest`가 실제 MySQL에서 동시성을 검사한다. ([결정 0058](../../../docs/domain/point.md#decision-0058))
 - **`getReferenceById`/`getOne` 사용 시 주의**: 이 프로젝트는 현재 두 메서드를 어디서도 쓰지 않는다. 쓰게 되면 lazy proxy 접근 시 `jakarta.persistence.EntityNotFoundException`(`com.tastyhouse.application.shared.exception.ResourceNotFoundException`과 무관한 JPA 예외)이 던져질 수 있는데, `GlobalExceptionHandler`는 `BusinessException` 계층만 처리하므로 이 예외는 `Exception` 핸들러에 잡혀 404가 아닌 500이 된다. 사용한다면 호출부에서 반드시 도메인 예외로 번역할 것.
-- **엔티티 enum 컬럼은 `String` 필드 + `@Column(length = n, columnDefinition = "VARCHAR(n)")`이다**(`@Enumerated` 0건). 저장값은 **상수명 문자열**이고, 강등(`name()`)·승격(`valueOf`)은 이 모듈의 `XxxMapper`가 한다 — 선언 순서가 아니라 이름을 저장해야 상수 추가·재배열이 기존 데이터 의미를 바꾸지 않는다(ORDINAL 금지와 같은 취지). **엔티티 필드를 enum으로 바꾸지 않는다** — 조회 DAO 31개 파일·193곳이 `String` 컬럼을 투영하고, 바꾸면 `Projections.constructor`가 런타임에만 깨진다. 필드가 `String`이라 Hibernate는 `VARCHAR`를 기대하므로 `columnDefinition`은 validate 통과에 필수가 아니지만, `n`이 `schema.sql` 길이의 문서이고 누군가 필드를 enum으로 바꾸면 즉시 Hibernate 6 `MySQLDialect`의 네이티브 `ENUM` 기대 장애가 재발하므로 **떼지 않는다**. DAO에서 enum 상수와 비교할 때는 리터럴도 복제 상수도 쓰지 않고, **비교값을 포트 인자로 받는다**(`application-core/AGENTS.md` "enum 비교값 전달 규칙"). 조회 DAO에는 enum 어휘가 없다. write 어댑터 `XxxPersistenceAdapter`은 도메인 enum을 `name()`으로 풀어 쓴다(예: `ReservationPersistenceAdapter`의 `ReservationStatus.blockingStatuses()`). DDL은 `VARCHAR(n)` + 허용값 주석. 상세는 `backend/CLAUDE.md` "enum ↔ DB 컬럼 매핑 규칙".
+- **엔티티 enum 컬럼은 `String` 필드 + `@Column(length = n, columnDefinition = "VARCHAR(n)")`이다**(`@Enumerated` 0건). 저장값은 **상수명 문자열**이고, 강등(`name()`)·승격(`valueOf`)은 이 모듈의 `XxxMapper`가 한다 — 선언 순서가 아니라 이름을 저장해야 상수 추가·재배열이 기존 데이터 의미를 바꾸지 않는다(ORDINAL 금지와 같은 취지). **엔티티 필드를 enum으로 바꾸지 않는다** — 조회 DAO 31개 파일·193곳이 `String` 컬럼을 투영하고, 바꾸면 `Projections.constructor`가 런타임에만 깨진다. 필드가 `String`이라 Hibernate는 `VARCHAR`를 기대하므로 `columnDefinition`은 validate 통과에 필수가 아니지만, `n`이 `schema.sql` 길이의 문서이고 누군가 필드를 enum으로 바꾸면 즉시 Hibernate 6 `MySQLDialect`의 네이티브 `ENUM` 기대 장애가 재발하므로 **떼지 않는다**. DAO에서 enum 상수와 비교할 때는 리터럴도 복제 상수도 쓰지 않고, **비교값을 포트 인자로 받는다**(`application-core/AGENTS.md` "enum 비교값 전달 규칙"). 조회 DAO에는 enum 어휘가 없다. write 어댑터 `XxxPersistenceAdapter`은 도메인 enum을 `name()`으로 풀어 쓴다(예: `ReservationPersistenceAdapter`의 `ReservationStatus.blockingStatuses()`). DDL은 `VARCHAR(n)` + 허용값 주석. 상세는 `backend/docs/conventions/persistence.md` "enum ↔ DB 컬럼 매핑 규칙".
 - **이 모듈에는 도메인 서비스 빈 등록이 없다**(`*DomainConfig.java` 0개). 포트를 주입받는 도메인 서비스는 `application/<ctx>/service/`에 살고 `@Service`로 코어 `application-core` 또는 `{앱}-application` 모듈에서 스캔된다. domain의 순수 계산기·정책처럼 애노테이션을 달 수 없는 빈은 `application-core`의 `shared/config/SharedBeanConfig`가 `@Bean`으로 등록한다 — 그 외에 이벤트 발행기 `domainEventPublisher`(`SpringDomainEventPublisher`)와 금칙어 캐시 데코레이터를 감싼 `prohibitedWordValidator`도 이 클래스가 등록한다. 서비스 연결 어댑터(`ShopRequestIndexSyncAdapter`·`ReplyPhraseProhibitedWordValidatorAdapter`)·금칙어 캐시 데코레이터 `CachingProhibitedWordLoadPort`·발행 구현 `SpringDomainEventPublisher`도 이 모듈에 두지 않는다 — 두면 이 모듈이 `application`의 `port.out` 밖 타입(서비스·`shared/event`)을 봐야 해 `LayerRulesTest#shouldNotDependOnApiModules`에 걸린다. **새 도메인 서비스를 만들 때 이 모듈에 설정 클래스를 만들지 않는다.** ([결정 0036](../../AGENTS.md#decision-0036))
   - **`@ConditionalOnBean(MailSenderPort.class)` 같은 조건부 등록으로 이 모듈에 서비스 빈을 두는 대안은 채택하지 않는다.** 사용자 `@Configuration` 사이의 등록 순서에 결과가 좌우돼 **조용히 빈이 빠진다** — 부팅은 성공하고 그 기능만 동작하지 않으므로 발견이 늦다. 포트 구현이 일부 앱에만 있는 서비스는 그 앱의 `{앱}-application` 모듈에 둔다.
   - **모듈 진입점인 `JpaModuleConfig`는 모듈 루트에 그대로 둔다** — `basePackageClasses`로 JPA 스캔 범위를 정하므로 옮기면 범위가 어긋난다.
@@ -119,7 +119,7 @@ reference 구현: `banner` 도메인(구현 1개 기본형) — write 어댑터 
 표현 목적 조회(목록·검색·페이징·상세)는 write 포트(`XxxLoadPort`·`XxxSavePort`)가 아니라 이 패키지의 `{도메인}QueryAdapter`(`@Repository`)가 담당한다. **Result·SearchCondition·`{Ctx}QueryPort` 인터페이스는 이 패키지가 아니라 `com.tastyhouse.application.<ctx>.port.out`(소유 모듈은 `application-core`)이 소유**하고, `XxxQueryAdapter`는 그 포트를 `implements`한다. DAO는 같은 모듈의 `JPAQueryFactory`와 `QXxxJpaEntity`로 JPA 엔티티에서 Result record로 `Projections.constructor(XxxResult.class, ...)`로 **직접 투영**한다(도메인 모델을 거치지 않음, `@QueryProjection`은 더 이상 쓰지 않음). 반환 페이징 타입은 `application`의 `com.tastyhouse.application.shared.port.out.page.PageResult`, 페이징 입력은 같은 패키지의 `PageQuery`다.
 
 - **도메인당 DAO 1개, 소비자별 메서드 분리**: admin용/web용/ceo용 메서드를 한 DAO에 둔다. 메서드명에 admin 마커를 붙이지 않고 순수 동작명을 쓴다(`findAllNotices`=비노출 포함 전체 / `findVisibleNotices`=노출분만). 대형 도메인(`shop` 등, 대략 400줄 초과)만 용도별 DAO 분리를 허용한다.
-- **DAO 1개 : 포트 N개 (챕터 04)**: 계약 쪽은 DAO와 달리 **소비 앱별로 갈린다**. 한 DAO의 public 표면에 여러 앱의 조회가 섞여 있으면 [소비자별 분할 규칙](../../CLAUDE.md#조회-포트-소비자별-분할-규칙-포트명은-반환-result-계열을-승계--챕터-04)에 따라 포트를 쪼개고 **DAO가 그것을 전부 `implements`** 한다(예: `ShopQueryAdapter implements ShopQueryPort, ShopBasicInfoQueryPort, ShopManagementQueryPort, ShopOwnerQueryPort`). **DAO 본문은 이 분할로 바뀌지 않는다** — 늘어나는 것은 `implements` 목록뿐이고, `@Override` 개수는 분할 전후가 같아야 한다.
+- **DAO 1개 : 포트 N개 (챕터 04)**: 계약 쪽은 DAO와 달리 **소비 앱별로 갈린다**. 한 DAO의 public 표면에 여러 앱의 조회가 섞여 있으면 [소비자별 분할 규칙](../../docs/conventions/ports-cqrs.md#조회-포트-소비자별-분할-규칙-포트명은-반환-result-계열을-승계--챕터-04)에 따라 포트를 쪼개고 **DAO가 그것을 전부 `implements`** 한다(예: `ShopQueryAdapter implements ShopQueryPort, ShopBasicInfoQueryPort, ShopManagementQueryPort, ShopOwnerQueryPort`). **DAO 본문은 이 분할로 바뀌지 않는다** — 늘어나는 것은 `implements` 목록뿐이고, `@Override` 개수는 분할 전후가 같아야 한다.
 - **유스케이스 1:1 분리는 read 어댑터에 적용하지 않는다 (유스케이스 분리 후 확정)**: 인바운드는 "포트 하나 = 연산 하나 = 서비스 하나"로 나뉘었지만(`../../application-core/AGENTS.md`의 "유스케이스 서비스 1:1 규칙 4종" 절), 이 1:1 분리를 `*QueryAdapter`와 아웃바운드 `port.out` 포트로 확장하지 않는다. 어댑터 1개가 포트 N개를 구현하는 위 형태가 그대로 정본이다(예: `infrastructure/jpa/src/main/java/com/tastyhouse/infrastructure/jpa/product/query/ProductQueryAdapter.java`의 `ProductQueryAdapter`가 포트 4개를 구현).
 
   | 항목 | 인바운드 (`port.in` UseCase · 서비스) | 아웃바운드 (`port.out` · `*QueryAdapter`) |
@@ -287,7 +287,7 @@ reference 구현: `banner/query/BannerQueryAdapter`(구현 1개 기본형 — `B
 
 ## notice 쓰기·조회 — JPA 구현과 MyBatis 구현의 공존
 
-notice의 아웃바운드 포트 4개는 이 모듈의 JPA 구현과 `infrastructure:mybatis`의 MyBatis 레거시 구현이 **둘 다 완전히 구현**한다. 두 구현은 조건 없이 모두 빈으로 뜨고(MyBatis 구현은 mybatis 모듈이 실리는 web-api·admin-api에서만), **`@Primary`가 붙은 JPA 구현이 주입된다.** notice는 예전에 MyBatis로 구현돼 있었고 지금은 JPA만 쓴다 — MyBatis 구현은 되돌릴 수 있게 남겨 둔 레거시다. 규칙과 근거는 `backend/CLAUDE.md`의 "영속 포트 기술 중립 규칙", MyBatis 쪽 설명·전환 절차·JPA와의 의미 비교는 `../mybatis/AGENTS.md`, 작업 기록은 `docs/tasks/notice-mybatis-legacy/backend.md`.
+notice의 아웃바운드 포트 4개는 이 모듈의 JPA 구현과 `infrastructure:mybatis`의 MyBatis 레거시 구현이 **둘 다 완전히 구현**한다. 두 구현은 조건 없이 모두 빈으로 뜨고(MyBatis 구현은 mybatis 모듈이 실리는 web-api·admin-api에서만), **`@Primary`가 붙은 JPA 구현이 주입된다.** notice는 예전에 MyBatis로 구현돼 있었고 지금은 JPA만 쓴다 — MyBatis 구현은 되돌릴 수 있게 남겨 둔 레거시다. 규칙과 근거는 `backend/docs/conventions/ports-cqrs.md`의 "영속 포트 기술 중립 규칙", MyBatis 쪽 설명·전환 절차·JPA와의 의미 비교는 `../mybatis/AGENTS.md`, 작업 기록은 `docs/tasks/notice-mybatis-legacy/backend.md`.
 
 | 포트 | 이 모듈의 JPA 구현 (`@Primary`) | `infrastructure:mybatis`의 MyBatis 구현 |
 |---|---|---|
@@ -346,7 +346,7 @@ notice의 아웃바운드 포트 4개는 이 모듈의 JPA 구현과 `infrastruc
 **대상**: `backend/infrastructure/jpa/src/test/java/com/tastyhouse/infrastructure/jpa/architecture/QueryFetchShapeConventionTest.java`
 → `src/main/java/com/tastyhouse/infrastructure/jpa` 아래 모든 `.java`의 원문 텍스트
 
-규칙 본문은 `backend/CLAUDE.md`의 "QueryDSL 조회 종결 형태 규칙" 절이다. 이 테스트가 검사하는 것은 다음 6가지다.
+규칙 본문은 `backend/docs/conventions/persistence.md`의 "QueryDSL 조회 종결 형태 규칙" 절이다. 이 테스트가 검사하는 것은 다음 6가지다.
 
 | 테스트 | 금지·강제 | 강제 범위 |
 |---|---|---|
@@ -358,7 +358,7 @@ notice의 아웃바운드 포트 4개는 이 모듈의 JPA 구현과 `infrastruc
 | `entityLoadVariableShouldBeNamedEntity` | `XxxJpaEntity var = queryFactory.selectFrom(` 의 변수명이 `entity` | 투영·스칼라 변수명 `result`는 강제하지 않는다. `.selectFrom(` ≥ 100 (구현 시점 115) |
 
 - **원문 텍스트를 보므로 문자열 리터럴 안의 패턴도 걸린다.** 반증 probe는 그 성질을 이용해 문자열 리터럴로 위반을 심어 6개 규칙이 모두 실패함을 확인했다.
-- **줄바꿈은 강제하지 않는다.** `return queryFactory.selectOne()`을 한 줄에 쓰는 곳(`PublicHolidayPersistenceAdapter`·`PaymentPersistenceAdapter` 등 6곳)도 통과한다. 새 코드는 `backend/CLAUDE.md` 예시처럼 `queryFactory` 다음 줄에 `.selectOne()`을 둔다.
+- **줄바꿈은 강제하지 않는다.** `return queryFactory.selectOne()`을 한 줄에 쓰는 곳(`PublicHolidayPersistenceAdapter`·`PaymentPersistenceAdapter` 등 6곳)도 통과한다. 새 코드는 `backend/docs/conventions/persistence.md` 예시처럼 `queryFactory` 다음 줄에 `.selectOne()`을 둔다.
 - **하한(anchor)이 깨지면 스캔 경로가 틀린 것이다.** 테스트는 `jpa` 모듈 디렉터리(`backend/infrastructure/jpa`)를 작업 디렉터리로 가정한다(`ProjectionConstructorMatchingTest`와 같다).
 - **`fetchOne`/`fetchFirst` 선택은 이 가드가 보지 않는다.** 아래 `OrderQueryAdapter#findPayment` 등의 봉인 결정을 모양 정리 중에 바꾸지 않는다.
 
@@ -933,7 +933,7 @@ admin 목록·상세는 삭제된 쿠폰을 제외하지만, **내 쿠폰 조회
 
 IDE·정적분석이 "assigned but never accessed" / "never used" / "never assigned"로 경고하지만 **전부 정상이다.** JPA가 flush 시 리플렉션으로 읽는 컬럼 매핑이거나(스냅샷·FK), QueryDSL `.orderBy(...)`·투영 전용이거나, Q타입 경로로만 읽고 쓰는 batch 대사 일정이거나(`insertable = false, updatable = false` — 아래 `PaymentPersistenceAdapter#findAllPgAttemptedReconcileDueByStatusCreatedBetween` 절과 `PaymentBenefitSettlementPersistenceAdapter` 절), NOT NULL 컬럼과 매핑돼야 `ddl-auto: validate`를 통과하거나, Hibernate가 관리하는 낙관적 락 버전이다.
 
-**제거하면**: 주문 시점 옵션 스냅샷·태그 FK가 저장되지 않고, 정렬이 사라지며, 부팅이 스키마 검증에서 거부된다. 위 대상에는 억제 어노테이션(`@SuppressWarnings`)이 하나도 없으며(`backend/CLAUDE.md`의 `@SuppressWarnings` 지양 규칙), 경고를 가리려고 새로 붙이지 않는다. 경고는 이 목록으로 정상임을 판별한다.
+**제거하면**: 주문 시점 옵션 스냅샷·태그 FK가 저장되지 않고, 정렬이 사라지며, 부팅이 스키마 검증에서 거부된다. 위 대상에는 억제 어노테이션(`@SuppressWarnings`)이 하나도 없으며(`backend/docs/conventions/code-style.md`의 `@SuppressWarnings` 지양 규칙), 경고를 가리려고 새로 붙이지 않는다. 경고는 이 목록으로 정상임을 판별한다.
 
 바운딩박스·폴리곤 집계 컬럼에 **getter를 추가하지 않는다** — 경계에서 파생되는 값이라 getter를 두면 호출자 없는 죽은 코드가 된다. 값은 SQL 집계·점검 질의가 소비하며, 자바에서 필요해지는 시점에 질의와 함께 추가한다.
 
@@ -1009,7 +1009,7 @@ derived 삭제는 영속성 컨텍스트에 delete action만 큐잉하는데, **
 
 **대상**: 모든 `*Mapper`의 `toDomain`·`toEntity`·`applyChanges` — 예: `.../shop/persistence/ShopMapper.java` → `ceoId` 등 nullable FK
 
-`XxxId.of(entity.getXxxId())`처럼 직접 호출하면 **컴파일은 통과하고, 그 FK가 실제로 null인 행을 읽을 때만 예외가 난다** — 빈 테이블이나 FK가 항상 채워진 샘플 데이터로는 잡히지 않는다. 그래서 VO 승격은 **모든 FK에 삼항 null 가드**(`entity.getCeoId() == null ? null : CeoId.of(entity.getCeoId())`)로 하고, 언패킹도 같은 형태로 한다. **nullable 여부와 무관하게 모든 매퍼가 이 형태를 쓴다** — 컬럼별로 형태를 나누면 위험한 직접 호출이 흔해 보여 눈에 띄지 않게 된다. NOT NULL 컬럼에도 가드를 둔다(도메인 모델이 미배정 상태를 null VO로 들고 있을 수 있다). 별도 헬퍼 클래스를 두지 않는다 — 각 매퍼 테스트가 표현식을 보호한다. 규칙 전문은 `backend/CLAUDE.md` "ID VO 경계 규칙".
+`XxxId.of(entity.getXxxId())`처럼 직접 호출하면 **컴파일은 통과하고, 그 FK가 실제로 null인 행을 읽을 때만 예외가 난다** — 빈 테이블이나 FK가 항상 채워진 샘플 데이터로는 잡히지 않는다. 그래서 VO 승격은 **모든 FK에 삼항 null 가드**(`entity.getCeoId() == null ? null : CeoId.of(entity.getCeoId())`)로 하고, 언패킹도 같은 형태로 한다. **nullable 여부와 무관하게 모든 매퍼가 이 형태를 쓴다** — 컬럼별로 형태를 나누면 위험한 직접 호출이 흔해 보여 눈에 띄지 않게 된다. NOT NULL 컬럼에도 가드를 둔다(도메인 모델이 미배정 상태를 null VO로 들고 있을 수 있다). 별도 헬퍼 클래스를 두지 않는다 — 각 매퍼 테스트가 표현식을 보호한다. 규칙 전문은 `backend/docs/conventions/domain-model.md` "ID VO 경계 규칙".
 
 #### FK 컬럼에 `@Convert`로 VO를 매핑하지 않는다
 
@@ -1161,7 +1161,7 @@ Tuple은 타입 없는 행이라 `row.get(0, X.class)` 같은 위치 접근이 �
 
 `publicByNecessityShouldStillBePublic`은 목록의 FQN이 아직 public인지 검사해 낡은 허용을 잡는다. 새 public이 필요하면 FQN을 상수에 추가하고 이 표에 참조하는 쪽을 적는다.
 
-**엔티티를 package-private으로 해도 다른 패키지의 QueryDSL 조회는 동작한다(스파이크 확인).** Q타입이 public이므로 `notice/query/NoticeJpaQueryAdapter`가 package-private `NoticeJpaEntity`의 `QNoticeJpaEntity`로 조회해도 컴파일되고, `ddl-auto: validate`에서 Hibernate가 부팅되며, 쿼리도 실행된다. **막히는 것은 다른 패키지에서 엔티티 타입 이름을 직접 쓰는 경우뿐이다**(`ShopJpaEntity`가 허용 목록에 있는 이유). 근거와 전체 범주는 `backend/CLAUDE.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
+**엔티티를 package-private으로 해도 다른 패키지의 QueryDSL 조회는 동작한다(스파이크 확인).** Q타입이 public이므로 `notice/query/NoticeJpaQueryAdapter`가 package-private `NoticeJpaEntity`의 `QNoticeJpaEntity`로 조회해도 컴파일되고, `ddl-auto: validate`에서 Hibernate가 부팅되며, 쿼리도 실행된다. **막히는 것은 다른 패키지에서 엔티티 타입 이름을 직접 쓰는 경우뿐이다**(`ShopJpaEntity`가 허용 목록에 있는 이유). 근거와 전체 범주는 `backend/docs/conventions/code-style.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
 
 ## 코드 주석에서 이관된 설계 근거
 
@@ -1195,7 +1195,7 @@ batch 주기 대사(`batch-application`의 `PaymentReconcileSchedulerService`)�
 - **`saveReconcileScheduleIfDue`는 조건부 UPDATE로 batch 대사 차례를 선점한다** — `SET reconcile_attempt_count = 읽은 값 + 1, reconcile_next_at = ?` `WHERE id = ? AND reconcile_attempt_count = 읽은 값 AND (reconcile_next_at IS NULL OR reconcile_next_at <= dueAt)`이고, 영향 행이 1일 때만 `true`다. 횟수 비교는 다른 실행이 먼저 올린 경우를, 다음 시각 비교는 "다른 실행이 선점해 시각을 미룬 뒤 내가 그 새 횟수를 읽은" 경우와 web 승인 시도가 일정을 초기화(`saveReconcileSchedule(…, 0, 시도 시각 + 10분)`)한 경우를 걸러낸다. 두 조건 중 하나라도 빼면 batch를 여러 대 띄웠을 때 같은 결제를 두 번 선점한다. InnoDB의 UPDATE는 최신 커밋 값으로 조건을 다시 평가하므로(locking read), 같은 트랜잭션에서 먼저 읽은 횟수가 스냅샷이어도 결과가 맞다. 잠금 없이 행 하나에만 쓰므로 PG 호출과 겹치지 않는다. where 조건 3개와 영향 행 0/1 → `false`/`true` 매핑은 `PaymentPersistenceAdapterTest`(일반 빌드)가 고정하고, `PaymentReconcileTargetIntegrationTest`(Testcontainers)가 선점 성공·같은 횟수로 두 번째 선점 실패·미뤄진 결제 선점 실패를 실제 DB로 검사한다([결정 0064](../../../docs/domain/payment.md#decision-0064)).
 - **`reconcile_attempt_count`·`reconcile_next_at`은 `insertable = false, updatable = false`로 매핑하고, `saveReconcileSchedule`·`saveReconcileScheduleIfDue`의 QueryDSL UPDATE로만 쓴다.** Hibernate는 엔티티 flush 때 매핑한 컬럼을 전부 UPDATE하므로, 일반 매핑이면 승인·취소가 결제를 저장할 때 batch가 방금 쓴 값을 옛 값으로 덮는다. INSERT 때는 DB DEFAULT(0, NULL)가 들어간다. `PaymentMapper`·`create`·`applyChanges`는 두 필드를 다루지 않고, 도메인 모델 `Payment`에도 없다(결제 상태가 아니라 batch 대사 일정이다). 두 필드는 getter가 없고 Q타입 경로로만 쓰인다. `PaymentReconcileTargetIntegrationTest`가 bulk UPDATE가 실제로 반영되는지와 이후 엔티티 저장이 두 컬럼을 덮지 않는지를 검사한다. 일정 계산(다음 시각)은 `batch-application`의 `PaymentReconcileBackoffPolicy#nextAttemptAt`, web 승인 시도 때의 초기화는 `application-core`의 `PaymentConfirmationService#recordPgAttempt`가 한다([결정 0062](../../../docs/domain/payment.md#decision-0062)).
 - **잠그지 않는다** — 조회 결과는 PG 조회 대상 목록일 뿐이고, 상태 반영은 건마다 `findByPgOrderIdForUpdate`로 다시 잠가 판정한다. 단위 테스트가 `setLockMode` 미호출을 검사한다.
-- 쓰기 포트(`PaymentLoadPort`)에 두는 이유: 반환 값이 도메인 모델이고 명령 경로(대사 반영)의 입력이다(`backend/CLAUDE.md`의 "write 포트 잔류 판정 기준").
+- 쓰기 포트(`PaymentLoadPort`)에 두는 이유: 반환 값이 도메인 모델이고 명령 경로(대사 반영)의 입력이다(`backend/docs/conventions/ports-cqrs.md`의 "write 포트 잔류 판정 기준").
 - 단위 테스트 `PaymentPersistenceAdapterTest`는 "id 조회 → PK 잠금 → fetch" 순서와 행 없음 시 잠금 생략을 mock으로 검사한다. 두 트랜잭션이 실제로 기다리는지, 다른 결제 행·새 INSERT를 막지 않는지는 `PaymentConcurrencyIntegrationTest`(Testcontainers MySQL, `./gradlew :infrastructure:jpa:integrationTest` — `build`에 포함되지 않음)가 검사한다(위 비관적 락 항목의 "결제").
 
 ### `PaymentBenefitSettlementPersistenceAdapter` — 정산 재처리 일정은 `PaymentPersistenceAdapter`와 같은 운영 컬럼 패턴이다
@@ -1230,7 +1230,7 @@ batch 주기 대사(`batch-application`의 `PaymentReconcileSchedulerService`)�
 
 - **서브쿼리 별칭은 쓰는 어댑터가 `private static final`로 갖는다.** `subExposureHour`는 ①·⑥ 두 곳에 각각 선언돼 있다 — 상태 없는 Q 인스턴스라 두 벌이어도 의미가 같다. `subProductImage`만 `representativeImageOf`(공유)와 ②의 `findRepresentativeImagePaths`가 함께 쓰므로 `ProductQueryPredicates`에 둔다.
 - **새 조회를 추가할 때는 위 묶음 중 어디에 속하는지로 클래스를 고른다.** 묶음끼리 공유하는 것은 `ProductQueryPredicates`와 `FileUrlResolver`뿐이다. 둘 이상의 어댑터가 쓰게 된 술어만 `ProductQueryPredicates`로 올린다.
-- 포트 재절단(서비스 19개 주입 교체)은 `../../CLAUDE.md`의 [조회 포트 소비자별 분할 규칙](../../CLAUDE.md#조회-포트-소비자별-분할-규칙-포트명은-반환-result-계열을-승계--챕터-04)을 따른다.
+- 포트 재절단(서비스 19개 주입 교체)은 `../../CLAUDE.md`의 [조회 포트 소비자별 분할 규칙](../../docs/conventions/ports-cqrs.md#조회-포트-소비자별-분할-규칙-포트명은-반환-result-계열을-승계--챕터-04)을 따른다.
 
 #### 클래스 역할
 
@@ -1774,7 +1774,7 @@ web/공용 조회는 `ReviewQueryAdapter`(상세·댓글·회원·검색)와 `Re
 
 - **별칭 `subReviewImage`는 두 어댑터에 각각 선언한다.** 피드는 대표 이미지·사진 유무 판정에, `ReviewQueryAdapter`는 검색 대표 이미지·마이리뷰 첫 이미지에 쓴다. 상태 없는 Q 인스턴스라 두 벌이어도 의미가 같다(`ProductStorefrontQueryAdapter`·`ProductQueryAdapter`의 `subExposureHour` 선례). `visibleToViewer(Long)`는 상세만 쓰므로 `ReviewQueryAdapter`에 남았다.
 - **새 조회를 추가할 때는 쓰는 서비스로 클래스를 고른다.** 피드 목록(베스트·최신·팔로잉·가게/상품별·평점대별)이면 `ReviewFeedQueryAdapter`, 상세·댓글·회원·검색·작성 판정이면 `ReviewQueryAdapter`다. 두 어댑터가 함께 쓰게 된 술어만 `ReviewQueryPredicates`로 올린다.
-- **이름에 Result 계열을 쓰지 않은 이유**: 반환 Result가 `Best*`·`Latest*` 두 계열이고, 후보였던 `ReviewList*`는 admin `ReviewListItemResult`와 헷갈린다. 그래서 성격명 `Feed`를 쓴다(`backend/CLAUDE.md`의 "조회 포트 소비자별 분할 규칙" 성격명 보완).
+- **이름에 Result 계열을 쓰지 않은 이유**: 반환 Result가 `Best*`·`Latest*` 두 계열이고, 후보였던 `ReviewList*`는 admin `ReviewListItemResult`와 헷갈린다. 그래서 성격명 `Feed`를 쓴다(`backend/docs/conventions/ports-cqrs.md`의 "조회 포트 소비자별 분할 규칙" 성격명 보완).
 
 #### `ReviewQueryAdapter` 클래스 역할
 
@@ -2820,7 +2820,7 @@ write 포트는 `port.out.write`의 `*Repository` 인터페이스로 셌다. 덩
 
 - 동작 변경은 없습니다. 패키지·DB·HTTP 계약은 그대로이고, 스프링 빈 이름만 클래스명을 따라 바뀌었습니다.
 - 이름 기반 ArchUnit 규칙과 `RuleAnchorTest` 하한(107)을 갱신했습니다. 옛 접미어가 되살아나지 않게 막는 가드 2종을 신설했고(그중 `infrastructure/jpa`의 `LayerRulesTest#adaptersShouldNotUseRetiredSuffixes`가 `*RepositoryImpl`·`*QueryDao`를 금지한다), 컨트롤러 가드에 `port.out.write` 패키지 차단을 추가했습니다.
-- `backend/CLAUDE.md`에 아웃바운드 포트·어댑터 네이밍 규칙 절을 신설했습니다.
+- `backend/docs/conventions/ports-cqrs.md`에 아웃바운드 포트·어댑터 네이밍 규칙 절을 신설했습니다.
 - 이후 [결정 0046](../../application-core/AGENTS.md#decision-0046)이 `XxxPersistencePort` 106개를 목적별 `XxxLoadPort`·`XxxSavePort`(192개)로 나눴습니다. 어댑터 이름 `XxxPersistenceAdapter`는 그대로이고, 하한은 107 → 192가 됐습니다.
 
 <a id="decision-0039"></a>

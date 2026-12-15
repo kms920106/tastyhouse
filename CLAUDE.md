@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 이 파일은 **리포지토리 전체에 적용되는 공통 규칙**을 담습니다. 각 영역의 고유 컨벤션은 아래 문서를 참조합니다.
 
-- backend 고유 컨벤션: `backend/CLAUDE.md`, `backend/AGENTS.md` 및 각 모듈의 `AGENTS.md`
+- backend 고유 컨벤션: `backend/CLAUDE.md`(자동으로 읽히는 색인) → 주제별 상세판 `backend/docs/conventions/*.md`, `backend/AGENTS.md` 및 각 모듈의 `AGENTS.md`
 - frontend 고유 컨벤션: `frontend/{admin,ceo}/CLAUDE.md`(web은 고유 규칙이 없어 `frontend/web/AGENTS.md`), 각 앱의 `AGENTS.md` 및 `src/` 하위 디렉터리별 `AGENTS.md`
 
 ## AI 규칙
@@ -172,11 +172,11 @@ docs/tasks/README.md          ← 덩어리 목록·진행 순서·의존 관계
 
 - **주석을 되살리지 않습니다.** 새 파일을 쓸 때도, 기존 파일을 고칠 때도 마찬가지입니다. 주석 없는 java 파일은 문서화 누락이 아니라 **의도된 상태**입니다.
 - 문서에 적을 때는 **역참조 앵커 3요소**(리포 루트 기준 파일 경로 · 코드 요소명 · 원문 취지)를 채워 어느 코드를 가리키는지 밝힙니다. **줄 번호는 쓰지 않습니다** — 코드가 바뀌면 즉시 틀립니다.
-- **주석이 아닌 것을 주석으로 오인해 지우지 않습니다** — ArchUnit `.because("...")` 127건, `@DisplayName` 324개 파일(2026-10-12 실측 — 계속 늘어나는 값이므로 재측정 명령은 `backend/CLAUDE.md`의 "주석이 아닌 것" 절), `// noinspection` 1건, 각종 어노테이션·로그 메시지는 컴파일·런타임·정적분석에 관여합니다. 그래서 **backend 전체 잔존 주석 검사의 기대값은 0이 아니라 `1`** 입니다.
+- **주석이 아닌 것을 주석으로 오인해 지우지 않습니다** — ArchUnit `.because("...")` 127건, `@DisplayName` 324개 파일(2026-10-12 실측 — 계속 늘어나는 값이므로 재측정 명령은 `backend/docs/conventions/code-style.md`의 "주석이 아닌 것" 절), `// noinspection` 1건, 각종 어노테이션·로그 메시지는 컴파일·런타임·정적분석에 관여합니다. 그래서 **backend 전체 잔존 주석 검사의 기대값은 0이 아니라 `1`** 입니다.
 
 **예외적으로 남아 있는 주석을 발견했다면**(이관에서 누락됐거나 규칙을 모르는 채 추가된 것) 그때는 **먼저 그 내용을 문서에 옮겨 적고, 그다음 주석을 지웁니다.** 순서를 뒤집으면 무엇을 옮겨야 했는지가 사라집니다. 이것은 신규 작성 규칙이 아니라 **잔존 주석을 정리할 때만 적용되는 절차**입니다.
 
-분류 기준(A 가드 / B 아키텍처 / C 도메인 규칙 / D 미이관 삭제), 검사 명령과 zsh 인용 함정, 감수한 손실(`{@link}` 1,126건 소실)은 `backend/CLAUDE.md`의 "java 주석 금지 규칙" 절에 있습니다. `application*.yml`·`build.gradle`은 단위 라벨·블록 제목 같은 예외를 두므로 같은 파일의 "설정·빌드 스크립트 주석 규칙" 절을 따릅니다. **frontend는 이 규칙의 대상이 아닙니다.**
+분류 기준(A 가드 / B 아키텍처 / C 도메인 규칙 / D 미이관 삭제), 검사 명령과 zsh 인용 함정, 감수한 손실(`{@link}` 1,126건 소실)은 `backend/docs/conventions/code-style.md`의 "java 주석 금지 규칙" 절에 있습니다. `application*.yml`·`build.gradle`은 단위 라벨·블록 제목 같은 예외를 두므로 같은 파일의 "설정·빌드 스크립트 주석 규칙" 절을 따릅니다. **frontend는 이 규칙의 대상이 아닙니다.**
 
 ## 규칙 문서 개정 규칙
 
@@ -320,7 +320,7 @@ docs/       domain(도메인별 비즈니스 지식 문서) · workflow(명령·
 
 - **backend 모듈** (`backend/settings.gradle`, include 38줄 + 암묵 `infrastructure` 컨테이너 = 39개)은 세 갈래입니다.
   - **실행 앱 4개**(bootJar): `web-api`, `admin-api`, `ceo-api`, `batch-module` — 컨트롤러/스케줄러 트리거와 부트스트랩만 갖는 thin adapter입니다.
-  - **application 계층 5개**: 코어 `application-core`(2개 앱 이상이 쓰는 도메인 서비스·도메인 이벤트 리스너·`@Configuration`·앱 전용 SPI 포트를 뺀 모든 `port.out` 계약) + 앱 모듈 `web-application`·`admin-application`·`ceo-application`·`batch-application`(그 앱 하나만 쓰는 UseCase·Command·서비스·앱 전용 SPI 포트). 어느 쪽도 infrastructure를 컴파일 클래스패스에 두지 않습니다. 자바 패키지는 5모듈 모두 `com.tastyhouse.application..` 하나를 나눠 씁니다(split package). **앱 소속은 Gradle 모듈이 표현합니다** — 다른 앱의 타입을 쓰면 컴파일 에러입니다. 규칙·근거는 `backend/CLAUDE.md`의 "앱 모듈 경계 규칙" 절과 `backend/application-core/AGENTS.md`에 있습니다([결정 0036](backend/AGENTS.md#decision-0036)).
+  - **application 계층 5개**: 코어 `application-core`(2개 앱 이상이 쓰는 도메인 서비스·도메인 이벤트 리스너·`@Configuration`·앱 전용 SPI 포트를 뺀 모든 `port.out` 계약) + 앱 모듈 `web-application`·`admin-application`·`ceo-application`·`batch-application`(그 앱 하나만 쓰는 UseCase·Command·서비스·앱 전용 SPI 포트). 어느 쪽도 infrastructure를 컴파일 클래스패스에 두지 않습니다. 자바 패키지는 5모듈 모두 `com.tastyhouse.application..` 하나를 나눠 씁니다(split package). **앱 소속은 Gradle 모듈이 표현합니다** — 다른 앱의 타입을 쓰면 컴파일 에러입니다. 규칙·근거는 `backend/docs/conventions/modules.md`의 "앱 모듈 경계 규칙" 절과 `backend/application-core/AGENTS.md`에 있습니다([결정 0036](backend/AGENTS.md#decision-0036)).
   - **공유 모듈**: `domain`, `security-core`, `security-module`, `logging-module`, `api-common-module`, 그리고 `infrastructure:*` 24개.
 
   `infrastructure`는 기술별로 나뉜 **중첩 프로젝트**입니다(디렉터리 `backend/infrastructure/{이름}/`, Gradle 좌표 `:infrastructure:{이름}`). 24개는 **driven 18 + 조립 6**입니다.
@@ -339,11 +339,11 @@ docs/       domain(도메인별 비즈니스 지식 문서) · workflow(명령·
   | | `bbq`·`admdongkor` | 배치 수집(BBQ 메뉴·행정동 경계) |
   | 조립 6 | `persistence`·`file-storage`·`oauth`·`pg`·`mail`·`sms` | 자바 코드 없는 조립 스타터 — 구현 모듈을 `runtimeOnly`로 묶어 앱에 노출하는 것만 합니다. `persistence`=jpa + mysql(mybatis는 조립하지 않음), `file-storage`=firebase, `oauth`=소셜 벤더 4종, `pg`=tosspayments, `mail`=javamail, `sms`=solapi |
 
-  **자바 패키지는 코드가 있는 17모듈 모두 `com.tastyhouse.infrastructure.{Gradle 모듈명의 하이픈을 점으로}` 하나를 루트로 씁니다**(`jpa`→`..infrastructure.jpa..`, `kakao-oauth`→`..infrastructure.kakao.oauth..`, `aws-s3`→`..infrastructure.aws.s3..`). 조립 스타터 6개와 `mysql`은 패키지가 없습니다. 각 모듈 아키텍처 테스트의 `shouldResideInModuleRootPackage`가 이 규칙을 강제합니다(`backend/CLAUDE.md`의 "infrastructure 패키지 규칙" 절). 모듈 설정 클래스 `{Xxx}ModuleConfig`(필요한 모듈만)는 그 루트에 있고 스스로 스캔하지 않습니다 — 각 앱 부트스트랩의 중첩 `ModuleScanConfig`가 `com.tastyhouse.infrastructure`를 문자열로 스캔합니다(`backend/CLAUDE.md`의 "모듈 등록 컨벤션" 절). 벤더의 외부 API wire DTO는 루트에 평면으로 두고 package-private으로 선언합니다 — 그 DTO를 쓰는 Client와 같은 패키지여야 하기 때문입니다(`backend/CLAUDE.md`의 "접근 제어자 규칙" 절).
+  **자바 패키지는 코드가 있는 17모듈 모두 `com.tastyhouse.infrastructure.{Gradle 모듈명의 하이픈을 점으로}` 하나를 루트로 씁니다**(`jpa`→`..infrastructure.jpa..`, `kakao-oauth`→`..infrastructure.kakao.oauth..`, `aws-s3`→`..infrastructure.aws.s3..`). 조립 스타터 6개와 `mysql`은 패키지가 없습니다. 각 모듈 아키텍처 테스트의 `shouldResideInModuleRootPackage`가 이 규칙을 강제합니다(`backend/docs/conventions/modules.md`의 "infrastructure 패키지 규칙" 절). 모듈 설정 클래스 `{Xxx}ModuleConfig`(필요한 모듈만)는 그 루트에 있고 스스로 스캔하지 않습니다 — 각 앱 부트스트랩의 중첩 `ModuleScanConfig`가 `com.tastyhouse.infrastructure`를 문자열로 스캔합니다(`backend/docs/conventions/modules.md`의 "모듈 등록 컨벤션" 절). 벤더의 외부 API wire DTO는 루트에 평면으로 두고 package-private으로 선언합니다 — 그 DTO를 쓰는 Client와 같은 패키지여야 하기 때문입니다(`backend/docs/conventions/code-style.md`의 "접근 제어자 규칙" 절).
 
   **앱별 사용**: 4앱 모두 `persistence`·`file-storage`를 의존하고, `redis`는 web·admin·ceo, `mybatis`는 web·admin, `oauth`·`mail`·`sms`는 web만, `pg`는 web·admin·batch, `bbq`·`admdongkor`는 batch만 직접 의존합니다. 벤더 구현(`firebase`·소셜 벤더 4종·`tosspayments`·`javamail`·`solapi`)은 앱이 아니라 조립 스타터가 의존합니다. `aws-s3`·`aws-ses`·`aws-sns`는 **어느 앱도 의존하지 않고 컴파일만 검증**합니다(provider 기본값이 전부 비-AWS — 전환 절차는 각 모듈 `AGENTS.md`). 웹 전용 포트를 구현하는 벤더(`javamail`·`solapi`·소셜 벤더 4종·`aws-ses`·`aws-sns`)는 `:web-application`을, `bbq`·`admdongkor`는 `:batch-application`을 의존합니다. 그 포트를 쓰는 서비스(`MailVerificationService`·`SmsVerificationService` 등)는 `web-application` 모듈의 `@Service`이므로 web에만 뜹니다. PG는 web(승인·취소)·admin(관리자 주문 취소)·batch(주기 대사)가 함께 쓰므로 포트·라우터(`PgPaymentGatewayRouter`)가 코어 `application-core`에 있고 `tosspayments`는 `:application-core`를 의존합니다([결정 0061](docs/domain/payment.md#decision-0061)).
 
-  **에러코드는 그것을 던지는 가장 안쪽 모듈이 소유합니다**(`DomainErrorCode`·`ApplicationErrorCode`·`{Web,Admin,Ceo,Batch}ErrorCode`·`ApiErrorCode`). 외부 연동 실패 코드도 벤더 모듈이 아니라 그 실패를 번역하는 앱의 application 모듈이 소유합니다 — `SMS_SEND_*`·`MAIL_SEND_FAILED`·`SOCIAL_OAUTH_FAILED`는 `WebErrorCode`, `ADMIN_DONG_BOUNDARY_FETCH_FAILED`는 `BatchErrorCode`입니다. 벤더는 코드를 던지지 않고 실패를 담은 결과 record를 돌려주며, application 서비스가 `ApplicationException`으로 번역합니다. 규칙은 `backend/CLAUDE.md`의 "예외·에러코드 소유 규칙" 절에, 모듈 지도와 배치 기준은 같은 파일의 "모듈 지도" 절에 있습니다.
+  **에러코드는 그것을 던지는 가장 안쪽 모듈이 소유합니다**(`DomainErrorCode`·`ApplicationErrorCode`·`{Web,Admin,Ceo,Batch}ErrorCode`·`ApiErrorCode`). 외부 연동 실패 코드도 벤더 모듈이 아니라 그 실패를 번역하는 앱의 application 모듈이 소유합니다 — `SMS_SEND_*`·`MAIL_SEND_FAILED`·`SOCIAL_OAUTH_FAILED`는 `WebErrorCode`, `ADMIN_DONG_BOUNDARY_FETCH_FAILED`는 `BatchErrorCode`입니다. 벤더는 코드를 던지지 않고 실패를 담은 결과 record를 돌려주며, application 서비스가 `ApplicationException`으로 번역합니다. 규칙은 `backend/docs/conventions/errors.md`의 "예외·에러코드 소유 규칙" 절에, 모듈 지도와 배치 기준은 `backend/docs/conventions/modules.md`의 "모듈 지도" 절에 있습니다.
 - **작업 전 해당 영역 문서를 먼저 읽습니다.** backend 각 모듈과 frontend 각 앱의 `src/` 하위 디렉터리에는 그 영역의 최신 상세 가이드가 담긴 `AGENTS.md`가 있으므로, 이 파일의 요약에 의존하지 말고 해당 문서를 직접 확인합니다.
 - **도메인 로직 작업 전에는 `docs/domain/{도메인}.md`를 참조합니다.** 주문·쿠폰·포인트·등급 등 도메인별 비즈니스 규칙이 정리돼 있어, 코드만 읽고 추측하는 것보다 정확합니다.
 
@@ -400,7 +400,7 @@ java -jar backend/ceo-api/build/libs/ceo-api-0.0.1-SNAPSHOT.jar
 cd /tmp && java -jar ~/.../ceo-api-0.0.1-SNAPSHOT.jar
 ```
 
-운영 배포처럼 CWD를 보장할 수 없는 환경에서는 `.env` 상대경로에 기대지 말고 환경변수를 직접 주입합니다(자격증명 파일은 `SECRETS_DIR`로 주입 — `backend/CLAUDE.md`의 "시크릿 파일 로딩 규칙(configtree)" 참조).
+운영 배포처럼 CWD를 보장할 수 없는 환경에서는 `.env` 상대경로에 기대지 말고 환경변수를 직접 주입합니다(자격증명 파일은 `SECRETS_DIR`로 주입 — `backend/docs/conventions/modules.md`의 "시크릿 파일 로딩 규칙(configtree)" 참조).
 
 #### backend가 간헐적으로 응답하지 않을 때 (진단 순서)
 

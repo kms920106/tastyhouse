@@ -117,7 +117,7 @@ rate limiting은 domain에 대응 개념이 없는 순수 보안 관심사이므
 
 **대상**: `backend/api-common-module/src/test/java/com/tastyhouse/apicommon/architecture/LayerRulesTest.java` → `scannedComponentsShouldNotBePublic`
 
-`RateLimitAspect`·`ApiCommonRateLimitConfig`·`exception/GlobalExceptionHandler`는 package-private이다. 가드는 `@Configuration`·`@Aspect`·`@RestControllerAdvice`의 `public`을 금지한다. **public으로 남는 것**: `ApiResponse`·`PageRequest`·`PaginationResponse`·`RateLimit`·`RateLimitKeyType`·`RateLimitException`·`ProblemDetails`·`ClientIpResolver` — 3개 api 모듈이 공용 계약으로 import한다. 근거와 전체 범주는 `backend/CLAUDE.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
+`RateLimitAspect`·`ApiCommonRateLimitConfig`·`exception/GlobalExceptionHandler`는 package-private이다. 가드는 `@Configuration`·`@Aspect`·`@RestControllerAdvice`의 `public`을 금지한다. **public으로 남는 것**: `ApiResponse`·`PageRequest`·`PaginationResponse`·`RateLimit`·`RateLimitKeyType`·`RateLimitException`·`ProblemDetails`·`ClientIpResolver` — 3개 api 모듈이 공용 계약으로 import한다. 근거와 전체 범주는 `backend/docs/conventions/code-style.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
 
 ### `ApiErrorCode`는 `application`이 아니라 이 모듈이 소유하고, `AUTH_REQUIRED`는 미러다
 
@@ -281,5 +281,5 @@ limit 실측이 담당한다.
 - 통합 파일은 원본 대비 package 선언 외 차이가 0줄이라 Swagger 스키마와 HTTP 응답 계약은 바뀌지 않았다(커밋 메시지).
 - `FileService`는 이후 계층 재배치로 소멸했다 — 표현 모듈이 `@Transactional` 경계를 갖는 것이 문제여서 application 유스케이스(처음에는 `application`의 `FileUpload*CommandService`, 지금은 앱 모듈의 `MemberFileUploadService`·`FileManagementUploadService`·`FileOwnerUploadService`)로 내려갔고 `apicommon.file` 패키지는 없다.
 - 커밋은 admin↔ceo 바이트 동일이던 shop 응답 3종(`ShopBreakTimeResponse`·`ShopBusinessHourResponse`·`ShopHygieneBadgeResponse`)도 통합 대상으로 적었으나, 챕터 09에서 확인한 결과 세 record는 `api-common-module`에 존재한 적이 없고 admin·ceo가 각자 소유한다(문서 드리프트 — admin은 챕터 06, ceo는 챕터 09로 각 api 모듈의 `adapter/in/web/response/`에 있다). 필드가 같은 것은 중복이 아니라 우연히 일치한 앱별 응답 계약이다.
-- `backend/CLAUDE.md`의 "통합된 것" 표는 `ProblemDetails`(`apicommon.exception`)도 적었다 — web-api 핸들러와 공용 핸들러의 `problemDetail(...)` private 헬퍼가 바이트 동일 복제라, web-api도 이것만은 공유한다.
+- `backend/docs/conventions/modules.md`의 "통합된 것" 표는 `ProblemDetails`(`apicommon.exception`)도 적었다 — web-api 핸들러와 공용 핸들러의 `problemDetail(...)` private 헬퍼가 바이트 동일 복제라, web-api도 이것만은 공유한다.
 - web-api와 공용 `GlobalExceptionHandler`의 충돌 해소 방식은 스캔 범위 → 조건부 `@Bean`([결정 0017](../AGENTS.md#decision-0017)) → 다시 스캔 범위([결정 0038](../AGENTS.md#decision-0038))로 바뀌었다.
