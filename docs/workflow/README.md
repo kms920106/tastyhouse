@@ -50,22 +50,26 @@ plan 계열 명령과 `/task-*` 명령으로 시작한 세션은 응답 **맨 �
 
 - 명령이 여러 개면 코드 블록 안에 한 줄에 하나씩 적습니다. 덩어리 폴더 작업이면 slug나 경로를 붙입니다.
 - 다음 명령이 없으면(질문 대기·실패로 중단·지적 없음 등) 코드 블록 대신 `다음 명령 없음: {사유}` 한 줄을 적습니다.
+- **`/task-verify`를 안내하는 행은 검증 문서가 있을 때만 적용합니다.** 대상 폴더(덩어리면 그 폴더, 아니면 `docs/tasks/`)에 `api-verify.md`와 `playwright.md`가 **둘 다 없으면** `/task-verify` 대신 `다음 명령 없음: 검증 문서 없음(의도된 생략), 커밋 가능` 한 줄을 적습니다. plan 세션이 검증 문서를 생략한 작업(신규·변경 엔드포인트와 화면 변경이 없는 테스트 인프라·리팩터링·문서 작업)은 빌드와 테스트로 검증이 끝났기 때문입니다([결정 0086](#decision-0086)).
 
 | 세션 | 결과 | 다음 명령 |
 |---|---|---|
 | plan 계열 | `docs/tasks` 문서 작성 완료 | `/task-autopilot` (덩어리면 `/task-autopilot {slug}`) |
 | `/task-autopilot` (스펙) | 구현·빌드 성공, **리뷰 대상 경로 변경 있음** | `/task-review-loop` (덩어리면 기준 스펙 경로를 붙임). `*.sql`이 있으면 블록 위에 "DB 적용 후 실행" |
 | `/task-autopilot` (스펙) | 구현·빌드 성공, 리뷰 대상 경로 변경 없음 | `/task-verify` (덩어리면 `/task-verify {slug}`). `*.sql`이 있으면 블록 위에 "DB 적용 후 실행" |
+| `/task-autopilot` (스펙) | 구현·빌드 성공, 리뷰 대상 경로 변경 없음, **검증 문서 둘 다 없음** | `다음 명령 없음: 검증 문서 없음(의도된 생략), 커밋 가능` |
 | `/task-autopilot` (스펙) | backend 빌드 실패로 중단 | `다음 명령 없음: 빌드 실패` |
 | `/task-autopilot` (이슈 파일) | 수정 완료 | `/task-verify` |
 | `/task-verify` | 이슈 있음 | 이슈 파일마다 `/task-autopilot docs/tasks/…-issue-v{N}.md` |
 | `/task-verify` | 이슈 있음, **직전 라운드와 같은 이슈 재현 또는 N이 3 초과** | `다음 명령 없음: {같은 이슈 재현 \| 3라운드 초과}, 플랜 재검토 필요` |
 | `/task-verify` | 이슈 없음 | `다음 명령 없음: 검증 완료, 커밋 가능` (보고에 추천 커밋 메시지) |
+| `/task-verify` | 검증 문서 둘 다 없음, 생략 사유가 기록돼 있음 | `다음 명령 없음: 검증 대상 문서 없음(의도된 생략), 커밋 가능` |
 | `/task-review` | 지적 1건 이상 | `/task-fix-review` |
 | `/task-review` | 지적 없음 | `다음 명령 없음: 지적 없음, 커밋 가능` |
 | `/task-fix-review` | 수정 1건 이상 | `/task-review`. backend 코드가 바뀌었으면 `/task-verify`도 함께 |
 | `/task-fix-review` | 전부 "수정 안 함" | `다음 명령 없음: 수정 없음, 커밋 가능` |
 | `/task-review-loop` | HIGH·MEDIUM 0으로 종료 | `/task-verify` (리뷰·수정을 마친 최종 코드를 검증) |
+| `/task-review-loop` | HIGH·MEDIUM 0으로 종료, **검증 문서 둘 다 없음** | `다음 명령 없음: 검증 문서 없음(의도된 생략), 커밋 가능` |
 | `/task-review-loop` | 반복 지적·라운드 한도·수정 없음으로 중단 | `/task-fix-review` |
 
 각 명령 파일(`.claude/commands/task-*.md`)의 "다른 탭에서 실행할 명령" 절에는 이 표에서 자기 행만 옮겨 둡니다. 행을 바꾸면 그 명령 파일도 함께 고칩니다.
@@ -205,7 +209,7 @@ DDL은 AI가 실행하지 않고 `docs/tasks/*.sql`로 작성만 하므로, **�
 | backend API (먼저) | `/task-verify` | `api-verify.md` | `api-issue-v{N}.md` | `curl` |
 | frontend 화면 (나중) | `/task-verify` | `playwright.md` | `playwright-issue-v{N}.md` | `mcp__playwright__*` |
 
-명령 하나가 두 문서를 순서대로 검증하고, `.claude/commands/task-verify.md`에 있습니다. 규칙 본문은 루트 `CLAUDE.md`의 "검증→수정 자동 루프" 절이 소유합니다. backend jar는 한 번만 `내리기 → 빌드 → 띄우기` 하고 두 단계가 함께 씁니다. **API 단계에 이슈가 있으면 UI 단계는 보류합니다**(원인이 API인 이슈가 화면 이슈로 섞이지 않게). 문서가 없는 단계는 자동으로 생략합니다(프론트 전용이면 API 단계 생략).
+명령 하나가 두 문서를 순서대로 검증하고, `.claude/commands/task-verify.md`에 있습니다. 규칙 본문은 루트 `CLAUDE.md`의 "검증→수정 자동 루프" 절이 소유합니다. backend jar는 한 번만 `내리기 → 빌드 → 띄우기` 하고 두 단계가 함께 씁니다. **API 단계에 이슈가 있으면 UI 단계는 보류합니다**(원인이 API인 이슈가 화면 이슈로 섞이지 않게). 문서가 없는 단계는 자동으로 생략합니다(프론트 전용이면 API 단계 생략). 두 문서가 다 없고 `docs/tasks/README.md`의 "생략한 문서" 절 등에 생략 사유가 있으면 검증 없이 사유만 보고하고 끝냅니다. 사유가 없을 때만 경로를 잘못 준 것으로 보고 후보를 묻습니다.
 
 ### 실행 전 확인
 
@@ -697,3 +701,39 @@ backend와 frontend 구현을 각각 새 탭에서 `/task-autopilot backend`, `/
 - 정규식에 걸리지 않는 경로의 결함은 리뷰 없이 커밋될 수 있습니다. 필요하면 사람이 `/task-review-loop`나 `/task-review`를 직접 실행합니다.
 - 작업 트리에 다른 세션의 변경이 섞여 있으면 그 변경 때문에 리뷰 대상이 될 수 있습니다. 리뷰를 덜 하는 것보다 더 하는 쪽을 택했습니다.
 - 검증 이슈를 고친 수정(`/task-autopilot` 이슈 파일)은 리뷰를 거치지 않습니다.
+
+<a id="decision-0086"></a>
+
+### 0086. 검증 문서가 없으면 `/task-verify`를 안내하지 않는다
+
+- 상태: 채택
+- 결정 커밋: 커밋 전 (2026-12-15)
+- 대체한 결정: —
+
+#### 맥락
+
+통합 테스트 기반 작업(`docs/tasks/01-integration-foundation` 등 5개 덩어리)은 신규·변경 엔드포인트와 화면 변경이 없어, plan 세션이 `api-verify.md`·`playwright.md`를 의도적으로 생략하고 `docs/tasks/README.md`의 "생략한 문서" 절에 사유를 적었습니다. 그런데 `/task-review-loop` 완료와 `/task-autopilot`(리뷰 대상 아님) 성공은 무조건 `/task-verify`를 안내했습니다. 그 결과 사람이 연 `/task-verify` 세션은 검증할 문서가 없어 다른 폴더 후보를 묻는 질문 창만 띄우고 끝났습니다.
+
+#### 이전 규칙
+
+| 항목 | before |
+|---|---|
+| `/task-review-loop` 완료·`/task-autopilot`(리뷰 대상 아님) 성공의 다음 명령 | 항상 `/task-verify` |
+| `/task-verify`에서 두 문서가 다 없을 때 | 항상 다른 폴더의 후보를 AskUserQuestion으로 물음 |
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| `/task-review-loop` 완료·`/task-autopilot`(리뷰 대상 아님) 성공의 다음 명령 | 항상 `/task-verify` | 대상 폴더에 `api-verify.md`·`playwright.md`가 둘 다 없으면 `다음 명령 없음: 검증 문서 없음(의도된 생략), 커밋 가능` |
+| `/task-verify`에서 두 문서가 다 없을 때 | 항상 후보를 물음 | 생략 사유가 기록돼 있으면 사유를 보고하고 `다음 명령 없음: 검증 대상 문서 없음(의도된 생략), 커밋 가능`. 사유가 없을 때만 후보를 물음 |
+
+#### 근거
+
+- 검증 문서 생략은 plan 세션의 판단이며 사유가 문서로 남습니다. 다음 명령 규칙이 그 판단을 무시하면 빈 세션을 여는 비용만 생깁니다.
+- 검증 문서가 없는 작업은 `./gradlew build`(그리고 필요하면 `integrationTest`)로 이미 검증이 끝났습니다.
+- `/task-verify` 보강은 사람이 직접 잘못 실행한 경우의 방어선입니다. 사유가 없으면 여전히 경로 착오일 수 있으므로 후보 질문은 남깁니다.
+
+#### 결과·감수한 손실
+
+- 판정은 파일 존재 여부로만 합니다. plan 세션이 검증 문서를 실수로 빠뜨린 경우에도 검증 없이 커밋 가능으로 안내됩니다. 생략 사유를 `docs/tasks/README.md`나 완료 보고에 적는 plan 규칙이 이를 드러내는 수단입니다.
