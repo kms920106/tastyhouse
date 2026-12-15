@@ -39,7 +39,7 @@ export default function PhotoUploader({
           disabled={isUploading || uploadedFiles.length >= maxCount}
         />
         <div className="flex flex-col items-center gap-2.5">
-          {isUploading ? <Spinner /> : <Icon name="camera" />}
+          {isUploading ? <Spinner /> : <Icon name="camera" className="h-[18px] object-contain" />}
           <span className="text-[11px] leading-[11px] text-[#999999]">
             {uploadedFiles.length}/{maxCount}
           </span>
@@ -52,6 +52,7 @@ export default function PhotoUploader({
             alt={`uploaded-${index}`}
             className="object-cover border border-border-input box-border"
             fill
+            sizes="33vw"
           />
           <button
             type="button"

@@ -42,7 +42,7 @@ export default async function ReservationCompleteContent({ reservationId }: Prop
         <div className="w-full rounded-xl border border-line p-[20px]">
           <div className="flex items-center gap-[12px]">
             <div className="relative w-[60px] h-[60px] rounded-lg overflow-hidden shrink-0 bg-gray-100">
-              <OptionalImage src={shopImageUrl} alt={shopName} fill className="object-cover" />
+              <OptionalImage src={shopImageUrl} alt={shopName} fill className="object-cover" sizes="60px" />
             </div>
             <div className="flex flex-col gap-2">
               <p className="text-sm leading-[14px] text-[#888888] truncate">{shopName}</p>

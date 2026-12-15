@@ -13,14 +13,9 @@ export default function FacilityItemContent({ name, imageUrl, isSelected }: Prop
   return (
     <>
       <div className="relative flex items-center justify-center w-full h-12 mb-[15px]">
-        <Image
-          src={imageUrl}
-          alt={name}
-          width={32}
-          height={25}
-          className="object-contain max-w-full max-h-full"
-          style={{ width: 'auto', height: 'auto' }}
-        />
+        <div className="relative w-8 h-[25px]">
+          <Image src={imageUrl} alt={name} fill className="object-contain" sizes="32px" />
+        </div>
       </div>
       <span
         className={cn(

@@ -10,7 +10,7 @@ interface Props {
 export default function SearchButton({ onClick }: Props) {
   return (
     <HeaderIconButton onClick={onClick}>
-      <Icon name="search" />
+      <Icon name="search" className="h-[18px] object-contain" />
     </HeaderIconButton>
   )
 }

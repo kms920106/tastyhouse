@@ -40,6 +40,7 @@
 - `BorderedSection` 중첩 주의 (부모가 이미 감싸면 자식에서 중복 금지 — `app/CLAUDE.md` §4.10)
 - API에서 받은 원격 이미지 URL은 `OptionalImage`(또는 `ImageContainer`)로 렌더합니다. `next/image`에 직접 넘기거나 `?? ''`로 막지 않습니다(빈 src는 React 19 콘솔 에러). 빈 자리는 감싸는 컨테이너의 배경(`bg-gray-100`)이 담당합니다
 - `fill` 이미지에는 실제 표시 폭에 맞는 `sizes`를 반드시 준다(없으면 Next가 100vw로 가정해 큰 이미지를 받고 경고를 낸다).
+- 크기를 보장할 수 없는 원격 이미지(업로드 아이콘 등)는 `width/height: auto`로 원본 크기를 쓰지 말고, 고정 크기 박스 + `fill` + `object-contain` + `sizes`로 렌더합니다(한 축만 바뀌면 Next가 "width or height modified" 경고를 냅니다).
 - className은 `tailwind-merge`/`clsx`(`@/lib/utils`의 `cn`)로 병합
 
 ## Dependencies

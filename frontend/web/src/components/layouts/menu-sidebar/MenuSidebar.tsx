@@ -1,7 +1,14 @@
 'use client'
 
 import IconLink from '@/components/ui/IconLink'
-import { Sidebar, SidebarContent, SidebarHeader, useSidebar } from '@/components/ui/shadcn/sidebar'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/shadcn/sheet'
+import { SidebarContent, SidebarHeader, useSidebar } from '@/components/ui/shadcn/sidebar'
 import { PAGE_PATHS } from '@/lib/paths'
 import Icon from '@/components/ui/Icon'
 import { useEffect, useState } from 'react'
@@ -24,7 +31,7 @@ function MenuSidebarContent({ isLoggedIn }: Props) {
             <Icon name="setting-black" />
           </IconLink>
           <IconLink href={PAGE_PATHS.SEARCH} className="w-[18px] h-[18px]">
-            <Icon name="search" />
+            <Icon name="search" className="h-[18px] object-contain" />
           </IconLink>
           <button
             onClick={() => setOpenMobile(false)}
@@ -44,18 +51,31 @@ function MenuSidebarContent({ isLoggedIn }: Props) {
 }
 
 export default function MenuSidebar({ isLoggedIn }: Props) {
-  const { open, openMobile } = useSidebar()
+  const { openMobile, setOpenMobile } = useSidebar()
   const [hasOpened, setHasOpened] = useState(false)
 
   useEffect(() => {
-    if (open || openMobile) {
+    if (openMobile) {
       setHasOpened(true)
     }
-  }, [open, openMobile])
+  }, [openMobile])
 
   return (
-    <Sidebar side="left" collapsible="offcanvas">
-      {hasOpened && <MenuSidebarContent isLoggedIn={isLoggedIn} />}
-    </Sidebar>
+    <Sheet open={openMobile} onOpenChange={setOpenMobile}>
+      <SheetContent
+        side="left"
+        data-sidebar="sidebar"
+        data-slot="sidebar"
+        className="bg-sidebar text-sidebar-foreground w-full p-0 [&>button]:hidden"
+      >
+        <SheetHeader className="sr-only">
+          <SheetTitle>메뉴</SheetTitle>
+          <SheetDescription>메뉴 사이드바</SheetDescription>
+        </SheetHeader>
+        <div className="flex h-full w-full flex-col">
+          {hasOpened && <MenuSidebarContent isLoggedIn={isLoggedIn} />}
+        </div>
+      </SheetContent>
+    </Sheet>
   )
 }

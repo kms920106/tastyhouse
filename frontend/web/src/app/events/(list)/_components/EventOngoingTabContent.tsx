@@ -43,6 +43,7 @@ export default function EventOngoingTabContent() {
                 alt={event.name}
                 fill
                 className="object-cover"
+                sizes="100vw"
                 onError={(e) => {
                   const target = e.target as HTMLImageElement
                   target.style.display = 'none'

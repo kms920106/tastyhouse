@@ -17,7 +17,7 @@ export default function SearchInput({ value, onChange }: Props) {
         className="!bg-[#fafafa] rounded-[2.5px] border-line pr-[40px]"
       />
       <button className="absolute right-[17px] top-1/2 -translate-y-1/2">
-        <Icon name="search" />
+        <Icon name="search" className="h-[18px] object-contain" />
       </button>
     </div>
   )

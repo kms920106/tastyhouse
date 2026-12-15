@@ -30,6 +30,7 @@
 - 데이터 페칭이 필요하면 `@tanstack/react-query` 직접 사용 금지 → domain hook 경유
 - Props에 DTO 타입(`*Response` 등) 직접 사용 금지 → model 타입 사용
 - Skeleton은 `[Component]Skeleton.tsx`로 동일 디렉토리에 배치
+- 메뉴 사이드바(`layouts/menu-sidebar`)는 화면 폭과 관계없이 Sheet 오버레이로 렌더하고, 열림 상태는 `useSidebar()`의 `openMobile`/`setOpenMobile` 하나만 씁니다. shadcn `<Sidebar>`의 데스크톱 고정 모드(`open`)는 쓰지 않습니다
 
 ### Common Patterns
 
