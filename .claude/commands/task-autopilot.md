@@ -32,7 +32,10 @@ description: docs/tasks 스펙을 autopilot으로 구현한다(인자 없음/all
 
 ## 다른 탭에서 실행할 명령
 autopilot 호출이 모두 끝난 뒤 **이 세션의 최종 보고 맨 끝**에 `**다른 탭에서 실행할 명령**` 줄을 두고, 그 아래 코드 블록에 다음 명령을 한 줄에 하나씩 적어. 형식과 전체 대응표는 `docs/workflow/README.md`의 "세션 종료 시 다음 명령" 절이 소유해.
-- 스펙 구현·빌드 성공 → `/task-verify`(덩어리 폴더면 `/task-verify {덩어리-slug}`). 스키마 변경(`*.sql`)이 있으면 블록 바로 위에 "DB 적용 후 실행"이라고 적어.
+- 스펙 구현·빌드 성공 → 먼저 `docs/workflow/README.md`의 "리뷰 대상 판정" 절 명령을 리포 루트에서 실행해.
+  - 한 줄이라도 출력되면 → `/task-review-loop`(덩어리 폴더면 기준 스펙 경로를 붙여, 예: `/task-review-loop docs/tasks/{덩어리-slug}/backend.md`). 보고에 걸린 경로를 적고 "리뷰 대상 경로 변경으로 검증 전 리뷰"라고 밝혀.
+  - 출력이 없으면 → `/task-verify`(덩어리 폴더면 `/task-verify {덩어리-slug}`).
+  - 어느 쪽이든 스키마 변경(`*.sql`)이 있으면 블록 바로 위에 "DB 적용 후 실행"이라고 적어.
 - 이슈 파일 수정 완료 → `/task-verify`(덩어리 폴더면 slug를 붙여).
 - backend 빌드 실패로 중단, 파일이 없어 후보만 보여주고 끝냄 → 코드 블록 대신 `다음 명령 없음: {사유}` 한 줄.
 
