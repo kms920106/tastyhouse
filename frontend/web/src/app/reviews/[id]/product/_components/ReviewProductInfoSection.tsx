@@ -10,7 +10,7 @@ import { COMMON_ERROR_MESSAGES } from '@/constants/errors'
 import { reviewRepository } from '@/domains/review/review.repository'
 import { formatNumber } from '@/lib/number'
 import { PAGE_PATHS } from '@/lib/paths'
-import Image from 'next/image'
+import OptionalImage from '@/components/ui/OptionalImage'
 import Link from 'next/link'
 import ReviewTagList from '../../(detail)/_components/ReviewTagList'
 
@@ -74,8 +74,8 @@ export default async function ReviewProductInfoSection({ reviewId }: Props) {
           <>
             <BorderedSection>
               <div className="px-[15px] py-5 flex items-center gap-4">
-                <div className="relative w-[50px] h-[50px] flex-shrink-0 overflow-hidden">
-                  <Image
+                <div className="relative w-[50px] h-[50px] flex-shrink-0 overflow-hidden bg-gray-100">
+                  <OptionalImage
                     src={productImageUrl}
                     alt={productName}
                     fill

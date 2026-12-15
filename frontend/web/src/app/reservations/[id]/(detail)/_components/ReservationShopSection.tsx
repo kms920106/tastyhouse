@@ -33,7 +33,7 @@ export default function ReservationShopSection({
       <h2 className="text-base leading-[16px] mb-4">{shopName}</h2>
       <div className="flex items-center justify-between">
         <div className="flex-1 flex items-center gap-[15px]">
-          <ImageContainer src={shopImageUrl ?? ''} alt={shopName} size={60} />
+          <ImageContainer src={shopImageUrl} alt={shopName} size={60} />
           <div className="flex flex-col gap-[7px] min-w-0">
             {roadAddress && (
               <div className="text-sm leading-relaxed line-clamp-2">{roadAddress}</div>

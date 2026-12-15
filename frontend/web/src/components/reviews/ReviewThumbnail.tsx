@@ -1,14 +1,14 @@
-import Image from 'next/image'
+import OptionalImage from '@/components/ui/OptionalImage'
 
 interface Props {
-  imageUrl: string
+  imageUrl: string | null
   priority?: boolean
 }
 
 export default function ReviewThumbnail({ imageUrl, priority }: Props) {
   return (
     <div className="relative aspect-square overflow-hidden bg-line">
-      <Image
+      <OptionalImage
         src={imageUrl}
         alt="리뷰 이미지"
         fill

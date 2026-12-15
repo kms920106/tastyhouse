@@ -1,6 +1,6 @@
 import BorderedSection from '@/components/ui/BorderedSection'
 import { formatNumber } from '@/lib/number'
-import Image from 'next/image'
+import OptionalImage from '@/components/ui/OptionalImage'
 
 interface Props {
   productImageUrl: string | null
@@ -16,9 +16,9 @@ export default function ReviewDetailProductCard({
   return (
     <BorderedSection>
       <div className="px-[15px] py-5 flex items-center gap-4">
-        <div className="relative w-[50px] h-[50px] flex-shrink-0 overflow-hidden">
-          <Image
-            src={productImageUrl ?? ''}
+        <div className="relative w-[50px] h-[50px] flex-shrink-0 overflow-hidden bg-gray-100">
+          <OptionalImage
+            src={productImageUrl}
             alt={productName}
             fill
             className="object-cover"

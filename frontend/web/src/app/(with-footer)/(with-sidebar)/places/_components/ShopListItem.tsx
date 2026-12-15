@@ -19,7 +19,7 @@ import type { ShopFoodType } from '@/domains/shop/shop.types'
 interface Props {
   id: number
   name: string
-  imageUrl: string
+  imageUrl: string | null
   stationName: string
   rating: number
   reviewCount: number

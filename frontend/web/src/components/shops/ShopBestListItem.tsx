@@ -15,7 +15,7 @@ import { ShopFoodType, getShopFoodTypeCodeName } from '@/domains/shop'
 type Props = {
   id: number
   name: string
-  imageUrl: string
+  imageUrl: string | null
   stationName: string
   rating: number
   foodTypes: ShopFoodType[]

@@ -5,7 +5,7 @@ export interface ProductCategory {
 
 export interface Product {
   id: number
-  imageUrl: string
+  imageUrl: string | null
   spiciness: number | null
   name: string
   originalPrice: number

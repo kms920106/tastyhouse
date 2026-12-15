@@ -20,7 +20,7 @@ export interface RankPrizeListItemResponse {
   prizeRank: number
   name: string
   brand: string
-  imageUrl: string
+  imageUrl: string | null
 }
 
 export interface RankMemberListItemResponse {

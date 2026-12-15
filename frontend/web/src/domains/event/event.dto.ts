@@ -9,13 +9,13 @@ export interface EventListQuery {
 export interface EventListItemResponse {
   id: number
   name: string
-  thumbnailImageUrl: string
+  thumbnailImageUrl: string | null
   startAt: string
   endAt: string
 }
 
 export interface EventDetailResponse {
-  bannerImageUrl: string
+  bannerImageUrl: string | null
 }
 
 export interface EventAnnouncementListItemResponse {

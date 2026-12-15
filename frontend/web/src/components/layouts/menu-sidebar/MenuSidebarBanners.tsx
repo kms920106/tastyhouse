@@ -1,7 +1,7 @@
 'use client'
 
 import { useSidebarBanners } from '@/domains/banner/banner.hook'
-import Image from 'next/image'
+import OptionalImage from '@/components/ui/OptionalImage'
 import Link from 'next/link'
 import 'swiper/css'
 import { Autoplay } from 'swiper/modules'
@@ -24,14 +24,14 @@ export default function MenuSidebarBanners() {
       >
         {banners.map((banner, index) => (
           <SwiperSlide key={banner.id}>
-            <div className="relative w-full aspect-[3/1] rounded-[5px] overflow-hidden">
+            <div className="relative w-full aspect-[3/1] rounded-[5px] overflow-hidden bg-gray-100">
               {banner.linkUrl ? (
                 <Link
                   href={banner.linkUrl}
                   rel="noopener noreferrer"
                   className="relative block w-full h-full"
                 >
-                  <Image
+                  <OptionalImage
                     src={banner.imageUrl}
                     alt={banner.title}
                     fill
@@ -40,7 +40,7 @@ export default function MenuSidebarBanners() {
                   />
                 </Link>
               ) : (
-                <Image
+                <OptionalImage
                   src={banner.imageUrl}
                   alt={banner.title}
                   fill

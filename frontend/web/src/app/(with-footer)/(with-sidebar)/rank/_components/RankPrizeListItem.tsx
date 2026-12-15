@@ -1,4 +1,4 @@
-import Image from 'next/image'
+import OptionalImage from '@/components/ui/OptionalImage'
 import Icon from '@/components/ui/Icon'
 import { getRankPodiumIconName, type RankTopNo } from '@/components/ui/icon-helpers'
 
@@ -7,7 +7,7 @@ interface Prize {
   prizeRank: number
   name: string
   brand: string
-  imageUrl: string
+  imageUrl: string | null
 }
 
 interface Props {
@@ -24,7 +24,13 @@ export default function RankPrizeListItem({ prize }: Props) {
           <Icon name={getRankPodiumIconName(prizeRank as RankTopNo)} className="w-full h-auto" />
         </div>
         <div className="flex items-center justify-center w-full h-full bg-white border border-line rounded-full">
-          <Image src={imageUrl} alt={name} width={80} height={80} className="w-[55%] h-auto" />
+          <OptionalImage
+            src={imageUrl}
+            alt={name}
+            width={80}
+            height={80}
+            className="w-[55%] h-auto"
+          />
         </div>
       </div>
       <div className="flex flex-col gap-1 w-full text-center">

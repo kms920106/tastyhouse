@@ -7,7 +7,7 @@ import 'swiper/css/pagination'
 import Rating from '@/components/ui/Rating'
 import { PAGE_PATHS } from '@/lib/paths'
 import { cn } from '@/lib/utils'
-import Image from 'next/image'
+import OptionalImage from '@/components/ui/OptionalImage'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { SlArrowLeft, SlArrowRight } from 'react-icons/sl'
@@ -19,7 +19,7 @@ import { HomeBestReviewSwiperSkeleton } from './HomeBestReviewSwiperSkeleton'
 interface BestReviewItem {
   id: number
   content: string
-  imageUrl: string
+  imageUrl: string | null
   stationName: string
   shopName: string
   productName: string
@@ -82,7 +82,7 @@ export default function HomeBestReviewSwiper({ reviews }: Props) {
                 )}
               >
                 <div className="relative mb-[15px] w-full bg-gray-100 pt-[75%]">
-                  <Image
+                  <OptionalImage
                     src={review.imageUrl}
                     alt={review.content}
                     fill

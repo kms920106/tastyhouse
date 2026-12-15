@@ -9,7 +9,7 @@ export interface ReviewLatestQuery extends PaginationParams {
 export interface ReviewBestListItemResponse {
   id: number
   content: string
-  imageUrl: string
+  imageUrl: string | null
   stationName: string
   shopName: string
   productName: string

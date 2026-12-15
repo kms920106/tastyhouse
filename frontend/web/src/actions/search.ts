@@ -26,7 +26,7 @@ export async function getSearchMenus({
     data: result.data?.map<Product>((item) => ({
       id: item.id,
       name: item.name,
-      imageUrl: item.imageUrl ?? '',
+      imageUrl: item.imageUrl,
       originalPrice: item.originalPrice,
       discountPrice: item.discountPrice,
       discountRate: item.discountRate,

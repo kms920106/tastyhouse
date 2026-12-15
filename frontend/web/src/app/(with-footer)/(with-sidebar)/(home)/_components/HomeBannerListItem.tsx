@@ -1,5 +1,5 @@
 import { Banner } from '@/domains/banner/banner.model'
-import Image from 'next/image'
+import OptionalImage from '@/components/ui/OptionalImage'
 import Link from 'next/link'
 
 interface Props {
@@ -13,9 +13,9 @@ export default function HomeBannerListItem({ banner, priority = false }: Props) 
       <Link
         href={banner.linkUrl}
         rel="noopener noreferrer"
-        className="relative block w-full h-full"
+        className="relative block w-full h-full bg-gray-100"
       >
-        <Image
+        <OptionalImage
           src={banner.imageUrl}
           alt={banner.title}
           fill
@@ -28,8 +28,8 @@ export default function HomeBannerListItem({ banner, priority = false }: Props) 
   }
 
   return (
-    <div className="relative w-full h-full">
-      <Image
+    <div className="relative w-full h-full bg-gray-100">
+      <OptionalImage
         src={banner.imageUrl}
         alt={banner.title}
         fill

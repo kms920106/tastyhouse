@@ -19,6 +19,7 @@
 | `FetchErrorState.tsx` / `ErrorStateSection.tsx`            | 에러 표시 (페칭 실패 UI)                                 |
 | `Rating*.tsx` / `Avatar.tsx` / `HashTag*.tsx`              | 평점·아바타·태그 표시                                    |
 | `Image*.tsx` / `PhotoUploader.tsx`                         | 이미지 컨테이너·스와이퍼·라이트박스·업로더               |
+| `OptionalImage.tsx`                                        | src가 null·빈 문자열이면 렌더하지 않는 `next/image` 래퍼 |
 | `Icon.tsx` / `icon-registry.ts` / `icon-helpers.ts`        | 아이콘 레지스트리·헬퍼                                   |
 | `HtmlContent.tsx`                                          | sanitize된 HTML 렌더링 (약관·공지 본문)                  |
 | `BorderedSection.tsx` / `SectionStack.tsx` / `Divider.tsx` | 레이아웃 섹션                                            |
@@ -37,6 +38,7 @@
 - 도메인 데이터·페칭·비즈니스 로직 금지 — 순수 프레젠테이션만
 - shadcn 컴포넌트를 직접 쓰기보다 `App*` 래퍼가 있으면 그것을 사용
 - `BorderedSection` 중첩 주의 (부모가 이미 감싸면 자식에서 중복 금지 — `app/CLAUDE.md` §4.10)
+- API에서 받은 원격 이미지 URL은 `OptionalImage`(또는 `ImageContainer`)로 렌더합니다. `next/image`에 직접 넘기거나 `?? ''`로 막지 않습니다(빈 src는 React 19 콘솔 에러). 빈 자리는 감싸는 컨테이너의 배경(`bg-gray-100`)이 담당합니다
 - className은 `tailwind-merge`/`clsx`(`@/lib/utils`의 `cn`)로 병합
 
 ## Dependencies

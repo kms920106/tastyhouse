@@ -34,7 +34,7 @@ export interface ReservationResponse {
 export interface ReservationCompleteResponse {
   id: number
   shopName: string
-  shopImageUrl: string
+  shopImageUrl: string | null
   reservationAt: string
   partySize: number
 }

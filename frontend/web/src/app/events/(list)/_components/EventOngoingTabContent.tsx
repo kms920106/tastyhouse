@@ -5,7 +5,7 @@ import { useActiveEvents } from '@/domains/event/event.hook'
 import { useIntersectionObserver } from '@/hooks/useIntersectionObserver'
 import { formatDate } from '@/lib/date'
 import { PAGE_PATHS } from '@/lib/paths'
-import Image from 'next/image'
+import OptionalImage from '@/components/ui/OptionalImage'
 import Link from 'next/link'
 import { useEffect } from 'react'
 import { EventListSkeleton } from './EventListSkeleton'
@@ -37,8 +37,8 @@ export default function EventOngoingTabContent() {
       <div className="flex flex-col gap-2.5">
         {events.map((event) => (
           <Link key={event.id} href={PAGE_PATHS.EVENT_DETAIL(event.id)} className="cursor-pointer">
-            <div className="relative w-full aspect-[2/1]">
-              <Image
+            <div className="relative w-full aspect-[2/1] bg-gray-100">
+              <OptionalImage
                 src={event.thumbnailImageUrl}
                 alt={event.name}
                 fill

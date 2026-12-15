@@ -7,7 +7,7 @@ import 'swiper/css/pagination'
 import DiscountProductItem from '@/components/products/DiscountProductItem'
 import Divider from '@/components/ui/Divider'
 import { PAGE_PATHS } from '@/lib/paths'
-import Image from 'next/image'
+import OptionalImage from '@/components/ui/OptionalImage'
 import Link from 'next/link'
 import { Fragment, useEffect, useState } from 'react'
 import { Swiper, SwiperSlide } from 'swiper/react'
@@ -25,7 +25,7 @@ interface Product {
 
 interface Place {
   id: number
-  imageUrl: string
+  imageUrl: string | null
   name: string
   title: string
   content: string
@@ -62,8 +62,8 @@ export default function HomeChoiceSwiper({ places }: Props) {
         {places.map((place) => (
           <SwiperSlide key={place.id}>
             <Link href={PAGE_PATHS.PLACE_DETAIL(place.id)}>
-              <div className="relative w-full aspect-[2/3] overflow-hidden">
-                <Image
+              <div className="relative w-full aspect-[2/3] overflow-hidden bg-gray-100">
+                <OptionalImage
                   src={place.imageUrl}
                   alt={place.name}
                   fill

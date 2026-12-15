@@ -3,7 +3,7 @@ import Icon from '@/components/ui/Icon'
 import { reservationRepository } from '@/domains/reservation/reservation.repository'
 import { formatReservationSummary } from '@/lib/date'
 import { PAGE_PATHS } from '@/lib/paths'
-import Image from 'next/image'
+import OptionalImage from '@/components/ui/OptionalImage'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 
@@ -41,8 +41,8 @@ export default async function ReservationCompleteContent({ reservationId }: Prop
         </div>
         <div className="w-full rounded-xl border border-line p-[20px]">
           <div className="flex items-center gap-[12px]">
-            <div className="relative w-[60px] h-[60px] rounded-lg overflow-hidden shrink-0">
-              <Image src={shopImageUrl} alt={shopName} fill className="object-cover" />
+            <div className="relative w-[60px] h-[60px] rounded-lg overflow-hidden shrink-0 bg-gray-100">
+              <OptionalImage src={shopImageUrl} alt={shopName} fill className="object-cover" />
             </div>
             <div className="flex flex-col gap-2">
               <p className="text-sm leading-[14px] text-[#888888] truncate">{shopName}</p>

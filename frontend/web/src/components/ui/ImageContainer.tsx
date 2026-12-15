@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils'
-import Image from 'next/image'
+import OptionalImage from '@/components/ui/OptionalImage'
 
 interface Props {
   src: string | null | undefined
@@ -35,7 +35,7 @@ export default function ImageContainer({
         rounded === '2.5px' && 'rounded-[2.5px]',
       )}
     >
-      {src && <Image src={src} alt={alt} fill className="object-cover" sizes={sizeValue} />}
+      <OptionalImage src={src} alt={alt} fill className="object-cover" sizes={sizeValue} />
     </div>
   )
 }

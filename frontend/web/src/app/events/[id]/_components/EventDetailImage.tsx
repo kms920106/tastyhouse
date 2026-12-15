@@ -1,7 +1,7 @@
 import FetchErrorState from '@/components/ui/FetchErrorState'
 import { COMMON_ERROR_MESSAGES } from '@/constants/errors'
 import { eventRepository } from '@/domains/event/event.repository'
-import Image from 'next/image'
+import OptionalImage from '@/components/ui/OptionalImage'
 
 interface Props {
   eventId: number
@@ -19,7 +19,7 @@ export default async function EventDetailImage({ eventId }: Props) {
   }
 
   return (
-    <Image
+    <OptionalImage
       src={data.bannerImageUrl}
       alt="이벤트 배너"
       width={1080}

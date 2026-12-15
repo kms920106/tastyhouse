@@ -5,7 +5,7 @@ import 'swiper/css/pagination'
 import styles from '@/components/reviews/ReviewImageGallery.module.css'
 
 import { cn } from '@/lib/utils'
-import Image from 'next/image'
+import OptionalImage from '@/components/ui/OptionalImage'
 import { Pagination } from 'swiper/modules'
 import { Swiper, SwiperSlide } from 'swiper/react'
 
@@ -39,7 +39,7 @@ export default function ImageSwiper({ imageUrls, onImageClick }: Props) {
             className="relative w-full h-full cursor-pointer"
             onClick={() => onImageClick(index)}
           >
-            <Image
+            <OptionalImage
               src={imageUrl}
               alt={`이미지 ${index + 1}`}
               fill

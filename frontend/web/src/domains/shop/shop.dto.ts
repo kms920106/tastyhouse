@@ -155,7 +155,7 @@ export interface ShopReviewsByRatingResponse {
 export interface ShopBestListItemResponse {
   id: number
   name: string
-  imageUrl: string
+  imageUrl: string | null
   stationName: string
   rating: number
   foodTypes: ShopFoodType[]
@@ -170,7 +170,7 @@ export interface ShopBestListItemResponse {
 export interface ShopChoiceListItemResponse {
   id: number
   name: string
-  imageUrl: string
+  imageUrl: string | null
   title: string
   content: string
   products: ProductChoiceListItemResponse[]
@@ -179,7 +179,7 @@ export interface ShopChoiceListItemResponse {
 export interface ShopLatestListItemResponse {
   id: number
   name: string
-  imageUrl: string
+  imageUrl: string | null
   stationName: string
   rating: number
   reviewCount: number
