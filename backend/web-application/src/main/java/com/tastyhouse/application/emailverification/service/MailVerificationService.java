@@ -8,6 +8,7 @@ import com.tastyhouse.domain.emailverification.event.MailVerifiedEvent;
 import com.tastyhouse.domain.emailverification.model.MailVerification;
 import com.tastyhouse.domain.emailverification.model.MailVerificationPurpose;
 import com.tastyhouse.domain.emailverification.model.MailVerificationStatus;
+import com.tastyhouse.domain.exception.DomainException;
 import com.tastyhouse.domain.shared.vo.VerificationCode;
 import com.tastyhouse.application.emailverification.port.out.MailSendResult;
 import com.tastyhouse.application.emailverification.port.out.MailSenderPort;
@@ -76,10 +77,15 @@ public class MailVerificationService {
 
     public MailVerification confirm(String email, String verificationCode) {
         MailVerification verification = mailVerificationLoadPort
-            .findLatestPendingByEmail(email, MailVerificationStatus.PENDING)
+            .findLatestPendingByEmailForUpdate(email, MailVerificationStatus.PENDING)
             .orElseThrow(() -> new ApplicationException(WebErrorCode.MAIL_VERIFICATION_CODE_NOT_FOUND));
 
-        verification.verify(VerificationCode.of(verificationCode), LocalDateTime.now());
+        try {
+            verification.verify(VerificationCode.of(verificationCode), LocalDateTime.now());
+        } catch (DomainException e) {
+            mailVerificationSavePort.save(verification);
+            throw e;
+        }
         return mailVerificationSavePort.save(verification);
     }
 }

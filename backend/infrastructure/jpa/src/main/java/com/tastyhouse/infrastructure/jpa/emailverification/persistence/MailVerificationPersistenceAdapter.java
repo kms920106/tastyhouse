@@ -1,8 +1,10 @@
 package com.tastyhouse.infrastructure.jpa.emailverification.persistence;
 
+import java.util.Objects;
 import java.util.Optional;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.emailverification.model.MailVerification;
@@ -37,17 +39,30 @@ class MailVerificationPersistenceAdapter implements MailVerificationLoadPort, Ma
     }
 
     @Override
-    public Optional<MailVerification> findLatestPendingByEmail(String email, MailVerificationStatus status) {
-        MailVerificationJpaEntity entity = queryFactory
-            .selectFrom(mailVerificationJpaEntity)
+    public Optional<MailVerification> findLatestPendingByEmailForUpdate(String email, MailVerificationStatus status) {
+        String statusName = status == null ? null : status.name();
+        Long id = queryFactory
+            .select(mailVerificationJpaEntity.id)
+            .from(mailVerificationJpaEntity)
             .where(
                 mailVerificationJpaEntity.email.eq(email),
-                mailVerificationJpaEntity.status.eq(status == null ? null : status.name())
+                mailVerificationJpaEntity.status.eq(statusName)
             )
             .orderBy(mailVerificationJpaEntity.createdAt.desc())
             .limit(1)
             .fetchOne();
-        return Optional.ofNullable(entity).map(MailVerificationMapper::toDomain);
+        if (id == null) {
+            return Optional.empty();
+        }
+        MailVerificationJpaEntity entity = queryFactory
+            .selectFrom(mailVerificationJpaEntity)
+            .where(mailVerificationJpaEntity.id.eq(id))
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetchOne();
+        if (entity == null || !Objects.equals(entity.getStatus(), statusName)) {
+            return Optional.empty();
+        }
+        return Optional.of(MailVerificationMapper.toDomain(entity));
     }
 
     @Override

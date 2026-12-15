@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.tastyhouse.domain.emailverification.model.MailVerificationPurpose;
+import com.tastyhouse.domain.exception.DomainException;
 import com.tastyhouse.domain.member.model.Member;
 import com.tastyhouse.application.auth.token.MemberJwtTokenProvider;
 import com.tastyhouse.application.emailverification.service.MailVerificationService;
@@ -48,7 +49,7 @@ class AuthPasswordResetService {
         mailVerificationService.issue(username, MailVerificationPurpose.PASSWORD_RESET);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = DomainException.class)
     public String verifyPasswordResetCode(String username, String verificationCode) {
         mailVerificationService.confirm(username, verificationCode);
 

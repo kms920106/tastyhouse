@@ -48,6 +48,7 @@ class AuthPasswordResetApiController {
     }
 
     @Operation(summary = "비밀번호 찾기 - 인증코드 확인", description = "인증코드를 확인하고 비밀번호 재설정 토큰(15분 유효)을 발급합니다.")
+    @RateLimit(limit = 10, windowSeconds = 300, keyType = RateLimitKeyType.FIELD, keyField = "username", keyPrefix = "rate_limit:email_verification_confirm")
     @PostMapping("/v1/password-reset/verify")
     public ResponseEntity<ApiResponse<AuthPasswordResetTokenResponse>> verifyPasswordReset(@Valid @RequestBody PasswordResetVerifyRequest request) {
         return ResponseEntity.ok(ApiResponse.success(AuthPasswordResetTokenResponse.from(memberPasswordResetCodeVerifyUseCase.verifyPasswordResetCode(request.username(), request.verificationCode()))));

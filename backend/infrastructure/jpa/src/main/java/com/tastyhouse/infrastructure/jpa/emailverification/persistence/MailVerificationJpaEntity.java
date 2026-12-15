@@ -41,6 +41,9 @@ class MailVerificationJpaEntity {
     @Column(name = "verified_at")
     private LocalDateTime verifiedAt;
 
+    @Column(name = "failed_attempt_count", nullable = false)
+    private int failedAttemptCount;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -53,6 +56,7 @@ class MailVerificationJpaEntity {
         String status,
         LocalDateTime expiresAt,
         LocalDateTime verifiedAt,
+        int failedAttemptCount,
         LocalDateTime createdAt
     ) {
         this.email = email;
@@ -60,6 +64,7 @@ class MailVerificationJpaEntity {
         this.status = status;
         this.expiresAt = expiresAt;
         this.verifiedAt = verifiedAt;
+        this.failedAttemptCount = failedAttemptCount;
         this.createdAt = createdAt;
     }
 
@@ -69,14 +74,16 @@ class MailVerificationJpaEntity {
         String status,
         LocalDateTime expiresAt,
         LocalDateTime verifiedAt,
+        int failedAttemptCount,
         LocalDateTime createdAt
     ) {
-        return new MailVerificationJpaEntity(email, verificationCode, status, expiresAt, verifiedAt, createdAt);
+        return new MailVerificationJpaEntity(email, verificationCode, status, expiresAt, verifiedAt, failedAttemptCount, createdAt);
     }
 
-    void applyChanges(String status, LocalDateTime verifiedAt) {
+    void applyChanges(String status, LocalDateTime verifiedAt, int failedAttemptCount) {
         this.status = status;
         this.verifiedAt = verifiedAt;
+        this.failedAttemptCount = failedAttemptCount;
     }
 
     public Long getId() {
@@ -101,6 +108,10 @@ class MailVerificationJpaEntity {
 
     public LocalDateTime getVerifiedAt() {
         return this.verifiedAt;
+    }
+
+    public int getFailedAttemptCount() {
+        return this.failedAttemptCount;
     }
 
     public LocalDateTime getCreatedAt() {

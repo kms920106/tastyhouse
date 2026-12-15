@@ -7,5 +7,5 @@ import com.tastyhouse.domain.phoneverification.model.SmsVerificationStatus;
 
 public interface SmsVerificationLoadPort {
 
-    Optional<SmsVerification> findLatestPendingByPhoneNumber(String phoneNumber, SmsVerificationStatus status);
+    Optional<SmsVerification> findLatestPendingByPhoneNumberForUpdate(String phoneNumber, SmsVerificationStatus status);
 }

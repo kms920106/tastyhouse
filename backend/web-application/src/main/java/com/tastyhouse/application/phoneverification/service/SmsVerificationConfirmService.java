@@ -5,11 +5,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.tastyhouse.domain.exception.DomainException;
 import com.tastyhouse.application.phoneverification.port.in.SmsVerificationConfirmCommand;
 import com.tastyhouse.application.phoneverification.port.in.SmsVerificationConfirmUseCase;
 
 @Service
-@Transactional
+@Transactional(noRollbackFor = DomainException.class)
 class SmsVerificationConfirmService implements SmsVerificationConfirmUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(SmsVerificationConfirmService.class);

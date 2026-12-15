@@ -11,6 +11,7 @@ import com.tastyhouse.domain.emailverification.model.MailVerification;
 import com.tastyhouse.domain.emailverification.model.MailVerificationPurpose;
 import com.tastyhouse.domain.emailverification.model.MailVerificationStatus;
 import com.tastyhouse.domain.exception.BusinessException;
+import com.tastyhouse.domain.exception.DomainErrorCode;
 import com.tastyhouse.domain.member.model.Member;
 import com.tastyhouse.domain.member.model.MemberGrade;
 import com.tastyhouse.domain.member.model.MemberStatus;
@@ -150,6 +151,53 @@ class MailVerificationServiceTest {
             .hasFieldOrPropertyWithValue("errorCode", WebErrorCode.MAIL_VERIFICATION_CODE_NOT_FOUND);
     }
 
+    @Test
+    @DisplayName("confirm은 오답이어도 시도 횟수를 올린 인증을 저장하고 예외를 다시 던진다")
+    void confirm_withMismatch_savesIncrementedCountAndRethrows() {
+        FakeMailVerificationPersistence repository = new FakeMailVerificationPersistence();
+        List<Object> published = new ArrayList<>();
+        MailVerificationService service = new MailVerificationService(
+            new FakeMemberPersistence(false), repository, repository, new RecordingMailSender(), published::add);
+        MailVerification issued = service.issue("user@tastyhouse.com", MailVerificationPurpose.SIGN_UP);
+        repository.pending = issued;
+        int savedBefore = repository.saved.size();
+
+        assertThatThrownBy(() -> service.confirm("user@tastyhouse.com", wrongCode(issued)))
+            .isInstanceOf(BusinessException.class)
+            .hasFieldOrPropertyWithValue("errorCode", DomainErrorCode.MAIL_VERIFICATION_CODE_MISMATCH);
+
+        assertThat(repository.saved).hasSize(savedBefore + 1);
+        assertThat(repository.saved.get(savedBefore).getFailedAttemptCount()).isEqualTo(1);
+        assertThat(repository.saved.get(savedBefore).getStatus()).isEqualTo(MailVerificationStatus.PENDING);
+        assertThat(published).isEmpty();
+    }
+
+    @Test
+    @DisplayName("confirm은 5회째 오답이면 EXPIRED 상태를 저장하고 ATTEMPTS_EXCEEDED를 던진다")
+    void confirm_onFifthMismatch_savesExpired() {
+        FakeMailVerificationPersistence repository = new FakeMailVerificationPersistence();
+        MailVerificationService service = new MailVerificationService(
+            new FakeMemberPersistence(false), repository, repository, new RecordingMailSender(), event -> {
+        });
+        MailVerification issued = service.issue("user@tastyhouse.com", MailVerificationPurpose.SIGN_UP);
+        repository.pending = issued;
+
+        for (int attempt = 1; attempt < MailVerification.MAX_FAILED_ATTEMPTS; attempt++) {
+            assertThatThrownBy(() -> service.confirm("user@tastyhouse.com", wrongCode(issued))).isInstanceOf(BusinessException.class);
+        }
+        assertThatThrownBy(() -> service.confirm("user@tastyhouse.com", wrongCode(issued)))
+            .isInstanceOf(BusinessException.class)
+            .hasFieldOrPropertyWithValue("errorCode", DomainErrorCode.MAIL_VERIFICATION_ATTEMPTS_EXCEEDED);
+
+        MailVerification last = repository.saved.get(repository.saved.size() - 1);
+        assertThat(last.getFailedAttemptCount()).isEqualTo(MailVerification.MAX_FAILED_ATTEMPTS);
+        assertThat(last.getStatus()).isEqualTo(MailVerificationStatus.EXPIRED);
+    }
+
+    private static String wrongCode(MailVerification verification) {
+        return verification.getVerificationCode().value().equals("000000") ? "111111" : "000000";
+    }
+
     private static final class RecordingMailSender implements MailSenderPort {
 
         private final List<String> sent = new ArrayList<>();
@@ -193,12 +241,13 @@ class MailVerificationServiceTest {
                 mailVerification.getStatus(),
                 mailVerification.getExpiresAt(),
                 mailVerification.getVerifiedAt(),
+                mailVerification.getFailedAttemptCount(),
                 mailVerification.getCreatedAt()
             );
         }
 
         @Override
-        public Optional<MailVerification> findLatestPendingByEmail(String email, MailVerificationStatus status) {
+        public Optional<MailVerification> findLatestPendingByEmailForUpdate(String email, MailVerificationStatus status) {
             callOrder.add("findLatestPending:" + email);
             return Optional.ofNullable(pending);
         }

@@ -190,6 +190,14 @@ web-api에는 시더가 없어 대상 0건이므로(**공허 통과 회피**) ad
 → `sendVerificationCode()`의 `@RateLimit(keyPrefix = ...)`
 
 `keyPrefix`는 Redis 카운터 키다. 패키지·클래스가 `email`에서 `mail`로 개명됐어도 이 문자열은 **바꾸지 않는다** — 바꾸는 순간 기존 카운터가 통째로 버려져 배포 시점에 발송 한도가 전원 리셋된다(브루트포스 한도 초기화). `sms` 쪽은 원래부터 `rate_limit:sms_verification`이라 두 접두어가 대칭이 아닌 것이 **정상**이며, 대칭을 맞추려는 교정 대상이 아니다.
+
+### 인증번호 확인 `keyPrefix` 3개 — 개명하지 않고, 메일 2경로는 같은 값을 공유한다
+
+**대상**: `backend/web-api/src/main/java/com/tastyhouse/webapi/phoneverification/adapter/in/web/SmsVerificationApiController.java` → `confirmVerificationCode()`의 `@RateLimit(keyPrefix = "rate_limit:sms_verification_confirm")`, `backend/web-api/src/main/java/com/tastyhouse/webapi/emailverification/adapter/in/web/MailVerificationApiController.java` → `confirmVerificationCode()`의 `@RateLimit(keyPrefix = "rate_limit:email_verification_confirm")`, `backend/web-api/src/main/java/com/tastyhouse/webapi/auth/adapter/in/web/AuthPasswordResetApiController.java` → `verifyPasswordReset()`의 `@RateLimit(keyPrefix = "rate_limit:email_verification_confirm")`
+
+인증번호 무차별 대입을 막는 확인 요청 제한(5분 10회, FIELD 키)이다. 위 발송 prefix와 같은 이유로 **문자열을 바꾸지 않는다** — 바꾸면 배포 시점에 확인 한도가 전원 리셋된다. 메일 쪽 prefix의 `email`은 발송 prefix(`rate_limit:email_verification`)와 짝을 맞춘 Redis 키 문자열이라 `Mail*` 채널 어휘 규칙과 무관하다.
+
+**메일 확인(`email`)과 비밀번호 재설정 확인(`username`)은 같은 prefix를 써야 한다.** 둘 다 같은 이메일의 같은 `MAIL_VERIFICATION` 행을 대조하므로, prefix가 갈라지면 두 엔드포인트를 번갈아 써서 한도를 두 배로 쓸 수 있다. `email`과 `username`은 같은 이메일 문자열이라 Redis 키(`rate_limit:email_verification_confirm:{이메일}`)가 일치한다. 한쪽만 고치지 않는다([결정 0079](../../docs/domain/phoneverification.md#decision-0079)).
 ### `ShopOrderMethodItemResponse.code` / `.name` — wire 계약이므로 개명하지 않는다
 
 **대상**: `backend/web-api/src/main/java/com/tastyhouse/webapi/shop/adapter/in/web/response/ShopOrderMethodItemResponse.java`

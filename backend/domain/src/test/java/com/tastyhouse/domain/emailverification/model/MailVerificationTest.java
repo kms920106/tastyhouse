@@ -74,7 +74,7 @@ class MailVerificationTest {
         VerificationCode code = VerificationCode.of("123456");
 
         MailVerification verification = MailVerification.reconstitute(
-            1L, "test@example.com", code, MailVerificationStatus.VERIFIED, expiresAt, verifiedAt, createdAt
+            1L, "test@example.com", code, MailVerificationStatus.VERIFIED, expiresAt, verifiedAt, 3, createdAt
         );
 
         assertThat(verification.getId()).isEqualTo(1L);
@@ -85,5 +85,65 @@ class MailVerificationTest {
         assertThat(verification.getExpiresAt()).isEqualTo(expiresAt);
         assertThat(verification.getVerifiedAt()).isEqualTo(verifiedAt);
         assertThat(verification.getCreatedAt()).isEqualTo(createdAt);
+        assertThat(verification.getFailedAttemptCount()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("create로 생성하면 오답 횟수는 0이다")
+    void create_startsWithZeroFailedAttempts() {
+        assertThat(MailVerification.create("test@example.com").getFailedAttemptCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("verify는 1~4회 오답이면 MISMATCH를 던지며 횟수만 올리고 PENDING을 유지한다")
+    void verify_withMismatchBelowLimit_countsAndStaysPending() {
+        MailVerification verification = MailVerification.create("test@example.com");
+        LocalDateTime now = verification.getCreatedAt().plusMinutes(1);
+        VerificationCode wrong = wrongCode(verification);
+
+        for (int attempt = 1; attempt < MailVerification.MAX_FAILED_ATTEMPTS; attempt++) {
+            assertThatThrownBy(() -> verification.verify(wrong, now))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", DomainErrorCode.MAIL_VERIFICATION_CODE_MISMATCH);
+            assertThat(verification.getFailedAttemptCount()).isEqualTo(attempt);
+            assertThat(verification.getStatus()).isEqualTo(MailVerificationStatus.PENDING);
+        }
+    }
+
+    @Test
+    @DisplayName("verify는 5회째 오답이면 ATTEMPTS_EXCEEDED를 던지고 EXPIRED로 전이한다")
+    void verify_onFifthMismatch_expiresWithAttemptsExceeded() {
+        MailVerification verification = MailVerification.create("test@example.com");
+        LocalDateTime now = verification.getCreatedAt().plusMinutes(1);
+        VerificationCode wrong = wrongCode(verification);
+        for (int attempt = 1; attempt < MailVerification.MAX_FAILED_ATTEMPTS; attempt++) {
+            assertThatThrownBy(() -> verification.verify(wrong, now)).isInstanceOf(BusinessException.class);
+        }
+
+        assertThatThrownBy(() -> verification.verify(wrong, now))
+            .isInstanceOf(BusinessException.class)
+            .hasFieldOrPropertyWithValue("errorCode", DomainErrorCode.MAIL_VERIFICATION_ATTEMPTS_EXCEEDED);
+        assertThat(verification.getFailedAttemptCount()).isEqualTo(MailVerification.MAX_FAILED_ATTEMPTS);
+        assertThat(verification.getStatus()).isEqualTo(MailVerificationStatus.EXPIRED);
+    }
+
+    @Test
+    @DisplayName("verify는 4회 오답 뒤 정답을 넣으면 VERIFIED로 전이한다")
+    void verify_withCorrectCodeAfterFourMismatches_marksVerified() {
+        MailVerification verification = MailVerification.create("test@example.com");
+        LocalDateTime now = verification.getCreatedAt().plusMinutes(1);
+        VerificationCode wrong = wrongCode(verification);
+        for (int attempt = 1; attempt < MailVerification.MAX_FAILED_ATTEMPTS; attempt++) {
+            assertThatThrownBy(() -> verification.verify(wrong, now)).isInstanceOf(BusinessException.class);
+        }
+
+        verification.verify(verification.getVerificationCode(), now);
+
+        assertThat(verification.getStatus()).isEqualTo(MailVerificationStatus.VERIFIED);
+        assertThat(verification.getVerifiedAt()).isEqualTo(now);
+    }
+
+    private static VerificationCode wrongCode(MailVerification verification) {
+        return VerificationCode.of(verification.getVerificationCode().value().equals("000000") ? "111111" : "000000");
     }
 }

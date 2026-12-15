@@ -76,7 +76,7 @@ class SmsVerificationTest {
         PhoneNumber phoneNumber = new PhoneNumber("01012345678");
 
         SmsVerification verification = SmsVerification.reconstitute(
-            1L, phoneNumber, code, SmsVerificationStatus.VERIFIED, expiresAt, verifiedAt, createdAt
+            1L, phoneNumber, code, SmsVerificationStatus.VERIFIED, expiresAt, verifiedAt, 3, createdAt
         );
 
         assertThat(verification.getId()).isEqualTo(1L);
@@ -87,5 +87,65 @@ class SmsVerificationTest {
         assertThat(verification.getExpiresAt()).isEqualTo(expiresAt);
         assertThat(verification.getVerifiedAt()).isEqualTo(verifiedAt);
         assertThat(verification.getCreatedAt()).isEqualTo(createdAt);
+        assertThat(verification.getFailedAttemptCount()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("create로 생성하면 오답 횟수는 0이다")
+    void create_startsWithZeroFailedAttempts() {
+        assertThat(SmsVerification.create("01012345678").getFailedAttemptCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("verify는 1~4회 오답이면 MISMATCH를 던지며 횟수만 올리고 PENDING을 유지한다")
+    void verify_withMismatchBelowLimit_countsAndStaysPending() {
+        SmsVerification verification = SmsVerification.create("01012345678");
+        LocalDateTime now = verification.getCreatedAt().plusMinutes(1);
+        VerificationCode wrong = wrongCode(verification);
+
+        for (int attempt = 1; attempt < SmsVerification.MAX_FAILED_ATTEMPTS; attempt++) {
+            assertThatThrownBy(() -> verification.verify(wrong, now))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", DomainErrorCode.SMS_VERIFICATION_CODE_MISMATCH);
+            assertThat(verification.getFailedAttemptCount()).isEqualTo(attempt);
+            assertThat(verification.getStatus()).isEqualTo(SmsVerificationStatus.PENDING);
+        }
+    }
+
+    @Test
+    @DisplayName("verify는 5회째 오답이면 ATTEMPTS_EXCEEDED를 던지고 EXPIRED로 전이한다")
+    void verify_onFifthMismatch_expiresWithAttemptsExceeded() {
+        SmsVerification verification = SmsVerification.create("01012345678");
+        LocalDateTime now = verification.getCreatedAt().plusMinutes(1);
+        VerificationCode wrong = wrongCode(verification);
+        for (int attempt = 1; attempt < SmsVerification.MAX_FAILED_ATTEMPTS; attempt++) {
+            assertThatThrownBy(() -> verification.verify(wrong, now)).isInstanceOf(BusinessException.class);
+        }
+
+        assertThatThrownBy(() -> verification.verify(wrong, now))
+            .isInstanceOf(BusinessException.class)
+            .hasFieldOrPropertyWithValue("errorCode", DomainErrorCode.SMS_VERIFICATION_ATTEMPTS_EXCEEDED);
+        assertThat(verification.getFailedAttemptCount()).isEqualTo(SmsVerification.MAX_FAILED_ATTEMPTS);
+        assertThat(verification.getStatus()).isEqualTo(SmsVerificationStatus.EXPIRED);
+    }
+
+    @Test
+    @DisplayName("verify는 4회 오답 뒤 정답을 넣으면 VERIFIED로 전이한다")
+    void verify_withCorrectCodeAfterFourMismatches_marksVerified() {
+        SmsVerification verification = SmsVerification.create("01012345678");
+        LocalDateTime now = verification.getCreatedAt().plusMinutes(1);
+        VerificationCode wrong = wrongCode(verification);
+        for (int attempt = 1; attempt < SmsVerification.MAX_FAILED_ATTEMPTS; attempt++) {
+            assertThatThrownBy(() -> verification.verify(wrong, now)).isInstanceOf(BusinessException.class);
+        }
+
+        verification.verify(verification.getVerificationCode(), now);
+
+        assertThat(verification.getStatus()).isEqualTo(SmsVerificationStatus.VERIFIED);
+        assertThat(verification.getVerifiedAt()).isEqualTo(now);
+    }
+
+    private static VerificationCode wrongCode(SmsVerification verification) {
+        return VerificationCode.of(verification.getVerificationCode().value().equals("000000") ? "111111" : "000000");
     }
 }

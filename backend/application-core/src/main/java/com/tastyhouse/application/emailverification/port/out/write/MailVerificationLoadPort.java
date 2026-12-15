@@ -7,5 +7,5 @@ import com.tastyhouse.domain.emailverification.model.MailVerificationStatus;
 
 public interface MailVerificationLoadPort {
 
-    Optional<MailVerification> findLatestPendingByEmail(String email, MailVerificationStatus status);
+    Optional<MailVerification> findLatestPendingByEmailForUpdate(String email, MailVerificationStatus status);
 }

@@ -5,11 +5,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.tastyhouse.domain.exception.DomainException;
 import com.tastyhouse.application.emailverification.port.in.MailVerificationConfirmCommand;
 import com.tastyhouse.application.emailverification.port.in.MailVerificationConfirmUseCase;
 
 @Service
-@Transactional
+@Transactional(noRollbackFor = DomainException.class)
 class MailVerificationConfirmService implements MailVerificationConfirmUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(MailVerificationConfirmService.class);

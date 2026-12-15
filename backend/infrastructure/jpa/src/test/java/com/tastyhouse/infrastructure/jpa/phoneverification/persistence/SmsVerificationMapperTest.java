@@ -24,6 +24,7 @@ class SmsVerificationMapperTest {
             9L, new PhoneNumber("01012345678"), VerificationCode.of("246801"), SmsVerificationStatus.VERIFIED,
             LocalDateTime.of(2026, 1, 2, 3, 4, 5),
             LocalDateTime.of(2026, 2, 3, 4, 5, 6),
+            2,
             LocalDateTime.of(2026, 3, 4, 5, 6, 7));
 
         SmsVerificationJpaEntity entity = SmsVerificationMapper.toEntity(smsVerification);
@@ -33,7 +34,24 @@ class SmsVerificationMapperTest {
         assertThat(entity.getStatus()).isEqualTo("VERIFIED");
         assertThat(entity.getExpiresAt()).isEqualTo(LocalDateTime.of(2026, 1, 2, 3, 4, 5));
         assertThat(entity.getVerifiedAt()).isEqualTo(LocalDateTime.of(2026, 2, 3, 4, 5, 6));
+        assertThat(entity.getFailedAttemptCount()).isEqualTo(2);
         assertThat(entity.getCreatedAt()).isEqualTo(LocalDateTime.of(2026, 3, 4, 5, 6, 7));
+    }
+
+    @Test
+    @DisplayName("applyChanges는 상태·인증 시각·오답 횟수를 기존 엔티티에 옮긴다")
+    void applyChangesCopiesWritableFields() {
+        SmsVerificationJpaEntity entity = SmsVerificationJpaEntity.create(
+            new PhoneNumberEmbeddable("01012345678"), new VerificationCodeEmbeddable("246801"), "PENDING",
+            LocalDateTime.of(2026, 1, 2, 3, 4, 5), null, 0, LocalDateTime.of(2026, 3, 4, 5, 6, 7));
+        SmsVerification changed = SmsVerification.reconstitute(
+            9L, new PhoneNumber("01012345678"), VerificationCode.of("246801"), SmsVerificationStatus.EXPIRED,
+            LocalDateTime.of(2026, 1, 2, 3, 4, 5), null, 5, LocalDateTime.of(2026, 3, 4, 5, 6, 7));
+
+        SmsVerificationMapper.applyChanges(entity, changed);
+
+        assertThat(entity.getStatus()).isEqualTo("EXPIRED");
+        assertThat(entity.getFailedAttemptCount()).isEqualTo(5);
     }
 
     @Test
@@ -43,6 +61,7 @@ class SmsVerificationMapperTest {
             10L, new PhoneNumber("01098765432"), VerificationCode.of("135790"), SmsVerificationStatus.PENDING,
             LocalDateTime.of(2026, 4, 5, 6, 7, 8),
             null,
+            2,
             LocalDateTime.of(2026, 5, 6, 7, 8, 9));
 
         SmsVerificationJpaEntity entity = SmsVerificationMapper.toEntity(smsVerification);
@@ -62,6 +81,7 @@ class SmsVerificationMapperTest {
             new PhoneNumberEmbeddable("01012345678"), new VerificationCodeEmbeddable("246801"), "VERIFIED",
             LocalDateTime.of(2026, 1, 2, 3, 4, 5),
             LocalDateTime.of(2026, 2, 3, 4, 5, 6),
+            2,
             LocalDateTime.of(2026, 3, 4, 5, 6, 7));
         ReflectionTestUtils.setField(entity, "id", 9L);
 
@@ -71,6 +91,7 @@ class SmsVerificationMapperTest {
             9L, new PhoneNumber("01012345678"), VerificationCode.of("246801"), SmsVerificationStatus.VERIFIED,
             LocalDateTime.of(2026, 1, 2, 3, 4, 5),
             LocalDateTime.of(2026, 2, 3, 4, 5, 6),
+            2,
             LocalDateTime.of(2026, 3, 4, 5, 6, 7));
         assertThat(smsVerification).usingRecursiveComparison().isEqualTo(expected);
     }
@@ -82,6 +103,7 @@ class SmsVerificationMapperTest {
             new PhoneNumberEmbeddable("01098765432"), new VerificationCodeEmbeddable("135790"), "PENDING",
             LocalDateTime.of(2026, 4, 5, 6, 7, 8),
             null,
+            2,
             LocalDateTime.of(2026, 5, 6, 7, 8, 9));
         ReflectionTestUtils.setField(entity, "id", 10L);
 
@@ -91,6 +113,7 @@ class SmsVerificationMapperTest {
             10L, new PhoneNumber("01098765432"), VerificationCode.of("135790"), SmsVerificationStatus.PENDING,
             LocalDateTime.of(2026, 4, 5, 6, 7, 8),
             null,
+            2,
             LocalDateTime.of(2026, 5, 6, 7, 8, 9));
         assertThat(smsVerification).usingRecursiveComparison().isEqualTo(expected);
     }

@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 
 import org.springframework.stereotype.Service;
 
+import com.tastyhouse.domain.exception.DomainException;
 import com.tastyhouse.domain.phoneverification.event.SmsVerifiedEvent;
 import com.tastyhouse.domain.phoneverification.model.SmsVerification;
 import com.tastyhouse.domain.phoneverification.model.SmsVerificationStatus;
@@ -50,11 +51,16 @@ class SmsVerificationService {
 
     public void confirm(String phoneNumber, String verificationCode) {
         SmsVerification verification = smsVerificationLoadPort
-            .findLatestPendingByPhoneNumber(phoneNumber, SmsVerificationStatus.PENDING)
+            .findLatestPendingByPhoneNumberForUpdate(phoneNumber, SmsVerificationStatus.PENDING)
             .orElseThrow(() -> new ApplicationException(WebErrorCode.SMS_VERIFICATION_CODE_NOT_FOUND));
 
         LocalDateTime now = LocalDateTime.now();
-        verification.verify(VerificationCode.of(verificationCode), now);
+        try {
+            verification.verify(VerificationCode.of(verificationCode), now);
+        } catch (DomainException e) {
+            smsVerificationSavePort.save(verification);
+            throw e;
+        }
         smsVerificationSavePort.save(verification);
 
         domainEventPublisher.publish(new SmsVerifiedEvent(

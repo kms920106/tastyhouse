@@ -1,8 +1,10 @@
 package com.tastyhouse.infrastructure.jpa.phoneverification.persistence;
 
+import java.util.Objects;
 import java.util.Optional;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.phoneverification.model.SmsVerification;
@@ -37,17 +39,30 @@ class SmsVerificationPersistenceAdapter implements SmsVerificationLoadPort, SmsV
     }
 
     @Override
-    public Optional<SmsVerification> findLatestPendingByPhoneNumber(String phoneNumber, SmsVerificationStatus status) {
-        SmsVerificationJpaEntity entity = queryFactory
-            .selectFrom(smsVerificationJpaEntity)
+    public Optional<SmsVerification> findLatestPendingByPhoneNumberForUpdate(String phoneNumber, SmsVerificationStatus status) {
+        String statusName = status == null ? null : status.name();
+        Long id = queryFactory
+            .select(smsVerificationJpaEntity.id)
+            .from(smsVerificationJpaEntity)
             .where(
                 smsVerificationJpaEntity.phoneNumber.value.eq(phoneNumber),
-                smsVerificationJpaEntity.status.eq(status == null ? null : status.name())
+                smsVerificationJpaEntity.status.eq(statusName)
             )
             .orderBy(smsVerificationJpaEntity.createdAt.desc())
             .limit(1)
             .fetchOne();
-        return Optional.ofNullable(entity).map(SmsVerificationMapper::toDomain);
+        if (id == null) {
+            return Optional.empty();
+        }
+        SmsVerificationJpaEntity entity = queryFactory
+            .selectFrom(smsVerificationJpaEntity)
+            .where(smsVerificationJpaEntity.id.eq(id))
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetchOne();
+        if (entity == null || !Objects.equals(entity.getStatus(), statusName)) {
+            return Optional.empty();
+        }
+        return Optional.of(SmsVerificationMapper.toDomain(entity));
     }
 
     @Override

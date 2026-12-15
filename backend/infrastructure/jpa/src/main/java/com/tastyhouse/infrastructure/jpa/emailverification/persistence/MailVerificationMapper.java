@@ -20,6 +20,7 @@ final class MailVerificationMapper {
             entity.getStatus() == null ? null : MailVerificationStatus.valueOf(entity.getStatus()),
             entity.getExpiresAt(),
             entity.getVerifiedAt(),
+            entity.getFailedAttemptCount(),
             entity.getCreatedAt()
         );
     }
@@ -33,6 +34,7 @@ final class MailVerificationMapper {
             mailVerification.getStatus() == null ? null : mailVerification.getStatus().name(),
             mailVerification.getExpiresAt(),
             mailVerification.getVerifiedAt(),
+            mailVerification.getFailedAttemptCount(),
             mailVerification.getCreatedAt()
         );
     }
@@ -40,7 +42,8 @@ final class MailVerificationMapper {
     static void applyChanges(MailVerificationJpaEntity entity, MailVerification mailVerification) {
         entity.applyChanges(
             mailVerification.getStatus() == null ? null : mailVerification.getStatus().name(),
-            mailVerification.getVerifiedAt()
+            mailVerification.getVerifiedAt(),
+            mailVerification.getFailedAttemptCount()
         );
     }
 }

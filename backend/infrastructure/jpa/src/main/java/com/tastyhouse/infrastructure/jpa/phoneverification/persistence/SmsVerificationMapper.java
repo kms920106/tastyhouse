@@ -22,6 +22,7 @@ final class SmsVerificationMapper {
             entity.getStatus() == null ? null : SmsVerificationStatus.valueOf(entity.getStatus()),
             entity.getExpiresAt(),
             entity.getVerifiedAt(),
+            entity.getFailedAttemptCount(),
             entity.getCreatedAt()
         );
     }
@@ -35,6 +36,7 @@ final class SmsVerificationMapper {
             smsVerification.getStatus() == null ? null : smsVerification.getStatus().name(),
             smsVerification.getExpiresAt(),
             smsVerification.getVerifiedAt(),
+            smsVerification.getFailedAttemptCount(),
             smsVerification.getCreatedAt()
         );
     }
@@ -42,7 +44,8 @@ final class SmsVerificationMapper {
     static void applyChanges(SmsVerificationJpaEntity entity, SmsVerification smsVerification) {
         entity.applyChanges(
             smsVerification.getStatus() == null ? null : smsVerification.getStatus().name(),
-            smsVerification.getVerifiedAt()
+            smsVerification.getVerifiedAt(),
+            smsVerification.getFailedAttemptCount()
         );
     }
 }

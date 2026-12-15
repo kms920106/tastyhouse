@@ -60,6 +60,7 @@ class MailVerificationApiController {
         description = "발송된 인증번호를 검증합니다. 인증 성공 시 10분간 유효한 mailVerifyToken을 반환합니다. " +
                       "회원가입 시 mailVerifyToken을 포함하여 사용합니다."
     )
+    @RateLimit(limit = 10, windowSeconds = 300, keyType = RateLimitKeyType.FIELD, keyField = "email", keyPrefix = "rate_limit:email_verification_confirm")
     @PostMapping("/v1/confirm")
     public ResponseEntity<ApiResponse<MailVerificationTokenResponse>> confirmVerificationCode(
         @Valid @RequestBody MailVerificationConfirmRequest request

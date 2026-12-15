@@ -10,6 +10,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import com.tastyhouse.domain.exception.BusinessException;
+import com.tastyhouse.domain.exception.DomainErrorCode;
 import com.tastyhouse.domain.phoneverification.model.SmsVerification;
 import com.tastyhouse.domain.phoneverification.model.SmsVerificationStatus;
 import com.tastyhouse.application.phoneverification.port.out.SmsSendFailure;
@@ -137,6 +138,51 @@ class SmsVerificationServiceTest {
         assertThat(repository.saved).hasSize(2);
     }
 
+    @Test
+    @DisplayName("confirm은 오답이어도 시도 횟수를 올린 인증을 저장하고 예외를 다시 던진다")
+    void confirm_withMismatch_savesIncrementedCountAndRethrows() {
+        FakeSmsVerificationPersistence repository = new FakeSmsVerificationPersistence();
+        List<Object> published = new ArrayList<>();
+        SmsVerificationService service = new SmsVerificationService(repository, repository, new RecordingSmsSender(), published::add);
+        SmsVerification issued = service.issue("01012345678");
+        repository.pending = issued;
+        int savedBefore = repository.saved.size();
+
+        assertThatThrownBy(() -> service.confirm("01012345678", wrongCode(issued)))
+            .isInstanceOf(BusinessException.class)
+            .hasFieldOrPropertyWithValue("errorCode", DomainErrorCode.SMS_VERIFICATION_CODE_MISMATCH);
+
+        assertThat(repository.saved).hasSize(savedBefore + 1);
+        assertThat(repository.saved.get(savedBefore).getFailedAttemptCount()).isEqualTo(1);
+        assertThat(repository.saved.get(savedBefore).getStatus()).isEqualTo(SmsVerificationStatus.PENDING);
+        assertThat(published).isEmpty();
+    }
+
+    @Test
+    @DisplayName("confirm은 5회째 오답이면 EXPIRED 상태를 저장하고 ATTEMPTS_EXCEEDED를 던진다")
+    void confirm_onFifthMismatch_savesExpired() {
+        FakeSmsVerificationPersistence repository = new FakeSmsVerificationPersistence();
+        SmsVerificationService service = new SmsVerificationService(repository, repository, new RecordingSmsSender(), event -> {
+        });
+        SmsVerification issued = service.issue("01012345678");
+        repository.pending = issued;
+
+        for (int attempt = 1; attempt < SmsVerification.MAX_FAILED_ATTEMPTS; attempt++) {
+            assertThatThrownBy(() -> service.confirm("01012345678", wrongCode(issued))).isInstanceOf(BusinessException.class);
+        }
+        assertThatThrownBy(() -> service.confirm("01012345678", wrongCode(issued)))
+            .isInstanceOf(BusinessException.class)
+            .hasFieldOrPropertyWithValue("errorCode", DomainErrorCode.SMS_VERIFICATION_ATTEMPTS_EXCEEDED);
+
+        SmsVerification last = repository.saved.get(repository.saved.size() - 1);
+        assertThat(last.getFailedAttemptCount()).isEqualTo(SmsVerification.MAX_FAILED_ATTEMPTS);
+        assertThat(last.getStatus()).isEqualTo(SmsVerificationStatus.EXPIRED);
+    }
+
+    private static String wrongCode(SmsVerification verification) {
+        return verification.getVerificationCode().value().equals("000000") ? "111111" : "000000";
+    }
+
     private static final class RecordingSmsSender implements SmsSenderPort {
 
         private final List<String> sent = new ArrayList<>();
@@ -178,12 +224,13 @@ class SmsVerificationServiceTest {
                 smsVerification.getStatus(),
                 smsVerification.getExpiresAt(),
                 smsVerification.getVerifiedAt(),
+                smsVerification.getFailedAttemptCount(),
                 smsVerification.getCreatedAt()
             );
         }
 
         @Override
-        public Optional<SmsVerification> findLatestPendingByPhoneNumber(String phoneNumber, SmsVerificationStatus status) {
+        public Optional<SmsVerification> findLatestPendingByPhoneNumberForUpdate(String phoneNumber, SmsVerificationStatus status) {
             callOrder.add("findLatestPending:" + phoneNumber);
             return Optional.ofNullable(pending);
         }

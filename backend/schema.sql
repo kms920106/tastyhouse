@@ -1512,6 +1512,7 @@ CREATE TABLE SMS_VERIFICATION
     status            VARCHAR(20)  NOT NULL DEFAULT 'PENDING',            -- 인증 상태 (PENDING, VERIFIED, EXPIRED 등)
     expires_at        DATETIME     NOT NULL,                              -- 만료 일시
     verified_at       DATETIME,                                           -- 인증 완료 일시
+    failed_attempt_count INT       NOT NULL DEFAULT 0,                    -- 인증번호 오답 횟수 (5회 도달 시 만료)
     created_at        DATETIME     NOT NULL,                              -- 생성 일시
     INDEX idx_sms_verification_phone_number (phone_number),               -- 인덱스: 휴대폰 번호별 조회
     INDEX idx_sms_verification_expires_at (expires_at)                    -- 인덱스: 만료 일시별 조회
@@ -1525,6 +1526,7 @@ CREATE TABLE MAIL_VERIFICATION
     status            VARCHAR(20)  NOT NULL DEFAULT 'PENDING',          -- 인증 상태 (PENDING, VERIFIED, EXPIRED 등)
     expires_at        DATETIME     NOT NULL,                            -- 만료 일시
     verified_at       DATETIME,                                         -- 인증 완료 일시
+    failed_attempt_count INT       NOT NULL DEFAULT 0,                  -- 인증번호 오답 횟수 (5회 도달 시 만료)
     created_at        DATETIME     NOT NULL,                            -- 생성 일시
     INDEX idx_mail_verification_email (email),                          -- 인덱스: 이메일별 조회
     INDEX idx_mail_verification_expires_at (expires_at)                 -- 인덱스: 만료 일시별 조회

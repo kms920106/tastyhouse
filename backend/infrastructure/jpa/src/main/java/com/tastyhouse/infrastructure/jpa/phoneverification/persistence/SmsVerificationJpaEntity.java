@@ -43,6 +43,9 @@ class SmsVerificationJpaEntity {
     @Column(name = "verified_at")
     private LocalDateTime verifiedAt;
 
+    @Column(name = "failed_attempt_count", nullable = false)
+    private int failedAttemptCount;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -55,6 +58,7 @@ class SmsVerificationJpaEntity {
         String status,
         LocalDateTime expiresAt,
         LocalDateTime verifiedAt,
+        int failedAttemptCount,
         LocalDateTime createdAt
     ) {
         this.phoneNumber = phoneNumber;
@@ -62,6 +66,7 @@ class SmsVerificationJpaEntity {
         this.status = status;
         this.expiresAt = expiresAt;
         this.verifiedAt = verifiedAt;
+        this.failedAttemptCount = failedAttemptCount;
         this.createdAt = createdAt;
     }
 
@@ -71,14 +76,16 @@ class SmsVerificationJpaEntity {
         String status,
         LocalDateTime expiresAt,
         LocalDateTime verifiedAt,
+        int failedAttemptCount,
         LocalDateTime createdAt
     ) {
-        return new SmsVerificationJpaEntity(phoneNumber, verificationCode, status, expiresAt, verifiedAt, createdAt);
+        return new SmsVerificationJpaEntity(phoneNumber, verificationCode, status, expiresAt, verifiedAt, failedAttemptCount, createdAt);
     }
 
-    void applyChanges(String status, LocalDateTime verifiedAt) {
+    void applyChanges(String status, LocalDateTime verifiedAt, int failedAttemptCount) {
         this.status = status;
         this.verifiedAt = verifiedAt;
+        this.failedAttemptCount = failedAttemptCount;
     }
 
     public Long getId() {
@@ -103,6 +110,10 @@ class SmsVerificationJpaEntity {
 
     public LocalDateTime getVerifiedAt() {
         return this.verifiedAt;
+    }
+
+    public int getFailedAttemptCount() {
+        return this.failedAttemptCount;
     }
 
     public LocalDateTime getCreatedAt() {

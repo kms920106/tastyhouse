@@ -59,6 +59,7 @@ class SmsVerificationApiController {
         description = "발송된 인증번호를 검증합니다. 인증 성공 시 10분간 유효한 smsVerifyToken을 반환합니다. " +
                       "개인정보 수정(휴대폰번호 변경) 시 X-Sms-Verify-Token 헤더에 포함하여 사용합니다."
     )
+    @RateLimit(limit = 10, windowSeconds = 300, keyType = RateLimitKeyType.FIELD, keyField = "phoneNumber", keyPrefix = "rate_limit:sms_verification_confirm")
     @PostMapping("/v1/confirm")
     public ResponseEntity<ApiResponse<SmsVerificationTokenResponse>> confirmVerificationCode(
         @Valid @RequestBody SmsVerificationConfirmRequest request
