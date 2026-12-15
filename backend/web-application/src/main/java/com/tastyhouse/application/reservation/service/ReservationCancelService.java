@@ -12,16 +12,16 @@ import com.tastyhouse.application.reservation.port.in.ReservationCancelUseCase;
 @Transactional
 class ReservationCancelService implements ReservationCancelUseCase {
 
-    private final ReservationBookingService reservationBookingService;
+    private final ReservationReleaseService reservationReleaseService;
 
-    public ReservationCancelService(ReservationBookingService reservationBookingService) {
-        this.reservationBookingService = reservationBookingService;
+    public ReservationCancelService(ReservationReleaseService reservationReleaseService) {
+        this.reservationReleaseService = reservationReleaseService;
     }
 
     @Override
     public void cancelReservation(ReservationCancelCommand command) {
         ReservationId reservationId = ReservationId.of(command.reservationId());
         MemberId memberIdVo = MemberId.of(command.memberId());
-        reservationBookingService.cancel(reservationId, memberIdVo);
+        reservationReleaseService.cancelByMember(reservationId, memberIdVo);
     }
 }

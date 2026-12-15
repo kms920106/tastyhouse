@@ -20,19 +20,11 @@ import com.tastyhouse.application.auth.security.MemberUserDetails;
 import com.tastyhouse.application.reservation.port.in.ReservationAvailabilityQueryUseCase;
 import com.tastyhouse.application.reservation.port.in.ReservationCancelCommand;
 import com.tastyhouse.application.reservation.port.in.ReservationCancelUseCase;
-import com.tastyhouse.application.reservation.port.in.ReservationCompleteCommand;
 import com.tastyhouse.application.reservation.port.in.ReservationCompleteDetailQueryUseCase;
-import com.tastyhouse.application.reservation.port.in.ReservationCompleteUseCase;
-import com.tastyhouse.application.reservation.port.in.ReservationConfirmCommand;
-import com.tastyhouse.application.reservation.port.in.ReservationConfirmUseCase;
 import com.tastyhouse.application.reservation.port.in.ReservationCreateCommand;
 import com.tastyhouse.application.reservation.port.in.ReservationCreateUseCase;
-import com.tastyhouse.application.reservation.port.in.ReservationDetailByIdQueryUseCase;
 import com.tastyhouse.application.reservation.port.in.ReservationDetailQueryUseCase;
 import com.tastyhouse.application.reservation.port.in.ReservationMyListQueryUseCase;
-import com.tastyhouse.application.reservation.port.in.ReservationRejectCommand;
-import com.tastyhouse.application.reservation.port.in.ReservationRejectUseCase;
-import com.tastyhouse.application.reservation.port.in.ReservationShopListQueryUseCase;
 import com.tastyhouse.apicommon.common.ApiResponse;
 import com.tastyhouse.webapi.security.CurrentUser;
 import com.tastyhouse.webapi.reservation.adapter.in.web.request.ReservationCreateRequest;
@@ -53,11 +45,6 @@ class ReservationApiController {
     private final ReservationCompleteDetailQueryUseCase reservationCompleteDetailQueryUseCase;
     private final ReservationDetailQueryUseCase reservationDetailQueryUseCase;
     private final ReservationCancelUseCase reservationCancelUseCase;
-    private final ReservationConfirmUseCase reservationConfirmUseCase;
-    private final ReservationRejectUseCase reservationRejectUseCase;
-    private final ReservationCompleteUseCase reservationCompleteUseCase;
-    private final ReservationDetailByIdQueryUseCase reservationDetailByIdQueryUseCase;
-    private final ReservationShopListQueryUseCase reservationShopListQueryUseCase;
 
     public ReservationApiController(
         ReservationAvailabilityQueryUseCase reservationAvailabilityQueryUseCase,
@@ -65,12 +52,7 @@ class ReservationApiController {
         ReservationMyListQueryUseCase reservationMyListQueryUseCase,
         ReservationCompleteDetailQueryUseCase reservationCompleteDetailQueryUseCase,
         ReservationDetailQueryUseCase reservationDetailQueryUseCase,
-        ReservationCancelUseCase reservationCancelUseCase,
-        ReservationConfirmUseCase reservationConfirmUseCase,
-        ReservationRejectUseCase reservationRejectUseCase,
-        ReservationCompleteUseCase reservationCompleteUseCase,
-        ReservationDetailByIdQueryUseCase reservationDetailByIdQueryUseCase,
-        ReservationShopListQueryUseCase reservationShopListQueryUseCase
+        ReservationCancelUseCase reservationCancelUseCase
     ) {
         this.reservationAvailabilityQueryUseCase = reservationAvailabilityQueryUseCase;
         this.reservationCreateUseCase = reservationCreateUseCase;
@@ -78,11 +60,6 @@ class ReservationApiController {
         this.reservationCompleteDetailQueryUseCase = reservationCompleteDetailQueryUseCase;
         this.reservationDetailQueryUseCase = reservationDetailQueryUseCase;
         this.reservationCancelUseCase = reservationCancelUseCase;
-        this.reservationConfirmUseCase = reservationConfirmUseCase;
-        this.reservationRejectUseCase = reservationRejectUseCase;
-        this.reservationCompleteUseCase = reservationCompleteUseCase;
-        this.reservationDetailByIdQueryUseCase = reservationDetailByIdQueryUseCase;
-        this.reservationShopListQueryUseCase = reservationShopListQueryUseCase;
     }
 
     @Operation(summary = "슬롯 가용성 조회", description = "가게의 특정 날짜 슬롯별 잔여/가용 정보를 조회합니다. 로그인 필수 — 내 예약 슬롯은 available=false로 반환.")
@@ -153,41 +130,5 @@ class ReservationApiController {
         ReservationCancelCommand command = ReservationCancelCommand.of(userDetails.getMemberId(), id);
         reservationCancelUseCase.cancelReservation(command);
         return ResponseEntity.ok(ApiResponse.success(null));
-    }
-
-    @Operation(summary = "예약 승인(점주)", description = "점주가 예약을 승인합니다. (PENDING -> CONFIRMED)")
-    @PatchMapping("/v1/{id}/confirm")
-    public ResponseEntity<ApiResponse<ReservationResponse>> confirm(@PathVariable Long id) {
-        ReservationConfirmCommand command = ReservationConfirmCommand.of(id);
-        reservationConfirmUseCase.confirmReservation(command);
-        ReservationResponse response = ReservationResponse.from(reservationDetailByIdQueryUseCase.getReservation(id));
-        return ResponseEntity.ok(ApiResponse.success(response));
-    }
-
-    @Operation(summary = "예약 거절(점주)", description = "점주가 예약을 거절합니다. (PENDING -> REJECTED, 정원 반납)")
-    @PatchMapping("/v1/{id}/reject")
-    public ResponseEntity<ApiResponse<ReservationResponse>> reject(@PathVariable Long id) {
-        ReservationRejectCommand command = ReservationRejectCommand.of(id);
-        reservationRejectUseCase.rejectReservation(command);
-        ReservationResponse response = ReservationResponse.from(reservationDetailByIdQueryUseCase.getReservation(id));
-        return ResponseEntity.ok(ApiResponse.success(response));
-    }
-
-    @Operation(summary = "방문 완료(점주)", description = "점주가 방문 완료 처리합니다. (CONFIRMED -> COMPLETED)")
-    @PatchMapping("/v1/{id}/complete")
-    public ResponseEntity<ApiResponse<ReservationResponse>> complete(@PathVariable Long id) {
-        ReservationCompleteCommand command = ReservationCompleteCommand.of(id);
-        reservationCompleteUseCase.completeReservation(command);
-        ReservationResponse response = ReservationResponse.from(reservationDetailByIdQueryUseCase.getReservation(id));
-        return ResponseEntity.ok(ApiResponse.success(response));
-    }
-
-    @Operation(summary = "가게별 예약 목록 조회(점주)", description = "특정 가게의 예약 목록을 조회합니다.")
-    @GetMapping("/v1/shops/{shopId}")
-    public ResponseEntity<ApiResponse<List<ReservationResponse>>> getShopReservations(@PathVariable Long shopId) {
-        List<ReservationResponse> responses = reservationShopListQueryUseCase.getShopReservations(shopId).stream()
-            .map(ReservationResponse::from)
-            .toList();
-        return ResponseEntity.ok(ApiResponse.success(responses));
     }
 }

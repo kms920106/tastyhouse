@@ -3,15 +3,19 @@ package com.tastyhouse.application.reservation.port.in;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
 
-public record ReservationRejectCommand(Long reservationId) {
+public record ReservationRejectCommand(
+    Long ceoId,
+    Long shopId,
+    Long reservationId
+) {
 
     public ReservationRejectCommand {
-        if (reservationId == null) {
+        if (ceoId == null || shopId == null || reservationId == null) {
             throw new ApplicationException(ApplicationErrorCode.INVALID_INPUT);
         }
     }
 
-    public static ReservationRejectCommand of(Long reservationId) {
-        return new ReservationRejectCommand(reservationId);
+    public static ReservationRejectCommand of(Long ceoId, Long shopId, Long reservationId) {
+        return new ReservationRejectCommand(ceoId, shopId, reservationId);
     }
 }

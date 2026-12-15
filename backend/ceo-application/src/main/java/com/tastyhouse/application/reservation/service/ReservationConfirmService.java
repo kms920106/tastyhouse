@@ -5,35 +5,50 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.tastyhouse.domain.reservation.model.Reservation;
 import com.tastyhouse.domain.reservation.vo.ReservationId;
+import com.tastyhouse.domain.shop.vo.ShopId;
 import com.tastyhouse.application.reservation.port.in.ReservationConfirmCommand;
 import com.tastyhouse.application.reservation.port.in.ReservationConfirmUseCase;
 import com.tastyhouse.application.reservation.port.out.write.ReservationLoadPort;
 import com.tastyhouse.application.reservation.port.out.write.ReservationSavePort;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
-import com.tastyhouse.application.shared.exception.WebErrorCode;
+import com.tastyhouse.application.shop.service.ShopOwnershipValidator;
 
 @Service
 @Transactional
 class ReservationConfirmService implements ReservationConfirmUseCase {
 
+    private final ShopOwnershipValidator shopOwnershipValidator;
     private final ReservationLoadPort reservationLoadPort;
     private final ReservationSavePort reservationSavePort;
 
-    public ReservationConfirmService(ReservationLoadPort reservationLoadPort, ReservationSavePort reservationSavePort) {
+    public ReservationConfirmService(
+        ShopOwnershipValidator shopOwnershipValidator,
+        ReservationLoadPort reservationLoadPort,
+        ReservationSavePort reservationSavePort
+    ) {
+        this.shopOwnershipValidator = shopOwnershipValidator;
         this.reservationLoadPort = reservationLoadPort;
         this.reservationSavePort = reservationSavePort;
     }
 
     @Override
     public void confirmReservation(ReservationConfirmCommand command) {
+        shopOwnershipValidator.validateOwnership(command.ceoId(), command.shopId());
+
+        ShopId shopId = ShopId.of(command.shopId());
         ReservationId reservationId = ReservationId.of(command.reservationId());
-        Reservation reservation = getReservation(reservationId);
+        Reservation reservation = getShopReservation(reservationId, shopId);
         reservation.confirm();
         reservationSavePort.save(reservation);
     }
 
-    private Reservation getReservation(ReservationId reservationId) {
-        return reservationLoadPort.findById(reservationId)
-            .orElseThrow(() -> new ApplicationException(WebErrorCode.RESERVATION_NOT_FOUND));
+    private Reservation getShopReservation(ReservationId reservationId, ShopId shopId) {
+        Reservation reservation = reservationLoadPort.findById(reservationId)
+            .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.RESERVATION_NOT_FOUND));
+        if (!reservation.belongsTo(shopId)) {
+            throw new ApplicationException(ApplicationErrorCode.RESERVATION_NOT_FOUND);
+        }
+        return reservation;
     }
 }

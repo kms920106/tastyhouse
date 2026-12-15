@@ -103,6 +103,8 @@ public enum ApplicationErrorCode implements ApplicationErrorCodeSpec {
 
     PRODUCT_FEEDBACK_ALREADY_SUBMITTED(400, "PRODUCT_FEEDBACK_ALREADY_SUBMITTED", "최근에 같은 의견을 보내셨습니다."),
 
+    RESERVATION_NOT_FOUND(404, "RESERVATION_NOT_FOUND", "예약을 찾을 수 없습니다."),
+
     EVENT_NOT_FOUND(404, "EVENT_NOT_FOUND", "이벤트를 찾을 수 없습니다."),
 
     REFERRAL_NOT_FOUND(404, "REFERRAL_NOT_FOUND", "추천 이력을 찾을 수 없습니다.");

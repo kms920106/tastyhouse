@@ -224,4 +224,20 @@ class ReservationTest {
 
         assertThat(reservation.getPartySize()).isZero();
     }
+
+    @Test
+    @DisplayName("belongsTo는 예약의 가게와 같은 가게면 true를 돌려준다")
+    void belongsTo_sameShop_returnsTrue() {
+        Reservation reservation = Reservation.of(MEMBER_ID, SHOP_ID, DATE, TIME, 2, null);
+
+        assertThat(reservation.belongsTo(ShopId.of(10L))).isTrue();
+    }
+
+    @Test
+    @DisplayName("belongsTo는 예약의 가게와 다른 가게면 false를 돌려준다")
+    void belongsTo_otherShop_returnsFalse() {
+        Reservation reservation = Reservation.of(MEMBER_ID, SHOP_ID, DATE, TIME, 2, null);
+
+        assertThat(reservation.belongsTo(ShopId.of(99L))).isFalse();
+    }
 }

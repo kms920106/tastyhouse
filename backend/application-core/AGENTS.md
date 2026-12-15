@@ -57,7 +57,7 @@
 | 앱 간 수평 의존 · 앱 전용 포트 소비자 | 컴파일 게이트(다른 앱 모듈이 클래스패스에 없다) + 각 앱 `ApplicationModuleClasspathTest` |
 | 코어에 둘 것·두지 않을 것 | `LayerRulesTest#listenersAndConfigsShouldResideInCore`·`#coreShouldNotContainUseCasesOrOrchestrators`·`#coreBeansShouldOnlyDependOnCoreVisibleTypes`·`#configurationsShouldNotRegisterStereotypedClasses` |
 | batch 선별 | `commandRecordsShouldBeBoundaryTyped`의 batch 제외와 `BatchSchedulerRulesTest` 대상 모두 출처 모듈(`batch-application`)로 판정 |
-| 모듈별 개수 anchor | `RuleAnchorTest#moduleBeanCounts`(web ≥83 · admin ≥65 · ceo ≥122 · batch ≥15 · core ≥47)·`#moduleUseCaseCounts`(web ≥184 · admin ≥207 · ceo ≥189 · batch =11 · core =0) |
+| 모듈별 개수 anchor | `RuleAnchorTest#moduleBeanCounts`(web ≥83 · admin ≥65 · ceo ≥122 · batch ≥15 · core ≥47)·`#moduleUseCaseCounts`(web ≥179 · admin ≥207 · ceo ≥194 · batch =11 · core =0) |
 | 도메인 서비스 경계 대상 | `ServiceContextBoundaryTest#domainServices()` — 구조 조건 − `EXCLUDED_COLLABORATORS` 21개, 하한은 `domainServicesShouldExist`, 짝 `excludedCollaboratorsShouldNotBeStale` |
 | 앱 부트스트랩 스캔 | testFixtures `ApplicationLayerScanAssertions#assertScansApplicationLayerWithoutFilters`·`#assertLoadsOnlyOwnApplicationModule(appModule)` |
 | 출처 모듈 판정 | testFixtures `com.tastyhouse.architecture.ModuleOrigin`(`ModuleOrigin.from(module)` 술어) + `ModuleOriginTest` |
@@ -312,7 +312,7 @@ com.tastyhouse.application/
 
 - **web** 컨텍스트 27종: `auth` · `banner` · `bug` · `coupon` · `emailverification` · `event` · `faq` · `follow` · `grade` · `member` · `menureview` · `notice` · `notification` · `order` · `partnership` · `payment` · `phoneverification` · `point` · `policy` · `product` · `rank` · `referral` · `reservation` · `review` · `search` · `shop`.
 - **admin** 컨텍스트 19종: `admin` · `auth` · `banner` · `bug` · `ceo` · `coupon` · `event` · `faq` · `file` · `member` · `notice` · `order` · `partnership` · `point` · `policy` · `product` · `rank` · `review` · `shop`.
-- **ceo** 컨텍스트 7종: `auth` · `ceo` · `payment` · `product` · `region` · `review` · `shop`. **컨텍스트 수는 가장 적은데 유스케이스 서비스 수는 많다**(명령 121 · 조회 68 = 189개) — 점주 셀프서비스가 `shop` 하나에 설정 관심사를 대량으로 갖기 때문이다(`ShopBusinessHour*`/`ShopClosedDay*`/`ShopStatus*`/`ShopDeliveryTip*` 등).
+- **ceo** 컨텍스트 7종: `auth` · `ceo` · `payment` · `product` · `region` · `review` · `shop`. **컨텍스트 수는 가장 적은데 유스케이스 서비스 수는 많다**(명령 124 · 조회 70 = 194개) — 점주 셀프서비스가 `shop` 하나에 설정 관심사를 대량으로 갖기 때문이다(`ShopBusinessHour*`/`ShopClosedDay*`/`ShopStatus*`/`ShopDeliveryTip*` 등).
 - **batch** 잡 슬러그 9종: `grade` · `order` · `payment` · `product` · `productsoldout` · `rank` · `region` · `reviewblind` · `search`. 추가로 `crawling/bbq/`(BBQ 크롤링 동기화 + `port/out`에 포트 2종 `BbqMenuPort`·`RemoteImagePort`, 응답 record 4종, 다운로드 결과 record `DownloadedImage`)와 `exception/BatchJobException`이 있다. 잡별 UseCase·트리거 대응표는 `batch-module/AGENTS.md`에 있다.
 
 대형 컨텍스트는 관심사 단위로 서비스를 더 쪼갠다 — 이 관례는 모듈 통합 전과 동일하다.
@@ -423,7 +423,7 @@ batch는 CQRS 분리를 쓰지 않는다 — `*CommandService`/`*QueryService`�
 
 ### anchor 하한
 
-빈·UseCase 하한은 `RuleAnchorTest`가 **모듈별로** 갖는다 — `#moduleBeanCounts`(web ≥83 · admin ≥65 · ceo ≥122 · batch ≥15 · core ≥47), `#moduleUseCaseCounts`(web ≥184 · admin ≥207 · ceo ≥189 · batch =11 · core =0). 유스케이스 서비스 하한은 `#commandServicesExist` ≥313 · `#queryServicesExist` ≥267(`UseCaseServices` 술어로 센다), `..port.in..` 하한은 `#inboundPortsExist` ≥891. **모듈별로 두는 이유**: 합계 하나로 두면 한 앱의 빈·UseCase가 통째로 사라져도 나머지 앱이 하한을 떠받쳐 조용히 통과한다. core UseCase =0은 "코어에 UseCase가 새지 않는다"를 고정한다.
+빈·UseCase 하한은 `RuleAnchorTest`가 **모듈별로** 갖는다 — `#moduleBeanCounts`(web ≥83 · admin ≥65 · ceo ≥122 · batch ≥15 · core ≥47), `#moduleUseCaseCounts`(web ≥179 · admin ≥207 · ceo ≥194 · batch =11 · core =0). 유스케이스 서비스 하한은 `#commandServicesExist` ≥313 · `#queryServicesExist` ≥267(`UseCaseServices` 술어로 센다), `..port.in..` 하한은 `#inboundPortsExist` ≥891. **모듈별로 두는 이유**: 합계 하나로 두면 한 앱의 빈·UseCase가 통째로 사라져도 나머지 앱이 하한을 떠받쳐 조용히 통과한다. core UseCase =0은 "코어에 UseCase가 새지 않는다"를 고정한다.
 
 write 포트는 **≥ 192**(`RuleAnchorTest#writePortsExist` — `port.out.write`의 `*LoadPort`·`*SavePort` 인터페이스. 보조 record `AdminDongSyncResult`는 인터페이스가 아니라 세지 않는다). 읽기 계약 하한은 `#readContractsExist` ≥441(`..port.out..` 중 `..port.out.write..` 제외), 5모듈 전체 클래스 하한은 `#moduleIsNotEmpty` ≥1,500이다.
 
@@ -572,7 +572,7 @@ reference 구현: `PaymentEventListenerTest`(협력자 mock + 조건 분기 3종
 - **리스너와 `@Configuration`은 코어에만 둔다**(`listenersAndConfigsShouldResideInCore`). 리스너가 앱 모듈에 있으면 다른 앱이 같은 이벤트를 발행할 때 후속 처리가 조용히 사라진다(AFTER_COMMIT 실패는 예외도 남지 않는다). `@Configuration`이 스테레오타입 클래스를 `@Bean`으로 다시 등록하면 스캔 빈과 이름이 겹쳐 기동이 실패한다(`configurationsShouldNotRegisterStereotypedClasses`).
 - **코어에 UseCase·오케스트레이터를 두지 않는다**(`coreShouldNotContainUseCasesOrOrchestrators`, `moduleUseCaseCounts`의 core =0). 코어는 4앱 전부에 뜨므로 거기 둔 UseCase는 쓰지 않는 앱에도 뜬다.
 - **빈은 자기가 뜨는 앱 컨텍스트에서 보이지 않는 구현에 의존하지 않는다**(`coreBeansShouldOnlyDependOnCoreVisibleTypes`). 컴파일은 통과해도(인터페이스가 코어에 있으면) 그 구현이 없는 앱에서 기동이 실패한다. 판정: 모든 `@Service`/`@Component` 빈(코어·앱 모듈 모두)의 생성자 파라미터 중 `com.tastyhouse.application.` 인터페이스마다 **후보** = 그 인터페이스의 추상이 아닌 스테레오타입 구현체(같은 인터페이스를 생성자로 받는 데코레이터는 제외) + 그 타입을 반환하는 `@Bean` 메서드. 후보가 1개 이상이면, 그 빈이 뜨는 **각 앱 컨텍스트**(코어 빈 → 4앱 전부, 앱 빈 → 자기 앱. 컨텍스트 = 코어 + 그 앱 모듈)에서 보이는 후보가 0개면 위반(구현이 다른 앱 모듈에만 있어 그 앱이 기동하지 못한다), 2개 이상이면 모호 위반이다. 위반은 Set으로 모아 한 번에 보고한다. anchor: 검사한 의존 ≥ 300, 후보가 1개 이상인 의존(`RESOLVED_FLOOR`) ≥ 43. **알려진 한계**: `@Primary`/`@Qualifier`는 모델링하지 않는다. infrastructure 구현체는 import 대상이 아니어서 후보 0인 의존(persistence·벤더가 구현하는 포트)은 건너뛴다. **anchor 하한(300 / `RESOLVED_FLOOR` 43)을 낮추지 않는다** — 후보 계산이 깨지면 모든 의존이 "후보 0, 건너뜀"이 되어 규칙이 공허 통과한다.
-- **`moduleBeanCounts`·`moduleUseCaseCounts` 하한을 낮추지 않는다**(빈: web ≥83 · admin ≥65 · ceo ≥122 · batch ≥15 · core ≥47 / UseCase: web ≥184 · admin ≥207 · ceo ≥189 · batch =11 · core =0). 한 모듈의 클래스가 통째로 사라지거나 엉뚱한 모듈로 옮겨지면 깨지는 것이 의도다. 유스케이스를 의도적으로 삭제할 때만 삭제 후 실측값으로 맞추며, 클래스 이동·출처 판정 오류로 줄어든 경우는 낮추지 않는다([결정 0057](#decision-0057)).
+- **`moduleBeanCounts`·`moduleUseCaseCounts` 하한을 낮추지 않는다**(빈: web ≥83 · admin ≥65 · ceo ≥122 · batch ≥15 · core ≥47 / UseCase: web ≥179 · admin ≥207 · ceo ≥194 · batch =11 · core =0). 한 모듈의 클래스가 통째로 사라지거나 엉뚱한 모듈로 옮겨지면 깨지는 것이 의도다. 유스케이스를 의도적으로 삭제할 때만 삭제 후 실측값으로 맞추며, 클래스 이동·출처 판정 오류로 줄어든 경우는 낮추지 않는다([결정 0057](#decision-0057)).
 - **`ModuleOrigin`은 main 출력만 인정하고, 나머지는 예외를 던져야 한다.** 규칙은 `ModuleOrigin.from(module)`(`DescribedPredicate`)로 대상을 고른다. 인정하는 것은 클래스 디렉터리 `.../{module}/build/classes/java/main/...`와 main jar `{module}-<버전>.jar`뿐이다. testFixtures 출력(`build/classes/java/testFixtures`, `*-test-fixtures.jar`), IntelliJ 자체 빌드 출력(`out/production/...`), opaque·형식이 깨진 URI는 전부 `IllegalStateException`이다. 모르는 형태에서 빈 값이나 기본값을 돌려주면, 출처로 고르는 규칙(batch 선별 등)이 대상을 잃고 공허하게 통과한다. **그래서 아키텍처 테스트는 Gradle로 실행한다** — IntelliJ 자체 빌드로 돌리면 `out/production/...` 출력 때문에 예외로 실패한다. IntelliJ에서는 Settings → Build Tools → Gradle → "Build and run using: Gradle"(테스트 실행도 Gradle)로 둔다. 이 예외를 피하려고 `out/production`을 인정하도록 넓히지 않는다.
 - **`EXCLUDED_COLLABORATORS` 21개의 근거** — 모든 서비스가 `@Service`를 달므로 "스테레오타입이 없으면 도메인 서비스"라는 술어를 쓸 수 없다. 그래서 `ServiceContextBoundaryTest#domainServices()`는 구조 조건(`..service..`, 인터페이스 아님, `@Configuration` 아님, `port.in` 구현 아님 — 유스케이스 서비스는 전부 `port.in`을 구현하므로 이 조건이 걸러 낸다)으로 고르고, **원래부터 스테레오타입이 있어 검사 대상이 아니던 협력 빈 21개**(Executor 6 · `SocialLoginService` 1 · Validator 7 · Reader 1(`ShopFoodTypeCategoryReader`) · `OwnedShopIdProvider` · `MemberAuthService` · `CredentialLoginService` · `PhoneLoginService` · `AuthPasswordResetService` · `AdminDongSyncRunner`)를 FQN으로 뺀다. `SocialLoginService`는 `member.service.MemberRegistrationService`·`member.port.out.write.*`를 직접 참조하므로 제외 대상이고, 같은 컨텍스트의 `auth.service.SocialOAuthClientRouter`는 auth 타입만 참조해 경계 검사를 통과하므로 넣지 않는다. 유스케이스 분리로 생긴 `{도메인}{명사}Reader`·`Validator`(예: ceo `ShopNoticeOwnerReader`·`ShopContentBoardOwnerReader`·`ShopBusinessHourOwnerValidator`)와 `ProductSoldOutUntilValidator`는 이 목록에 넣지 않았다 — **새 협력 빈은 경계 검사를 받게 두며 목록은 줄어들기만 한다.** 이 목록에서 항목을 빼면 그 협력 빈이 처음으로 경계 검사를 받아 봉인 밖 위반이 드러날 수 있다 — 빼려면 위반부터 확인한다. 새 협력 빈을 만들 때는 도메인 서비스인지 협력 빈인지 판단해 넣을지 정한다. 낡은 항목은 `excludedCollaboratorsShouldNotBeStale`이 잡는다 — **알려진 한계**: 이 짝 테스트는 더 이상 존재하지 않거나 구조 조건에 맞지 않게 된 항목만 잡고, "목록에서 빼도 경계 규칙을 통과할 항목"은 잡지 못한다. **이 술어는 사실상 "구조 + 이름 목록"이다.**
 - **앱 테스트 클래스패스의 `com.tastyhouse.application` 클래스는 코어와 자기 앱 모듈에서만 와야 한다**(각 앱 `ApplicationModuleClasspathTest` → `assertLoadsOnlyOwnApplicationModule(ModuleOrigin.{WEB,ADMIN,CEO,BATCH})`, 출처 모듈 집합 == `{application-core, 자기 앱 모듈}`). 스캔에 필터가 없으므로 다른 앱 모듈이 의존에 섞이면 그 앱의 빈이 전부 뜬다("클래스패스 존재 = 활성화"). 판정은 클래스 출처(`ModuleOrigin`)로 하며, 앱 모듈에 표식 리소스(`META-INF/tastyhouse/application-module.properties` 같은 것)를 두지 않는다. 판정 대상에서 자기 앱 모듈이 빠져도 실패하므로 공허 통과가 없다.
@@ -1147,7 +1147,7 @@ wither 3개가 빠져 **현재 13개**다 — `MenuReviewWritableItemResult#with
 | `shop.service.ShopFoodTypeCategoryReader` | ceo-application:product.service |
 | `shop.service.ShopOrderAvailabilityService` | web-application:reservation.service |
 | `shop.service.ShopOrderContextService` | web-application:order.service |
-| `shop.service.ShopOwnershipValidator` | ceo-application:product.service · ceo-application:review.service |
+| `shop.service.ShopOwnershipValidator` | ceo-application:payment.service · ceo-application:product.service · ceo-application:reservation.service · ceo-application:review.service |
 | `shop.service.ShopRequestIndexRecorder` | application:review.service |
 
 목록에 FQN을 추가할 때는 이 표에 사유 행을 함께 추가하고, 참조가 사라져 좁혔으면 두 곳에서 함께 지운다.
@@ -1856,11 +1856,13 @@ application 모듈의 어떤 클래스도 `@ComponentScan`(직접·메타)이나
 
 #### 예약 — 정원 차감은 낙관적 락, 재시도는 트랜잭션 밖
 
-**대상**: `reservation/service/ReservationBookingService.java`
+**대상**:
+- 생성: `backend/web-application/src/main/java/com/tastyhouse/application/reservation/service/ReservationBookingService.java` → `book`
+- 취소·거절: `backend/application-core/src/main/java/com/tastyhouse/application/reservation/service/ReservationReleaseService.java` → `cancelByMember`·`rejectByShop`
 
-예약 생성은 "슬롯 정원 검증 → 정원 차감 → 예약 저장"이, 취소·거절은 "예약 상태 전이 → 슬롯 정원 반납"이 반드시 함께 일어나야 하는 원자 연산이다. 도메인 계층에 두어 **트리거 액터(회원 취소 · 점주 거절)가 달라도 "예약 건수와 슬롯 점유 수는 항상 함께 움직인다"는 규칙이 갈리지 않게** 한다.
+예약 생성은 "슬롯 정원 검증 → 정원 차감 → 예약 저장"이, 취소·거절은 "예약 상태 전이 → 슬롯 정원 반납"이 반드시 함께 일어나야 하는 원자 연산이다. **트리거 액터(회원 취소 · 점주 거절)가 달라도 "예약 건수와 슬롯 점유 수는 항상 함께 움직인다"는 규칙이 갈리지 않게** 취소·거절은 core의 `ReservationReleaseService`(package-private `@Service`) 한 클래스에 둔다. 호출자인 web `ReservationCancelService`와 ceo `ReservationRejectService`가 같은 패키지(split package)에 있으므로 `PUBLIC_BY_NECESSITY` 등재 대상이 아니다. 생성(`book`)은 web 전용 `ShopOrderAvailabilityService`를 의존하므로 web `ReservationBookingService`에 남는다. `rejectByShop`은 예약이 그 가게 소속이 아니면(`Reservation#belongsTo`가 false) `ApplicationErrorCode.RESERVATION_NOT_FOUND`(404)를 던진다 — 403을 주면 다른 가게에 그 예약이 존재한다는 사실이 새어 나간다.
 
-**동시성**: 정원 차감은 슬롯의 낙관적 락(`@Version`)으로 보호한다. 이 서비스는 차감 직후 `saveImmediately`로 **충돌을 트랜잭션 커밋 전에 노출시키기만 하고 재시도는 하지 않는다** — 재시도는 매 시도마다 새 트랜잭션이 필요하므로 트랜잭션 경계 **바깥**(소비 모듈의 command 서비스)에서 수행해야 한다. 충돌 예외는 프레임워크-프리 `OptimisticLockConflictException`(낙관적 락)·`UniqueConstraintConflictException`(유니크 충돌)으로 번역되어 올라간다(infrastructure 어댑터가 번역).
+**동시성**: 정원 차감은 슬롯의 낙관적 락(`@Version`)으로 보호한다. `ReservationBookingService#book`은 차감 직후 `saveImmediately`로 **충돌을 트랜잭션 커밋 전에 노출시키기만 하고 재시도는 하지 않는다** — 재시도는 매 시도마다 새 트랜잭션이 필요하므로 트랜잭션 경계 **바깥**(소비 모듈의 command 서비스)에서 수행해야 한다. 충돌 예외는 프레임워크-프리 `OptimisticLockConflictException`(낙관적 락)·`UniqueConstraintConflictException`(유니크 충돌)으로 번역되어 올라간다(infrastructure 어댑터가 번역).
 
 #### 자주 쓰는 문구 — 5개 상한은 완전하지 않다 (의도된 감수)
 

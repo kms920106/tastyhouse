@@ -105,37 +105,4 @@ class ReservationBookingService {
 
         return saved.getReservationId();
     }
-
-    public void cancel(ReservationId reservationId, MemberId memberId) {
-        Reservation reservation = getReservation(reservationId);
-        reservation.validateOwnership(memberId);
-        reservation.cancel();
-        reservationSavePort.save(reservation);
-        releaseSlot(reservation);
-    }
-
-    public void reject(ReservationId reservationId) {
-        Reservation reservation = getReservation(reservationId);
-        reservation.reject();
-        reservationSavePort.save(reservation);
-        releaseSlot(reservation);
-    }
-
-    private Reservation getReservation(ReservationId reservationId) {
-        return reservationLoadPort.findById(reservationId)
-            .orElseThrow(() -> new ApplicationException(WebErrorCode.RESERVATION_NOT_FOUND));
-    }
-
-    private void releaseSlot(Reservation reservation) {
-        slotLoadPort
-            .findByShopAndDateAndTime(
-                reservation.getShopId(),
-                reservation.getReservationDate(),
-                reservation.getReservationTime()
-            )
-            .ifPresent(slot -> {
-                slot.release();
-                slotSavePort.save(slot);
-            });
-    }
 }

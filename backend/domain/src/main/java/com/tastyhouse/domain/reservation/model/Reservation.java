@@ -85,6 +85,10 @@ public class Reservation {
         }
     }
 
+    public boolean belongsTo(ShopId shopId) {
+        return this.shopId.equals(shopId);
+    }
+
     public void confirm() {
         if (this.status != ReservationStatus.PENDING) {
             throw new DomainException(DomainErrorCode.RESERVATION_INVALID_STATUS);

@@ -13,8 +13,8 @@ import com.tastyhouse.application.reservation.port.in.ReservationDetailQueryUseC
 import com.tastyhouse.application.reservation.port.out.ReservationDetailResult;
 import com.tastyhouse.application.reservation.port.out.ReservationDetailViewResult;
 import com.tastyhouse.application.reservation.port.out.ReservationQueryPort;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
-import com.tastyhouse.application.shared.exception.WebErrorCode;
 
 @Service
 @Transactional(readOnly = true)
@@ -29,7 +29,7 @@ class ReservationDetailQueryService implements ReservationDetailQueryUseCase {
     @Override
     public ReservationDetailViewResult getReservationDetail(Long memberId, Long id) {
         ReservationDetailResult result = reservationQueryPort.findReservationDetailById(ReservationId.of(id).value())
-            .orElseThrow(() -> new ApplicationException(WebErrorCode.RESERVATION_NOT_FOUND));
+            .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.RESERVATION_NOT_FOUND));
         validateOwnership(result.memberId(), memberId);
 
         return new ReservationDetailViewResult(

@@ -41,11 +41,11 @@ class ErrorResponsesTest {
     @DisplayName("ApplicationException 하위 타입과 앱 모듈 에러코드도 판정한다")
     void resolvesApplicationExceptionSubtype() {
         Optional<ErrorDescriptor> resolved =
-            ErrorResponses.resolve(new ResourceNotFoundException(WebErrorCode.RESERVATION_NOT_FOUND));
+            ErrorResponses.resolve(new ResourceNotFoundException(WebErrorCode.ORDER_PRODUCT_NOT_FOUND));
 
         assertThat(resolved).contains(new ErrorDescriptor(
-            WebErrorCode.RESERVATION_NOT_FOUND.getHttpStatusCode(), WebErrorCode.RESERVATION_NOT_FOUND.getCode(),
-            WebErrorCode.RESERVATION_NOT_FOUND.getDefaultMessage()));
+            WebErrorCode.ORDER_PRODUCT_NOT_FOUND.getHttpStatusCode(), WebErrorCode.ORDER_PRODUCT_NOT_FOUND.getCode(),
+            WebErrorCode.ORDER_PRODUCT_NOT_FOUND.getDefaultMessage()));
     }
 
     @Test
