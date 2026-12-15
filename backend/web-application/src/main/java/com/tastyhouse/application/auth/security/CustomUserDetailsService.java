@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.tastyhouse.domain.member.model.Member;
+import com.tastyhouse.domain.member.model.MemberStatus;
 import com.tastyhouse.application.member.port.out.write.MemberLoadPort;
 
 @Service
@@ -26,6 +27,7 @@ public class CustomUserDetailsService implements UserDetailsService {
     @Transactional(readOnly = true)
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         Member member = memberLoadPort.findByUsername(username)
+                .filter(found -> found.getMemberStatus() != MemberStatus.DELETED)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
 
         GrantedAuthority authority = new SimpleGrantedAuthority("ROLE_USER");

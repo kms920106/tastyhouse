@@ -2,6 +2,7 @@ package com.tastyhouse.application.auth.token;
 
 import java.util.List;
 
+import io.jsonwebtoken.JwtException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -9,10 +10,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import com.tastyhouse.domain.member.model.Member;
+import com.tastyhouse.domain.member.model.MemberStatus;
+import com.tastyhouse.domain.member.vo.MemberId;
 import com.tastyhouse.application.auth.port.out.MemberJwtResult;
 import com.tastyhouse.application.auth.security.MemberUserDetails;
+import com.tastyhouse.application.member.port.out.write.MemberLoadPort;
 import com.tastyhouse.application.shared.exception.ApplicationException;
 import com.tastyhouse.application.shared.exception.WebErrorCode;
+import com.tastyhouse.security.jwt.TokenType;
 import com.tastyhouse.security.token.BlacklistRepository;
 import com.tastyhouse.security.token.RefreshTokenRepository;
 
@@ -22,15 +27,18 @@ public class MemberTokenService {
     private final MemberJwtTokenProvider jwtTokenProvider;
     private final RefreshTokenRepository refreshTokenRepository;
     private final BlacklistRepository blacklistRepository;
+    private final MemberLoadPort memberLoadPort;
 
     public MemberTokenService(
         MemberJwtTokenProvider jwtTokenProvider,
         RefreshTokenRepository refreshTokenRepository,
-        BlacklistRepository blacklistRepository
+        BlacklistRepository blacklistRepository,
+        MemberLoadPort memberLoadPort
     ) {
         this.jwtTokenProvider = jwtTokenProvider;
         this.refreshTokenRepository = refreshTokenRepository;
         this.blacklistRepository = blacklistRepository;
+        this.memberLoadPort = memberLoadPort;
     }
 
     public MemberJwtResult issue(Member member, boolean rememberMe) {
@@ -64,6 +72,12 @@ public class MemberTokenService {
             throw new ApplicationException(WebErrorCode.AUTH_REFRESH_TOKEN_INVALID);
         }
 
+        try {
+            jwtTokenProvider.validateTokenType(refreshToken, TokenType.REFRESH);
+        } catch (JwtException e) {
+            throw new ApplicationException(WebErrorCode.AUTH_REFRESH_TOKEN_INVALID);
+        }
+
         String username = jwtTokenProvider.getUsernameFromJWT(refreshToken);
 
         if (refreshTokenRepository.isInvalid(username, refreshToken)) {
@@ -71,6 +85,12 @@ public class MemberTokenService {
         }
 
         Authentication authentication = jwtTokenProvider.getAuthentication(refreshToken);
+
+        if (isWithdrawnOrMissing(authentication)) {
+            refreshTokenRepository.delete(username);
+            throw new ApplicationException(WebErrorCode.AUTH_REFRESH_TOKEN_EXPIRED);
+        }
+
         String newAccessToken = jwtTokenProvider.createAccessToken(authentication);
         String newRefreshToken = jwtTokenProvider.createRefreshToken(authentication);
 
@@ -92,7 +112,7 @@ public class MemberTokenService {
         }
     }
 
-    public void invalidateAccessToken(String bearerToken) {
+    public void invalidateSession(String bearerToken) {
         if (!StringUtils.hasText(bearerToken) || !bearerToken.startsWith("Bearer ")) {
             return;
         }
@@ -100,7 +120,18 @@ public class MemberTokenService {
 
         if (jwtTokenProvider.validateToken(accessToken)) {
             blacklistRepository.add(accessToken, jwtTokenProvider.getExpirationMillis(accessToken));
+            refreshTokenRepository.delete(jwtTokenProvider.getUsernameFromJWT(accessToken));
         }
+    }
+
+    private boolean isWithdrawnOrMissing(Authentication authentication) {
+        if (!(authentication.getPrincipal() instanceof MemberUserDetails userDetails)
+                || userDetails.getMemberId() == null) {
+            return true;
+        }
+        return memberLoadPort.findById(MemberId.of(userDetails.getMemberId()))
+                .map(member -> member.getMemberStatus() == MemberStatus.DELETED)
+                .orElse(true);
     }
 
     private String extractToken(String bearerToken) {

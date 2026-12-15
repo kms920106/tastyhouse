@@ -105,7 +105,7 @@ public class MemberAuthService {
         return jwtTokenProvider.createPersonalInfoVerifyToken(memberId);
     }
 
-    public void invalidateAccessToken(String bearerToken) {
-        tokenService.invalidateAccessToken(bearerToken);
+    public void invalidateSession(String bearerToken) {
+        tokenService.invalidateSession(bearerToken);
     }
 }

@@ -23,6 +23,6 @@ class MemberWithdrawWithLogoutService implements MemberWithdrawWithLogoutUseCase
     @Override
     public void withdrawMember(MemberWithdrawCommand command, String bearerToken) {
         memberWithdrawUseCase.withdraw(command);
-        memberAuthService.invalidateAccessToken(bearerToken);
+        memberAuthService.invalidateSession(bearerToken);
     }
 }
