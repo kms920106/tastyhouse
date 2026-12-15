@@ -1888,3 +1888,47 @@ backend 고유 컨벤션의 상세판은 전부 `backend/CLAUDE.md` 한 파일�
 - 참조 갱신: md 42개 파일의 링크 28건·산문 언급 약 100건, `ImportOrderConventionTest`·`TypeBodyBlankLineConventionTest`의 메시지 문자열.
 - 상세판이 자동으로 실리지 않으므로 에이전트가 읽지 않고 규칙을 어길 수 있습니다. 라우팅 표·핵심 규칙 요약과 가드 테스트 메시지의 새 경로로 줄이지만 없애지는 못합니다.
 - 옮긴 절 안의 "위 절"·"아래 절" 같은 위치 표현은 다른 파일로 간 절을 가리킬 수 있습니다. 앵커 링크는 모두 새 파일로 갱신했지만, 링크 없는 위치 표현은 그대로입니다.
+
+<a id="decision-0080"></a>
+
+### 0080. 로그 기본값을 안전 쪽(opt-in)으로 뒤집고 필터 바디에도 마스킹을 건다
+
+- 상태: 채택
+- 결정 커밋: (커밋 후 기입)
+- 대체한 결정: —
+
+#### 맥락
+
+로그 파일은 개발자·운영자·로그 수집 시스템이 함께 읽으므로, 비밀번호·토큰이 평문으로 남으면 로그 접근 권한만으로 계정을 탈취할 수 있습니다. 세 군데에서 누출이 있었습니다.
+
+- `ApiLoggingFilter`의 `[REQUEST BODY]`·`[RESPONSE BODY]`가 캐싱한 바이트를 원문 그대로 찍어, 로그인 요청의 `password`와 응답의 `accessToken`·`refreshToken`이 남았습니다. [결정 0029](#decision-0029)가 `ApiLoggingAspect`의 `[BODY]`에만 마스킹을 걸었기 때문입니다.
+- `application-logging.yml`의 기본값이 `${API_BODY_LOG_LEVEL:DEBUG}`이고 이 환경변수를 넣는 곳이 저장소 어디에도 없어 운영에서도 바디 로그가 켜져 있었습니다.
+- p6spy 포맷 `%(sql)`이 바인딩 값을 치환한 SQL이라 이메일·전화번호·비밀번호 해시가 INFO로 남았습니다.
+
+또 마스킹 대상이 정확 일치 15개뿐이라 `verifyToken`·`idToken`·`paymentKey`·`virtualAccountNumber`·OAuth `code`와 연락처 PII(`phoneNumber`·`email`·`ordererPhone` 등)가 빠져 있었습니다.
+
+#### 이전 규칙
+
+바디 로그는 기본 DEBUG(켜짐)이고 운영에서 `API_BODY_LOG_LEVEL=INFO`로 끄는 구조였습니다. 필터 바디는 마스킹 없이 2048자 truncate만 했습니다. 마스킹 판정은 `SENSITIVE_FIELDS` 정확 일치였습니다.
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| `com.tastyhouse.logging` 기본 레벨 | `${API_BODY_LOG_LEVEL:DEBUG}` | `${API_BODY_LOG_LEVEL:INFO}` (로컬 `.env` opt-in) |
+| p6spy `log-format` | `"%(sql)"` | `"${P6SPY_LOG_FORMAT:%(executionTime)ms \| %(effectiveSqlSingleLine)}"` |
+| 필터 바디 처리 | 원문 → truncate | Content-Type 판정 → 64KB 판정 → `maskJson` → truncate, 비 JSON·64KB 초과는 생략 |
+| 민감 판정 | 정확 일치 15개 | 접미사 규칙(`password`·`passwordconfirm`·`token`·`phone`·`phonenumber`·`email`·`accountnumber`) + 정확 일치 7개 |
+| 가드 | 없음 | `ApiLoggingFilterTest`·`ApplicationLoggingYmlTest` |
+
+#### 근거
+
+- 위험한 로그는 기본으로 끄고 필요한 사람만 켜는 쪽이 설정 누락에 안전합니다. 이전 구조는 환경변수를 넣는 것을 잊으면 운영에서 누출됐습니다.
+- 켰을 때도 필터가 마스킹을 거쳐야 로컬 로그·공유 스크린샷으로 새지 않습니다.
+- 새 DTO에 `xxxToken`·`xxxPhone`이 생길 때마다 목록 갱신을 잊는 일이 반복돼 접미사 규칙으로 바꿨습니다.
+
+#### 결과·감수한 손실
+
+- 엔드포인트 계약은 바뀌지 않습니다. 바뀌는 것은 서버 로그 내용뿐입니다.
+- 로컬에서 바디·바인딩 SQL을 보려면 `.env`에 `API_BODY_LOG_LEVEL=DEBUG`·`P6SPY_LOG_FORMAT=%(sql)` opt-in이 필요합니다.
+- 응답 안의 분류용 `code` 필드 등도 `***`가 되는 과잉 마스킹이 생깁니다. 로그 가독성만 손해이고 보안상 안전한 방향이라 감수합니다.

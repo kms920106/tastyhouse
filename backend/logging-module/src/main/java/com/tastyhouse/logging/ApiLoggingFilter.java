@@ -13,6 +13,8 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.InvalidMediaTypeException;
+import org.springframework.http.MediaType;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -30,6 +32,13 @@ class ApiLoggingFilter extends OncePerRequestFilter {
     private static final String REQUEST_START_TIME_ATTR = "requestStartTime";
 
     private static final int MAX_BODY_LOG_SIZE = 2048;
+    private static final int MAX_MASKABLE_BYTES = 64 * 1024;
+
+    private final SensitiveFieldMasker sensitiveFieldMasker;
+
+    public ApiLoggingFilter(SensitiveFieldMasker sensitiveFieldMasker) {
+        this.sensitiveFieldMasker = sensitiveFieldMasker;
+    }
 
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response, @NonNull FilterChain filterChain)
@@ -68,15 +77,19 @@ class ApiLoggingFilter extends OncePerRequestFilter {
     }
 
     private void logRequestBody(ContentCachingRequestWrapper request) {
+        String contentType = request.getContentType();
         byte[] content = request.getContentAsByteArray();
+        if (!isJson(contentType)) {
+            long size = content.length > 0 ? content.length : request.getContentLengthLong();
+            if (size > 0) {
+                log.debug("[REQUEST BODY] {}", omitted(contentType, size));
+            }
+            return;
+        }
         if (content.length == 0) {
             return;
         }
-        String body = new String(content, StandardCharsets.UTF_8);
-        if (body.length() > MAX_BODY_LOG_SIZE) {
-            body = body.substring(0, MAX_BODY_LOG_SIZE) + "... [truncated]";
-        }
-        log.debug("[REQUEST BODY] {}", body);
+        log.debug("[REQUEST BODY] {}", formatBody(content, contentType));
     }
 
     private void logResponseBody(ContentCachingResponseWrapper response) {
@@ -84,11 +97,38 @@ class ApiLoggingFilter extends OncePerRequestFilter {
         if (content.length == 0) {
             return;
         }
-        String body = new String(content, StandardCharsets.UTF_8);
+        log.debug("[RESPONSE BODY] {}", formatBody(content, response.getContentType()));
+    }
+
+    private String formatBody(byte[] content, String contentType) {
+        if (!isJson(contentType) || content.length > MAX_MASKABLE_BYTES) {
+            return omitted(contentType, content.length);
+        }
+        String body = sensitiveFieldMasker.maskJson(new String(content, StandardCharsets.UTF_8));
         if (body.length() > MAX_BODY_LOG_SIZE) {
             body = body.substring(0, MAX_BODY_LOG_SIZE) + "... [truncated]";
         }
-        log.debug("[RESPONSE BODY] {}", body);
+        return body;
+    }
+
+    private String omitted(String contentType, long size) {
+        return "<omitted: " + contentType + ", " + size + " bytes>";
+    }
+
+    private boolean isJson(String contentType) {
+        if (contentType == null) {
+            return false;
+        }
+        try {
+            MediaType mediaType = MediaType.parseMediaType(contentType);
+            if (mediaType.isWildcardType() || mediaType.isWildcardSubtype()) {
+                return false;
+            }
+            return MediaType.APPLICATION_JSON.isCompatibleWith(mediaType)
+                    || mediaType.getSubtype().endsWith("+json");
+        } catch (InvalidMediaTypeException e) {
+            return false;
+        }
     }
 
     private void logResponse(String method, String uri, int status, long elapsed) {

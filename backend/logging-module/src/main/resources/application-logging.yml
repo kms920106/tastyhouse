@@ -3,10 +3,10 @@ logging:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %highlight(%-5level) [%X{requestId:--}] [%thread] %cyan(%logger{36}) : %msg%n"
   level:
     root: INFO
-    # INFO: 메타 정보만 로깅 (운영 환경) / DEBUG: Request/Response Body 추가 로깅 (개발 환경)
-    com.tastyhouse.logging: ${API_BODY_LOG_LEVEL:DEBUG}
+    # 기본 INFO(바디 로그 없음). 로컬에서 마스킹된 바디를 보려면 .env에 API_BODY_LOG_LEVEL=DEBUG
+    com.tastyhouse.logging: ${API_BODY_LOG_LEVEL:INFO}
 
 decorator:
   datasource:
     p6spy:
-      log-format: "%(sql)"
+      log-format: "${P6SPY_LOG_FORMAT:%(executionTime)ms | %(effectiveSqlSingleLine)}"
