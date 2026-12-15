@@ -18,7 +18,7 @@
 ## Subdirectories
 | Directory | Purpose |
 |-----------|---------|
-| `src/main/java/com/tastyhouse/apicommon/common/` | `ApiResponse<T>`(성공 응답 + `Pagination`), `PaginationResponse<T>`(표준 4필드 페이징), `PageRequest`(`@ModelAttribute` 페이징 요청), `ClientIpResolver` |
+| `src/main/java/com/tastyhouse/apicommon/common/` | `ApiResponse<T>`(성공 응답 + `Pagination`), `PaginationResponse<T>`(표준 4필드 페이징), `PageRequest`(`@ModelAttribute` 페이징 요청) |
 | `src/main/java/com/tastyhouse/apicommon/exception/` | `GlobalExceptionHandler`(`@RestControllerAdvice`) — admin-api·ceo-api 부트스트랩의 중첩 `ModuleScanConfig`가 이 패키지를 스캔해 직접 등록한다(빈 이름 `globalExceptionHandler`). web-api는 자체 핸들러가 있어 이 패키지를 스캔하지 않는다. `ApiErrorCode`·`ProblemDetails`도 여기 있다 |
 | `src/main/java/com/tastyhouse/apicommon/ratelimit/` | rate limit **표현 관심사 전부** — `@RateLimit`·`RateLimitKeyType`·`RateLimitAspect`(키 조립: IP·요청 필드 해석)·`RateLimitException`·`ApiCommonRateLimitConfig`. 카운터 계약 `RateLimitCounterPort`는 **`security-core`(`com.tastyhouse.security.ratelimit`) 소유**(아래 [security-core에 두는 이유](#ratelimitcounterport를-security-core로-옮긴-이유)), 카운터 구현은 `infrastructure:redis`의 `RedisRateLimitCounter` |
 
@@ -103,21 +103,24 @@ rate limiting은 domain에 대응 개념이 없는 순수 보안 관심사이므
 직접 조립하고, 이 예외의 메시지는 읽지 않는다(wire 값 429 + `RATE_LIMIT_EXCEEDED`는 `application`의 `ErrorCatalogSnapshotTest`가 보증).
 이 모듈 클래스패스에 `domain`이 없으므로 domain 에러코드와의 결합은 컴파일 수준에서도 불가능하다.
 
-### `ClientIpResolver`와 `ApiLoggingFilter#resolveClientIp`의 중복은 의도적이다
+### 클라이언트 IP는 `getRemoteAddr()`만 쓴다 — `X-Forwarded-For`를 직접 파싱하지 않는다
 
-**대상**: `backend/api-common-module/src/main/java/com/tastyhouse/apicommon/common/ClientIpResolver.java`
-→ `resolve(HttpServletRequest)`
-(대응 사본: `backend/logging-module/src/main/java/com/tastyhouse/logging/ApiLoggingFilter.java` → `resolveClientIp`)
+**대상**:
+- `backend/api-common-module/src/main/java/com/tastyhouse/apicommon/ratelimit/RateLimitAspect.java` → `resolveClientIp()`
+- `backend/ceo-api/src/main/java/com/tastyhouse/ceoapi/auth/adapter/in/web/AuthApiController.java` → `login`(접속기록 IP)
+- `backend/logging-module/src/main/java/com/tastyhouse/logging/ApiLoggingFilter.java` → `doFilterInternal`(`[REQUEST]` 로그 IP)
 
-로직이 같지만 **통합하지 않는다** — `logging-module`은 `api-common-module`을 의존하지 않고, 의존을
-추가하면 방향이 뒤집힌다(로깅은 api 계층 아래에 있는 횡단 관심사다). 중복을 감수하는 쪽을 택한 것이며,
-"DRY 위반"으로 보고 합치지 않는다.
+클라이언트 IP가 필요한 코드는 `request.getRemoteAddr()`만 읽는다. `X-Forwarded-For`(XFF)의 왼쪽 값은 클라이언트가 직접 써 넣을 수 있어, 첫 값을 IP로 쓰면 요청마다 값을 바꿔 IP 키 rate limit(`login`·`signup`·`admin_login`·`ceo_login` 등)을 우회할 수 있다. 판정은 **Tomcat `RemoteIpValve`가 소유한다** — 각 앱 `application.yml`의 `server.forward-headers-strategy: native`가 Valve를 켜고, Valve는 XFF를 **오른쪽부터** 읽으며 신뢰 프록시(기본 `internal-proxies` = 사설·루프백 대역, 추가로 `server.tomcat.remoteip.trusted-proxies: ${TRUSTED_PROXIES:}`)를 건너뛰고 처음 만나는 비신뢰 IP를 `getRemoteAddr()`로 확정한다. AWS ALB(기본 `append` 모드)가 실제 접속 IP를 체인 끝에 덧붙이므로, 위조 값에 닿기 전에 진짜 IP에서 멈춘다([결정 0082](#decision-0082)).
+
+- **요청의 host·scheme으로 절대 URL을 만들지 않는다.** `native` 전략은 `X-Forwarded-Host`·`X-Forwarded-Proto`도 반영하는데, ALB는 클라이언트가 보낸 `X-Forwarded-Host`를 지우지 않아 `getServerName()`이 위조될 수 있다. 절대 URL이 필요하면 설정값을 쓴다(`getServerName`·`ServletUriComponentsBuilder` 사용처 0건).
+- **운영 요구사항**: (1) ALB XFF 처리 모드는 `append`(기본값)를 유지한다 — `preserve`면 클라이언트 값만 남고 `remove`면 모든 요청이 ALB IP 하나로 집계된다. (2) ceo Next 서버가 backend를 **공인 ALB 도메인(NAT 경유)**으로 호출하면 Next의 송신 공인 IP를 `TRUSTED_PROXIES`에 정규식으로 넣는다(예: `52\.79\.10\.20`, 여러 개는 `|`). 넣지 않으면 모든 점주 로그인이 그 IP 하나로 집계돼 분당 한도를 공유하고 일괄 차단된다. VPC 내부 경로면 추가 설정이 필요 없다. 또한 ceo Next 서버 자신도 `append` 모드 프록시(ALB) 뒤에 있어야 한다 — Next가 브라우저의 XFF를 그대로 넘기므로(`frontend/ceo/src/api/shared/client.ts` → `getForwardedClientHeaders`), Next가 직접 노출되면 체인이 `위조값, Next사설IP`가 되어 Valve가 사설 IP를 건너뛰고 위조값을 채택한다. (3) 로컬 `backend/.env`에는 넣지 않아도 된다(빈 값 = 추가 신뢰 없음).
+- **가드 테스트**: `backend/api-common-module/src/test/java/com/tastyhouse/apicommon/ratelimit/RateLimitAspectTest.java`(위조 XFF가 있어도 키가 `remoteAddr`), `backend/logging-module/src/test/java/com/tastyhouse/logging/ApiLoggingFilterTest.java` → `requestLogUsesRemoteAddrInsteadOfForwardedHeader`, `backend/{web,admin,ceo}-api/src/test/java/com/tastyhouse/{webapi,adminapi,ceoapi}/ServerForwardHeadersYmlTest.java`(설정이 빠지면 키가 ALB IP 하나로 뭉쳐 전원이 차단되므로 yml 값을 단언).
 
 ### 스캔 대상 컴포넌트에 `public`을 붙이지 않는다 (package-private 적용)
 
 **대상**: `backend/api-common-module/src/test/java/com/tastyhouse/apicommon/architecture/LayerRulesTest.java` → `scannedComponentsShouldNotBePublic`
 
-`RateLimitAspect`·`ApiCommonRateLimitConfig`·`exception/GlobalExceptionHandler`는 package-private이다. 가드는 `@Configuration`·`@Aspect`·`@RestControllerAdvice`의 `public`을 금지한다. **public으로 남는 것**: `ApiResponse`·`PageRequest`·`PaginationResponse`·`RateLimit`·`RateLimitKeyType`·`RateLimitException`·`ProblemDetails`·`ClientIpResolver` — 3개 api 모듈이 공용 계약으로 import한다. 근거와 전체 범주는 `backend/docs/conventions/code-style.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
+`RateLimitAspect`·`ApiCommonRateLimitConfig`·`exception/GlobalExceptionHandler`는 package-private이다. 가드는 `@Configuration`·`@Aspect`·`@RestControllerAdvice`의 `public`을 금지한다. **public으로 남는 것**: `ApiResponse`·`PageRequest`·`PaginationResponse`·`RateLimit`·`RateLimitKeyType`·`RateLimitException`·`ProblemDetails` — 3개 api 모듈이 공용 계약으로 import한다. 근거와 전체 범주는 `backend/docs/conventions/code-style.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
 
 ### `ApiErrorCode`는 `application`이 아니라 이 모듈이 소유하고, `AUTH_REQUIRED`는 미러다
 
@@ -140,7 +143,7 @@ rate limiting은 domain에 대응 개념이 없는 순수 보안 관심사이므
 **대상**: 각 앱 부트스트랩의 `ModuleScanConfig` → `basePackages`
 
 앱은 이 모듈의 패키지를 골라 스캔한다 — admin·ceo는 `apicommon.exception`·`apicommon.ratelimit`, web은 `apicommon.ratelimit`만.
-나머지 공용 자산(`ApiResponse`·`PageRequest`·`ClientIpResolver` 등)은 **빈이 아니라 타입**이라 등록할 것이 없다.
+나머지 공용 자산(`ApiResponse`·`PageRequest` 등)은 **빈이 아니라 타입**이라 등록할 것이 없다.
 앱별로 켜고 꺼야 하는 빈만 스캔 목록에 패키지 단위로 올린다.
 
 ### `GlobalExceptionHandler` — web-api가 이 핸들러를 쓰지 않는 이유
@@ -283,3 +286,38 @@ limit 실측이 담당한다.
 - 커밋은 admin↔ceo 바이트 동일이던 shop 응답 3종(`ShopBreakTimeResponse`·`ShopBusinessHourResponse`·`ShopHygieneBadgeResponse`)도 통합 대상으로 적었으나, 챕터 09에서 확인한 결과 세 record는 `api-common-module`에 존재한 적이 없고 admin·ceo가 각자 소유한다(문서 드리프트 — admin은 챕터 06, ceo는 챕터 09로 각 api 모듈의 `adapter/in/web/response/`에 있다). 필드가 같은 것은 중복이 아니라 우연히 일치한 앱별 응답 계약이다.
 - `backend/docs/conventions/modules.md`의 "통합된 것" 표는 `ProblemDetails`(`apicommon.exception`)도 적었다 — web-api 핸들러와 공용 핸들러의 `problemDetail(...)` private 헬퍼가 바이트 동일 복제라, web-api도 이것만은 공유한다.
 - web-api와 공용 `GlobalExceptionHandler`의 충돌 해소 방식은 스캔 범위 → 조건부 `@Bean`([결정 0017](../AGENTS.md#decision-0017)) → 다시 스캔 범위([결정 0038](../AGENTS.md#decision-0038))로 바뀌었다.
+
+<a id="decision-0082"></a>
+
+### 0082. 클라이언트 IP 판정을 Tomcat RemoteIpValve에 맡긴다
+
+- 상태: 채택
+- 결정 커밋: (커밋 후 기입)
+- 대체한 결정: —
+
+#### 맥락
+
+보안 점검 지적 M-10. `X-Forwarded-For` 첫 값을 클라이언트 IP로 쓰면 요청마다 헤더 값을 바꿔 IP 키 rate limit(web `login`·`signup`·소셜 로그인·`password_reset_request`·`search:*`, admin `admin_login`, ceo `ceo_login`)을 전부 우회할 수 있었다. ceo 로그인 접속기록 IP와 `[REQUEST]` 로그 IP도 같은 방식으로 위조됐다. 운영 앞단은 AWS ALB 하나(기본 `append` 모드)다.
+
+#### 이전 규칙
+
+`ClientIpResolver.resolve`(`api-common-module`)와 그 사본 `ApiLoggingFilter#resolveClientIp`(`logging-module`)가 XFF 첫 값을 우선하고, 없으면 `getRemoteAddr()`를 썼다. 두 모듈의 의존 방향 때문에 중복을 의도적으로 유지했다.
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| IP 판정 주체 | 앱 코드(`ClientIpResolver`·`ApiLoggingFilter#resolveClientIp`) | Tomcat `RemoteIpValve`(`server.forward-headers-strategy: native`) |
+| 앱 코드가 읽는 값 | XFF 첫 값, 없으면 `getRemoteAddr()` | `getRemoteAddr()`만 |
+| 추가 신뢰 프록시 | 없음 | `server.tomcat.remoteip.trusted-proxies: ${TRUSTED_PROXIES:}`(기본 빈 값) |
+| `ClientIpResolver` | `api-common-module` 공용 타입 | 삭제 |
+
+#### 근거
+
+ALB `append` 모드는 실제 접속 IP를 체인 **오른쪽 끝**에 붙이고, ALB 노드는 VPC 사설 대역이라 Spring Boot 기본 `internal-proxies`가 그대로 신뢰한다. Valve가 오른쪽부터 신뢰 프록시를 건너뛰므로 왼쪽의 위조 값에 닿지 않는다. 판정을 컨테이너 한 곳에 두면 앱 코드의 사본 두 벌이 사라져 중복 유지 근거도 함께 소멸한다.
+
+#### 결과·감수한 손실
+
+- ceo Next 서버가 backend를 공인 ALB 도메인으로 호출하는 배포라면 Next의 송신 공인 IP를 `TRUSTED_PROXIES`에 넣어야 한다. 빠뜨리면 모든 점주 로그인이 그 IP 하나로 집계돼 일괄 차단된다.
+- admin Next 서버는 XFF를 전달하지 않으므로 admin 로그인 rate limit 키는 변경 전후 모두 Next 서버 IP 하나다(회귀 아님, 후속 과제).
+- `native` 전략이 `X-Forwarded-Host`·`X-Forwarded-Proto`도 반영하므로 `getServerName()`이 위조될 수 있다 — 요청 host로 절대 URL을 만들지 않는 봉인을 함께 둔다.

@@ -165,6 +165,19 @@ class ApiLoggingFilterTest {
         assertThat(lines).anyMatch(line -> line.startsWith("[RESPONSE]"));
     }
 
+    @Test
+    @DisplayName("위조된 X-Forwarded-For가 있어도 요청 로그의 IP는 remoteAddr이다")
+    void requestLogUsesRemoteAddrInsteadOfForwardedHeader() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/shops");
+        request.setRemoteAddr("10.0.0.5");
+        request.addHeader("X-Forwarded-For", "6.6.6.6");
+
+        filter.doFilter(request, new MockHttpServletResponse(), nonConsumingChain(RESPONSE_JSON));
+
+        assertThat(logLines()).contains("[REQUEST] GET /api/shops | IP: 10.0.0.5");
+        assertThat(String.join("\n", logLines())).doesNotContain("6.6.6.6");
+    }
+
     private MockHttpServletRequest jsonRequest(String body) {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/auth/login");
         request.setContentType("application/json");

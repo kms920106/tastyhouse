@@ -14,7 +14,6 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-import com.tastyhouse.apicommon.common.ClientIpResolver;
 import com.tastyhouse.security.ratelimit.RateLimitCounterPort;
 
 @Aspect
@@ -54,7 +53,7 @@ class RateLimitAspect {
             return UNKNOWN_IDENTIFIER;
         }
         HttpServletRequest request = attributes.getRequest();
-        return ClientIpResolver.resolve(request);
+        return request.getRemoteAddr();
     }
 
     private String resolveFieldValue(Object[] args, String fieldName) {

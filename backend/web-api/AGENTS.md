@@ -65,7 +65,7 @@ JWT 필터체인·Spring Security 정책·Redis 캐시·요청 제한(rate limit
 
 ## 설정 파일 (`src/main/resources/application.yml`)
 
-서버 포트 `8080`, CORS 허용 오리진(`CORS_ALLOWED_ORIGINS`, 기본 `http://localhost:3000`), JWT 만료(access 1시간 / refresh 7일 / 로그인 상태 유지 30일), multipart 상한 10MB를 담고, 공유 모듈의 설정을 `spring.config.import`로 끌어온다.
+서버 포트 `8080`, CORS 허용 오리진(`CORS_ALLOWED_ORIGINS`, 기본 `http://localhost:3000`), JWT 만료(access 1시간 / refresh 7일 / 로그인 상태 유지 30일), multipart 상한 10MB, 클라이언트 IP 판정 설정(`server.forward-headers-strategy: native` + `server.tomcat.remoteip.trusted-proxies: ${TRUSTED_PROXIES:}` — Tomcat `RemoteIpValve`가 `X-Forwarded-For`를 오른쪽부터 읽어 신뢰 프록시를 건너뛴다, [결정 0082](../api-common-module/AGENTS.md#decision-0082))를 담고, 공유 모듈의 설정을 `spring.config.import`로 끌어온다.
 
 - **Redis 연결 설정은 이 파일이 갖지 않는다** — `infrastructure:redis` 모듈이 소유하고, 이 파일은 `classpath:application-redis.yml`을 import할 뿐이다. Redis 접속 정보를 바꿔야 하면 이 파일이 아니라 `infrastructure/redis/src/main/resources/application-redis.yml`을 본다.
 - **`.env`를 `optional:file:.env[.properties]`와 `optional:file:backend/.env[.properties]` 두 경로로 선언한다.** `spring.config.import`의 `file:` 상대경로는 **JVM 작업 디렉터리(CWD) 기준으로 해석**되므로, 한 경로만 선언하면 실행 위치에 따라 `.env`가 조용히 로드되지 않는다. 두 줄을 함께 두어 **모노레포 루트에서 실행하는 경우와 `backend`에서 실행하는 경우를 모두 지원**한다. `optional:` 접두어라 없는 쪽은 건너뛴다. 그 밖의 디렉터리에서 `java -jar`를 실행하면 두 경로 모두 빗나가 DB 접속 정보 같은 필수 환경변수가 비므로, 실행 디렉터리 규칙은 루트 `CLAUDE.md`의 "실행 디렉터리(CWD) 주의"를 따른다.

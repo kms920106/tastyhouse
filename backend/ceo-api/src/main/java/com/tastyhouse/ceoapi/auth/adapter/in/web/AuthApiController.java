@@ -16,7 +16,6 @@ import com.tastyhouse.application.auth.port.in.CeoLoginUseCase;
 import com.tastyhouse.application.auth.port.in.CeoLogoutUseCase;
 import com.tastyhouse.application.auth.port.in.CeoTokenRefreshUseCase;
 import com.tastyhouse.apicommon.common.ApiResponse;
-import com.tastyhouse.apicommon.common.ClientIpResolver;
 import com.tastyhouse.apicommon.ratelimit.RateLimit;
 import com.tastyhouse.apicommon.ratelimit.RateLimitKeyType;
 import com.tastyhouse.ceoapi.auth.adapter.in.web.request.LoginRequest;
@@ -50,7 +49,7 @@ class AuthApiController {
         HttpServletRequest httpRequest
     ) {
         CeoAuthLoginCommand command = request.toCommand(
-            ClientIpResolver.resolve(httpRequest),
+            httpRequest.getRemoteAddr(),
             httpRequest.getHeader("User-Agent")
         );
         return ResponseEntity.ok(ApiResponse.success(JwtResponse.from(ceoLoginUseCase.login(command))));

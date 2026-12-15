@@ -140,16 +140,11 @@ dependencies {
 비 JSON(멀티파트 바이너리 포함)과 64KB 초과 본문은 `<omitted: {contentType}, {n} bytes>`로만 남긴다. 요청 쪽(`logRequestBody`)은 **Content-Type 판정을 캐시 확인보다 먼저** 한다. `ContentCachingRequestWrapper`는 애플리케이션이 `getInputStream()`/`getReader()`로 읽은 바이트만 캐시하는데, 실제 Tomcat에서 multipart는 `StandardServletMultipartResolver`가 `getParts()`로 파싱해 래퍼를 거치지 않으므로 캐시가 비어 있다. 그래서 비 JSON 요청의 `{n}`은 캐시 길이가 0이면 `getContentLengthLong()`으로 채우고, 둘 다 0 이하(바디 없는 GET, 길이를 모르는 chunked 요청)면 라인을 남기지 않는다. JSON 요청은 캐시가 비면 지금처럼 생략한다. `ApiLoggingFilterTest.omitsMultipartBody`는 체인이 InputStream을 읽지 않는 `nonConsumingChain`으로 이 경로를 재현한다. 응답 로그 레벨은 상태 코드로 갈린다 — 500 이상
 `error`, 400 이상 `warn`, 그 외 `info`.
 
-### `resolveClientIp` 중복은 의도적이다
+### `[REQUEST]` 로그의 IP는 `getRemoteAddr()`다
 
-**대상**: `backend/logging-module/src/main/java/com/tastyhouse/logging/ApiLoggingFilter.java`
-→ `resolveClientIp(HttpServletRequest)`
-(대응 사본: `backend/api-common-module/src/main/java/com/tastyhouse/apicommon/common/ClientIpResolver.java` → `resolve`)
+**대상**: `backend/logging-module/src/main/java/com/tastyhouse/logging/ApiLoggingFilter.java` → `doFilterInternal`
 
-프록시·로드밸런서 뒤에서는 `getRemoteAddr()`가 프록시의 IP를 돌려주므로 `X-Forwarded-For`의 첫
-값(원 클라이언트)을 우선한다. `api-common-module`의 `ClientIpResolver`와 **로직이 같지만 통합하지
-않는다** — 이 모듈은 `api-common-module`을 의존하지 않고, 의존을 추가하면 방향이 뒤집힌다(로깅은 api
-계층 아래에 있는 횡단 관심사다). 중복을 감수하는 쪽이 의도된 선택이다.
+`X-Forwarded-For`를 직접 파싱하지 않는다. 프록시 뒤의 실제 클라이언트 IP 판정은 Tomcat `RemoteIpValve`가 소유한다 — 규칙과 근거는 `backend/api-common-module/AGENTS.md`의 "클라이언트 IP는 `getRemoteAddr()`만 쓴다" 항목([결정 0082](../api-common-module/AGENTS.md#decision-0082)).
 
 ### 이 모듈을 특정 앱에서 끄는 방법
 

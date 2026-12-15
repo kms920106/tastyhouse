@@ -21,8 +21,10 @@ type RequestConfig<P extends object = object> = RequestInit & {
  * Node 기본값(`node`)이고 IP 는 Next 서버의 주소가 되어, 개인정보처리시스템 접속기록이 접속자가 아니라
  * **웹서버 자신**을 기록한다(실제로 접속 기기 정보가 전부 `node` 로 남던 결함).
  *
- * `x-forwarded-for` 는 프록시 관례대로 기존 값 뒤에 이번 홉(Next 서버가 본 클라이언트 IP)을 잇는다 —
- * backend `ClientIpResolver` 가 첫 값을 원 클라이언트로 채택하므로 앞의 값을 덮어쓰지 않는 것이 중요하다.
+ * `x-forwarded-for` 는 원본 체인을 그대로 전달한다(원본이 없을 때만 `x-real-ip` 로 시작한다) —
+ * backend(Tomcat `RemoteIpValve`)는 체인을 오른쪽부터 읽어 신뢰 프록시를 건너뛰고 처음 만나는 비신뢰 IP 를
+ * 클라이언트로 확정한다. ALB 가 덧붙인 실제 접속 IP 가 체인 끝에 남아야 하므로 기존 값을 덮어쓰거나 앞에
+ * 끼워 넣지 않는다.
  *
  * 요청 컨텍스트 밖(빌드 타임 프리렌더 등)에서 호출되면 `headers()` 가 throw 하므로 빈 객체를 돌려준다.
  */

@@ -17,7 +17,6 @@ import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Component;
-import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.ContentCachingRequestWrapper;
 import org.springframework.web.util.ContentCachingResponseWrapper;
@@ -28,7 +27,6 @@ class ApiLoggingFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(ApiLoggingFilter.class);
     private static final String MDC_REQUEST_ID = "requestId";
-    private static final String X_FORWARDED_FOR = "X-Forwarded-For";
     private static final String REQUEST_START_TIME_ATTR = "requestStartTime";
 
     private static final int MAX_BODY_LOG_SIZE = 2048;
@@ -55,7 +53,7 @@ class ApiLoggingFilter extends OncePerRequestFilter {
             log.info("[REQUEST] {} {} | IP: {}",
                     wrappedRequest.getMethod(),
                     wrappedRequest.getRequestURI(),
-                    resolveClientIp(wrappedRequest));
+                    wrappedRequest.getRemoteAddr());
 
             filterChain.doFilter(wrappedRequest, wrappedResponse);
 
@@ -140,13 +138,5 @@ class ApiLoggingFilter extends OncePerRequestFilter {
         } else {
             log.info(message, method, uri, status, elapsed);
         }
-    }
-
-    private String resolveClientIp(HttpServletRequest request) {
-        String xForwardedFor = request.getHeader(X_FORWARDED_FOR);
-        if (StringUtils.hasText(xForwardedFor)) {
-            return xForwardedFor.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
     }
 }
