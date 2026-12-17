@@ -91,10 +91,11 @@ TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock \
 | 파일 (`backend/ceo-api/src/test/java/com/tastyhouse/ceoapi/integration/`) | 역할 |
 |---|---|
 | `support/IntegrationTestSupport` | 모든 통합 테스트의 부모(abstract). 컨테이너·컨텍스트·대체 빈·공통 `@BeforeEach`(`resetIntegrationState`) |
-| `support/IntegrationFixtures` | 정리(`DELETE`)·시드용 `JdbcTemplate` 헬퍼. 빈이 아니라 기반 클래스가 테스트마다 만들어 `fixtures`로 제공 |
+| `support/IntegrationFixtures` | 정리(`DELETE`)·시드용 `JdbcTemplate` 헬퍼. 빈이 아니라 기반 클래스가 테스트마다 만들어 `fixtures`로 제공. 예약 시드는 `insertReservation(memberId, shopId, date, time, status)`(상태 지정)와 그 `PENDING` 위임판 `insertPendingReservation` |
 | `support/AccessTokenIssuer` | 이 앱의 `CeoJwtTokenProvider` 빈으로 실제 서명된 access token 발급. `ceo(ceoId)`(`ROLE_CEO`)·`issue(ceoId, role)` — `issue`로 CEO 키 서명 + 다른 권한 토큰을 만들 수 있습니다, `memberSignedWithForeignKey(memberId)`(CEO 키가 아닌 키로 서명한 회원 토큰 — web 토큰 대역), `bearer(token)` |
 | `ContextBootIntegrationTest` | 스모크 S1~S3: 컨텍스트 기동, `GET /api/shops/v1/1/reservations`(토큰 없으면 401, 점주 토큰이면 401이 아님 — 가게가 없어 404) |
 | `reservation/ReservationRejectAuthzIntegrationTest` | 예약 거절 `PATCH /api/shops/v1/{id}/reservations/{reservationId}/reject` R1~R7: 토큰 없음·다른 앱 키 토큰 401, `ROLE_USER` 403 `ACCESS_DENIED`, 남의 매장 403 `SHOP_ACCESS_DENIED`, 자기 매장 경로 + 남의 매장 예약 404 `RESERVATION_NOT_FOUND`, 정상 거절은 슬롯 1건 반납, 재거절 400 `RESERVATION_INVALID_STATUS`는 이중 반납 없음 |
+| `reservation/ReservationConfirmCompleteAuthzIntegrationTest` | 예약 승인 `PATCH …/{reservationId}/confirm` R10~R13·방문 완료 `PATCH …/{reservationId}/complete` R14~R17: 남의 매장 403 `SHOP_ACCESS_DENIED`, 자기 매장 경로 + 남의 매장 예약 404 `RESERVATION_NOT_FOUND`(`belongsTo`가 막음), 정상 승인은 `CONFIRMED`·슬롯 예약 수 불변, 정상 완료는 `COMPLETED`, 재승인·미승인 완료 400 `RESERVATION_INVALID_STATUS`. 토큰 없음·다른 앱 키·역할 부족은 URL 수준 보안이라 엔드포인트와 무관하므로 R1~R3이 담당하고 여기서 반복하지 않습니다 |
 
 - **컨테이너는 싱글턴입니다.** `IntegrationTestSupport`의 static 블록에서 `start()`만 하고 `@Testcontainers`/`@Container`는 쓰지 않습니다. `@Container static`은 테스트 클래스가 끝날 때마다 컨테이너를 멈추는데, Spring이 캐시한 컨텍스트는 옛 포트를 쥐고 있어 다음 클래스에서 연결이 끊깁니다. `@ServiceConnection`은 `@Testcontainers` 없이도 상위 클래스의 static 컨테이너 필드를 찾습니다.
 - **앱당 컨텍스트는 1개입니다.** `@MockBean`·프로퍼티는 `IntegrationTestSupport`에서만 선언합니다. 하위 테스트 클래스에 `@MockBean`·`@TestPropertySource`·`@DirtiesContext`를 붙이면 Spring이 컨텍스트를 하나 더 만들고, 같은 컨테이너에 `spring.sql.init`이 다시 돌아 `schema.sql`의 `CREATE TABLE`(`IF NOT EXISTS` 없음)이 "Table already exists"로 실패합니다. 대체 빈이 더 필요하면 기반 클래스를 고칩니다.
