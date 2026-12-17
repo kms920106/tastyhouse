@@ -90,6 +90,7 @@ TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock \
 | `support/IntegrationFixtures` | 정리(`DELETE`)·시드용 `JdbcTemplate` 헬퍼. 빈이 아니라 기반 클래스가 테스트마다 만들어 `fixtures`로 제공 |
 | `support/AccessTokenIssuer` | 이 앱의 `AdminJwtTokenProvider` 빈으로 실제 서명된 access token 발급. `admin(adminId)`(`ROLE_ADMIN`)·`issue(adminId, role)`, `bearer(token)` |
 | `ContextBootIntegrationTest` | 스모크 S1~S3: 컨텍스트 기동, `GET /api/orders/v1?page=0&size=10`(토큰 없으면 401, 관리자 토큰이면 200) |
+| `order/OrderCancelIntegrationTest` | 관리자 주문 취소 `PATCH /api/orders/v1/{id}/status`(`CANCELLED`) X5~X7: PG 결제 완료 주문 취소(PG 환불 1회·쿠폰 복원·포인트 환급·정산 행 `COMPLETED`), 미결제 주문 취소는 PG 호출·정산 행 없이 복원, PG 거절 시 502 `ORDER_PAYMENT_CANCEL_FAILED`이고 DB 불변 |
 
 - **컨테이너는 싱글턴입니다.** `IntegrationTestSupport`의 static 블록에서 `start()`만 하고 `@Testcontainers`/`@Container`는 쓰지 않습니다. `@Container static`은 테스트 클래스가 끝날 때마다 컨테이너를 멈추는데, Spring이 캐시한 컨텍스트는 옛 포트를 쥐고 있어 다음 클래스에서 연결이 끊깁니다. `@ServiceConnection`은 `@Testcontainers` 없이도 상위 클래스의 static 컨테이너 필드를 찾습니다.
 - **앱당 컨텍스트는 1개입니다.** `@MockBean`·프로퍼티는 `IntegrationTestSupport`에서만 선언합니다. 하위 테스트 클래스에 `@MockBean`·`@TestPropertySource`·`@DirtiesContext`를 붙이면 Spring이 컨텍스트를 하나 더 만들고, 같은 컨테이너에 `spring.sql.init`이 다시 돌아 `schema.sql`의 `CREATE TABLE`(`IF NOT EXISTS` 없음)이 "Table already exists"로 실패합니다. 대체 빈이 더 필요하면 기반 클래스를 고칩니다.
@@ -106,7 +107,8 @@ TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock \
 | `@MockBean PgPaymentGatewayPort` | 실제 구현은 `application-core`의 `PgPaymentGatewayRouter` 하나뿐이고 토스 API를 호출합니다. 테스트가 시나리오별로 결과를 지정합니다. |
 
 - **PG mock 기본 스텁**: 매 테스트 전 `reset` 후 `supports(any())`를 `true`로 둡니다. Mockito 기본값 `false`로 두면 승인은 `PgPaymentConfirmService#confirmPgPayment`에서 `PG_PROVIDER_UNSUPPORTED`로 끝나고, 취소는 `PaymentCancellationProcessor#cancel`이 `pgCancelRequired() && supports(...)`로 판정하므로 **PG 취소를 조용히 건너뛰고 DB만 취소**합니다. 그러면 "환불 호출 없음"이 가짜 결함으로 보입니다.
-- **정리 방식**: 공통 `@BeforeEach`가 `ADMIN`에서 시드 계정(`admin.seed.username`) 외의 행을 `DELETE`합니다. 시드 계정은 기동 시 `AdminSeeder`가 한 번만 만들므로 지우면 다시 생기지 않습니다. 시드 계정 id는 `IntegrationFixtures#seedAccountId`로 얻습니다. `schema.sql`에 FK가 없어 삭제 순서는 상관없습니다. 시나리오가 새 테이블에 쓰면 그 테이블을 `IntegrationFixtures`의 정리 대상에 추가합니다.
+- **정리 방식**: 공통 `@BeforeEach`가 `CLEANUP_TABLES` 목록(결제 `PAYMENT_BENEFIT_SETTLEMENT`·`PAYMENT_REFUND`·`PAYMENT`, `ORDERS`, 포인트 `POINT`·`POINT_HISTORY`, 쿠폰 `COUPON`·`MEMBER_COUPON`, `SHOP`, `MEMBER`)의 행을 전부 `DELETE`하고, `ADMIN`에서는 시드 계정(`admin.seed.username`) 외의 행을 `DELETE`합니다. 시드 계정은 기동 시 `AdminSeeder`가 한 번만 만들므로 지우면 다시 생기지 않습니다. 시드 계정 id는 `IntegrationFixtures#seedAccountId`로 얻습니다. `schema.sql`에 FK가 없어 삭제 순서는 상관없습니다. 시나리오가 새 테이블에 쓰면 그 테이블을 `IntegrationFixtures`의 정리 대상에 추가합니다.
+- **미결제 주문 취소(X6)의 시드에는 `PAYMENT` 행을 넣지 않습니다.** `PaymentCancellationService#prepareByOrder`는 `FAILED`가 아닌 결제 행이 있으면 일반 취소 경로로 보내므로, 현장결제 `PENDING` 행을 넣으면 미결제 경로(`cancelUnpaid`)를 검증하지 못합니다. 두 경로는 포인트 환급 사유("결제 취소 환불" / "관리자 주문 취소 환불")와 정산 행 유무로 구분됩니다.
 - **토큰**: `Authentication`의 principal을 `AdminUserDetails`(이 앱의 `JwtPrincipal` 구현)로 만들어야 principal id claim이 채워집니다.
 
 ## Dependencies

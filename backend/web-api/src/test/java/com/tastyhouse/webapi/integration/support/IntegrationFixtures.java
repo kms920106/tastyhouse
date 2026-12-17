@@ -14,6 +14,8 @@ public final class IntegrationFixtures {
 
     private static final List<String> CLEANUP_TABLES = List.of(
         "TOSS_PAYMENT_RECORD",
+        "PAYMENT_BENEFIT_SETTLEMENT",
+        "PAYMENT_REFUND",
         "PAYMENT",
         "ORDER_PRODUCT_OPTION",
         "ORDER_PRODUCT",
@@ -135,6 +137,66 @@ public final class IntegrationFixtures {
             "INSERT INTO PAYMENT (order_id, payment_method, payment_status, amount, pg_order_id, created_at, updated_at) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?)",
             orderId, "CREDIT_CARD", "PENDING", amount, pgOrderId, now, now
+        );
+    }
+
+    public long insertUsedMemberCoupon(long memberId, long couponId) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO MEMBER_COUPON (member_id, coupon_id, is_used, used_at, expired_at, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            memberId, couponId, true, now, now.plusYears(1), now, now
+        );
+    }
+
+    public long insertPointUseHistory(long memberId, int usedPoint) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO POINT_HISTORY (member_id, point_type, point_amount, reason, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?)",
+            memberId, "USE", -usedPoint, "주문 결제 사용", now, now
+        );
+    }
+
+    public long insertDiscountedOrder(
+        long memberId,
+        long shopId,
+        String orderNumber,
+        String orderStatus,
+        int productAmount,
+        long memberCouponId,
+        int couponDiscount,
+        int usedPoint
+    ) {
+        LocalDateTime now = LocalDateTime.now();
+        int totalDiscount = couponDiscount + usedPoint;
+        return insert(
+            "INSERT INTO ORDERS (member_id, shop_id, order_number, order_method, order_status, orderer_name, orderer_phone, "
+                + "total_product_amount, coupon_discount_amount, point_discount_amount, total_discount_amount, final_amount, "
+                + "member_coupon_id, used_point, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            memberId, shopId, orderNumber, "TAKEOUT", orderStatus, "주문자", "01012345678",
+            productAmount, couponDiscount, usedPoint, totalDiscount, productAmount - totalDiscount,
+            memberCouponId, usedPoint, now, now
+        );
+    }
+
+    public long insertCompletedTossPayment(long orderId, String pgTid, String pgOrderId, int amount) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PAYMENT (order_id, payment_method, payment_status, amount, pg_provider, pg_tid, pg_order_id, "
+                + "approved_at, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            orderId, "CREDIT_CARD", "COMPLETED", amount, "TOSS", pgTid, pgOrderId, now, now, now
+        );
+    }
+
+    public long insertPendingOnSitePayment(long orderId, String pgOrderId, int amount) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PAYMENT (order_id, payment_method, payment_status, amount, pg_order_id, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            orderId, "CASH_ON_SITE", "PENDING", amount, pgOrderId, now, now
         );
     }
 
