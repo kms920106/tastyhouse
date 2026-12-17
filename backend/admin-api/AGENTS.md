@@ -92,9 +92,10 @@ TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock \
 |---|---|
 | `support/IntegrationTestSupport` | 모든 통합 테스트의 부모(abstract). 컨테이너·컨텍스트·대체 빈·공통 `@BeforeEach`(`resetIntegrationState`) |
 | `support/IntegrationFixtures` | 정리(`DELETE`)·시드용 `JdbcTemplate` 헬퍼. 빈이 아니라 기반 클래스가 테스트마다 만들어 `fixtures`로 제공 |
-| `support/AccessTokenIssuer` | 이 앱의 `AdminJwtTokenProvider` 빈으로 실제 서명된 access token 발급. `admin(adminId)`(`ROLE_ADMIN`)·`issue(adminId, role)`, `bearer(token)` |
+| `support/AccessTokenIssuer` | 이 앱의 `AdminJwtTokenProvider` 빈으로 실제 서명된 access token 발급. `admin(adminId)`(`ROLE_ADMIN`)·`issue(adminId, role)`, `refresh(adminId)`(같은 키로 서명한 refresh 토큰), `signedWithForeignKey(principalId, role)`(admin 키가 아닌 테스트 전용 키로 서명한 access 토큰 — web·ceo 토큰과 위조 관리자 토큰의 대역), `bearer(token)` |
 | `ContextBootIntegrationTest` | 스모크 S1~S3: 컨텍스트 기동, `GET /api/orders/v1?page=0&size=10`(토큰 없으면 401, 관리자 토큰이면 200) |
 | `order/OrderCancelIntegrationTest` | 관리자 주문 취소 `PATCH /api/orders/v1/{id}/status`(`CANCELLED`) X5~X7: PG 결제 완료 주문 취소(PG 환불 1회·쿠폰 복원·포인트 환급·정산 행 `COMPLETED`), 미결제 주문 취소는 PG 호출·정산 행 없이 복원, PG 거절 시 502 `ORDER_PAYMENT_CANCEL_FAILED`이고 DB 불변 |
+| `authz/AdminApiAuthzIntegrationTest` | 관리자 API 인가 G1~G10(회원 상세 `GET /api/members/v1/{id}`·주문 취소 `PATCH /api/orders/v1/{id}/status`·관리자 생성 `POST /api/admins/v1`): 토큰 없음 401 `AUTH_REQUIRED`, 다른 키로 서명한 `ROLE_USER`·`ROLE_CEO`·위조 `ROLE_ADMIN` 토큰과 refresh 토큰은 401(`errorCode` 없음)이고 위조 관리자의 주문 취소는 PG 취소 0회·DB 불변, admin 키 + `ROLE_USER`·`ROLE_CEO`는 403 `ACCESS_DENIED`, `ROLE_ADMIN`의 관리자 생성은 403 `ACCESS_DENIED`·`ADMIN` 행 불변. 허용 대조는 G8(`ROLE_ADMIN` 회원 상세 200·주문 취소 200, PG 취소 1회)과 G10(`ROLE_SUPER_ADMIN` 관리자 생성 201, 새 행 `role` `ADMIN`) |
 
 - **컨테이너는 싱글턴입니다.** `IntegrationTestSupport`의 static 블록에서 `start()`만 하고 `@Testcontainers`/`@Container`는 쓰지 않습니다. `@Container static`은 테스트 클래스가 끝날 때마다 컨테이너를 멈추는데, Spring이 캐시한 컨텍스트는 옛 포트를 쥐고 있어 다음 클래스에서 연결이 끊깁니다. `@ServiceConnection`은 `@Testcontainers` 없이도 상위 클래스의 static 컨테이너 필드를 찾습니다.
 - **앱당 컨텍스트는 1개입니다.** `@MockBean`·프로퍼티는 `IntegrationTestSupport`에서만 선언합니다. 하위 테스트 클래스에 `@MockBean`·`@TestPropertySource`·`@DirtiesContext`를 붙이면 Spring이 컨텍스트를 하나 더 만들고, 같은 컨테이너에 `spring.sql.init`이 다시 돌아 `schema.sql`의 `CREATE TABLE`(`IF NOT EXISTS` 없음)이 "Table already exists"로 실패합니다. 대체 빈이 더 필요하면 기반 클래스를 고칩니다.
@@ -114,6 +115,8 @@ TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock \
 - **정리 방식**: 공통 `@BeforeEach`가 `CLEANUP_TABLES` 목록(결제 `PAYMENT_BENEFIT_SETTLEMENT`·`PAYMENT_REFUND`·`PAYMENT`, `ORDERS`, 포인트 `POINT`·`POINT_HISTORY`, 쿠폰 `COUPON`·`MEMBER_COUPON`, `SHOP`, `MEMBER`)의 행을 전부 `DELETE`하고, `ADMIN`에서는 시드 계정(`admin.seed.username`) 외의 행을 `DELETE`합니다. 시드 계정은 기동 시 `AdminSeeder`가 한 번만 만들므로 지우면 다시 생기지 않습니다. 시드 계정 id는 `IntegrationFixtures#seedAccountId`로 얻습니다. `schema.sql`에 FK가 없어 삭제 순서는 상관없습니다. 시나리오가 새 테이블에 쓰면 그 테이블을 `IntegrationFixtures`의 정리 대상에 추가합니다.
 - **미결제 주문 취소(X6)의 시드에는 `PAYMENT` 행을 넣지 않습니다.** `PaymentCancellationService#prepareByOrder`는 `FAILED`가 아닌 결제 행이 있으면 일반 취소 경로로 보내므로, 현장결제 `PENDING` 행을 넣으면 미결제 경로(`cancelUnpaid`)를 검증하지 못합니다. 두 경로는 포인트 환급 사유("결제 취소 환불" / "관리자 주문 취소 환불")와 정산 행 유무로 구분됩니다.
 - **토큰**: `Authentication`의 principal을 `AdminUserDetails`(이 앱의 `JwtPrincipal` 구현)로 만들어야 principal id claim이 채워집니다.
+- **인가 실패의 응답 정책**: 토큰이 없으면 401 `AUTH_REQUIRED`(`JwtAuthenticationEntryPoint`), 다른 키로 서명한 토큰·만료 토큰·refresh 토큰은 401이고 `errorCode`가 없습니다(`JwtAuthenticationFilter`가 거부한 ProblemDetail). admin 키로 서명했지만 관리자가 아닌 역할은 403 `ACCESS_DENIED`(`SecurityConfig`의 `hasAnyRole("ADMIN","SUPER_ADMIN")` → `JwtAccessDeniedHandler`), `ROLE_ADMIN`으로 SUPER_ADMIN 전용 API를 호출하면 403 `ACCESS_DENIED`(`@PreAuthorize` → `GlobalExceptionHandler#handleAccessDenied`)입니다. 역할은 DB가 아니라 토큰 claim에서 읽으므로 시드 계정 id 하나로 여러 역할 토큰을 만들 수 있습니다.
+- **다른 앱 토큰은 `MemberJwtTokenProvider`·`CeoJwtTokenProvider`로 만들지 않습니다.** `web-application`·`ceo-application`은 이 모듈의 클래스패스에 없습니다(`ApplicationModuleClasspathTest`). `AccessTokenIssuer#signedWithForeignKey`가 security-core의 `JwtTokenProvider`를 다른 키로 직접 생성합니다. 서명 검증이 빠지면 위조 `ROLE_ADMIN` 토큰(G3)이 401이 아니라 200이 되어 실패합니다. 이 테스트는 "admin 키가 아닌 키는 거부"만 증명하며, 운영의 `JWT_SECRET_WEB`·`JWT_SECRET_CEO`가 `JWT_SECRET_ADMIN`과 실제로 다르다는 것은 배포 설정에서 따로 확인해야 합니다.
 
 ## Dependencies
 
