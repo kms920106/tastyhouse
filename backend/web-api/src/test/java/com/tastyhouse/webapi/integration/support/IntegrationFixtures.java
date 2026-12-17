@@ -15,7 +15,16 @@ public final class IntegrationFixtures {
     private static final List<String> CLEANUP_TABLES = List.of(
         "TOSS_PAYMENT_RECORD",
         "PAYMENT",
+        "ORDER_PRODUCT_OPTION",
+        "ORDER_PRODUCT",
         "ORDERS",
+        "POINT_HISTORY",
+        "POINT",
+        "MEMBER_COUPON",
+        "COUPON",
+        "PRODUCT_PRICE",
+        "PRODUCT",
+        "SHOP_ORDER_METHOD",
         "SHOP",
         "MEMBER"
     );
@@ -51,6 +60,61 @@ public final class IntegrationFixtures {
             "INSERT INTO SHOP (station_id, name, latitude, longitude, created_at, updated_at) "
                 + "VALUES (?, ?, ?, ?, ?, ?)",
             1L, name, 37.5, 127.0, now, now
+        );
+    }
+
+    public long insertShopOrderMethod(long shopId, String orderMethod) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_ORDER_METHOD (shop_id, order_method, created_at, updated_at) VALUES (?, ?, ?, ?)",
+            shopId, orderMethod, now, now
+        );
+    }
+
+    public long insertProduct(long shopId, String name, int price) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PRODUCT (shop_id, name, original_price, sort, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?)",
+            shopId, name, price, 0, now, now
+        );
+    }
+
+    public long insertProductPrice(long productId, int deliveryPrice) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PRODUCT_PRICE (product_id, delivery_price, sort, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?)",
+            productId, deliveryPrice, 0, now, now
+        );
+    }
+
+    public long insertAmountCoupon(String name, int discountAmount) {
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime startAt = now.minusYears(1);
+        LocalDateTime endAt = now.plusYears(1);
+        return insert(
+            "INSERT INTO COUPON (name, discount_type, discount_amount, min_order_amount, "
+                + "issue_start_at, issue_end_at, use_start_at, use_end_at, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            name, "AMOUNT", discountAmount, 0, startAt, endAt, startAt, endAt, now, now
+        );
+    }
+
+    public long insertUnusedMemberCoupon(long memberId, long couponId) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO MEMBER_COUPON (member_id, coupon_id, is_used, expired_at, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?)",
+            memberId, couponId, false, now.plusYears(1), now, now
+        );
+    }
+
+    public long insertPoint(long memberId, int availablePoints) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO POINT (member_id, available_points, created_at, updated_at) VALUES (?, ?, ?, ?)",
+            memberId, availablePoints, now, now
         );
     }
 
