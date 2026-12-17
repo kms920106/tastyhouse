@@ -50,10 +50,9 @@ class PaymentCancelIntegrationTest extends IntegrationTestSupport {
         ownerId = fixtures.insertMember("cancel-owner");
         otherMemberId = fixtures.insertMember("cancel-other");
         shopId = fixtures.insertShop("주문 취소 통합 테스트 가게");
-        long couponId = fixtures.insertAmountCoupon("취소 복원 쿠폰", COUPON_DISCOUNT);
-        memberCouponId = fixtures.insertUsedMemberCoupon(ownerId, couponId);
-        fixtures.insertPoint(ownerId, POINT_BALANCE_AFTER_USE);
-        fixtures.insertPointUseHistory(ownerId, USED_POINT);
+        memberCouponId = fixtures.insertUsedBenefits(
+            ownerId, "취소 복원 쿠폰", COUPON_DISCOUNT, USED_POINT, POINT_BALANCE_AFTER_USE
+        );
     }
 
     @Test

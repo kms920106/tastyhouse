@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -163,6 +164,24 @@ public final class IntegrationFixtures {
             "INSERT INTO POINT_HISTORY (member_id, point_type, point_amount, reason, created_at, updated_at) "
                 + "VALUES (?, ?, ?, ?, ?, ?)",
             memberId, "USE", -usedPoint, "주문 결제 사용", now, now
+        );
+    }
+
+    public long insertUsedBenefits(long memberId, String couponName, int couponDiscount, int usedPoint, int pointBalanceAfterUse) {
+        long couponId = insertAmountCoupon(couponName, couponDiscount);
+        long memberCouponId = insertUsedMemberCoupon(memberId, couponId);
+        insertPoint(memberId, pointBalanceAfterUse);
+        insertPointUseHistory(memberId, usedPoint);
+        return memberCouponId;
+    }
+
+    public long insertAwaitingPgPayment(long orderId, String pgOrderId, int amount) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PAYMENT (order_id, payment_method, payment_status, amount, pg_provider, pg_order_id, "
+                + "pg_attempt_token, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            orderId, "CREDIT_CARD", "PENDING", amount, "TOSS", pgOrderId, UUID.randomUUID().toString(), now, now
         );
     }
 
