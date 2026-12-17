@@ -48,6 +48,24 @@ public final class PgConfirmResults {
         );
     }
 
+    public static PgConfirmResult failed(String paymentKey, PgConfirmFailure failure, String errorCode) {
+        return new PgConfirmResult(
+            false,
+            paymentKey,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            errorCode,
+            "PG 승인에 실패했습니다.",
+            failure,
+            null
+        );
+    }
+
     private static TossPaymentDetail approvedDetail(String paymentKey, String pgOrderId, int orderAmount, LocalDateTime approvedAt) {
         return new TossPaymentDetail(
             "2022-11-16",
