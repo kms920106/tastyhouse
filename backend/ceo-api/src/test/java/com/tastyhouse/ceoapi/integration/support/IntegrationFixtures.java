@@ -15,6 +15,11 @@ import org.springframework.jdbc.support.KeyHolder;
 public final class IntegrationFixtures {
 
     private static final List<String> CLEANUP_TABLES = List.of(
+        "PAYMENT_BENEFIT_SETTLEMENT",
+        "PAYMENT",
+        "ORDERS",
+        "POINT_HISTORY",
+        "POINT",
         "RESERVATION",
         "RESERVATION_SLOT",
         "SHOP",
@@ -90,6 +95,34 @@ public final class IntegrationFixtures {
             "INSERT INTO RESERVATION (member_id, shop_id, reservation_date, reservation_time, party_size, status, "
                 + "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             memberId, shopId, date, time, 2, status, now, now
+        );
+    }
+
+    public long insertPendingOrder(long memberId, long shopId, String orderNumber, int finalAmount) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO ORDERS (member_id, shop_id, order_number, order_method, order_status, orderer_name, orderer_phone, "
+                + "total_product_amount, final_amount, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            memberId, shopId, orderNumber, "TAKEOUT", "PENDING", "주문자", "01012345678",
+            finalAmount, finalAmount, now, now
+        );
+    }
+
+    public long insertPendingPayment(long orderId, String paymentMethod, String pgProvider, String pgOrderId, int amount) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PAYMENT (order_id, payment_method, payment_status, amount, pg_provider, pg_order_id, "
+                + "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            orderId, paymentMethod, "PENDING", amount, pgProvider, pgOrderId, now, now
+        );
+    }
+
+    public long insertPoint(long memberId, int availablePoints) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO POINT (member_id, available_points, created_at, updated_at) VALUES (?, ?, ?, ?)",
+            memberId, availablePoints, now, now
         );
     }
 
