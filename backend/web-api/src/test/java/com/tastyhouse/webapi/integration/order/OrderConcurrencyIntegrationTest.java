@@ -23,6 +23,7 @@ import com.tastyhouse.application.order.port.in.OrderCreateUseCase;
 import com.tastyhouse.application.order.port.in.OrderLineCommand;
 import com.tastyhouse.application.shared.error.ErrorResponses;
 import com.tastyhouse.webapi.integration.support.IntegrationTestSupport;
+import com.tastyhouse.webapi.integration.support.OrderCreateBody;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -102,11 +103,9 @@ class OrderConcurrencyIntegrationTest extends IntegrationTestSupport {
     @DisplayName("C4 쿠폰과 500P를 쓰는 주문을 HTTP로 만들면 200과 주문 id를 받고 쿠폰 사용·잔액 500·최종 금액 8,500원이 저장된다")
     void singleHttpOrderAppliesCouponAndPoint() throws Exception {
         fixtures.insertPoint(memberId, 1_000);
-        String body = """
-            {"shopId":%d,"orderMethod":"%s","orderProducts":[{"productId":%d,"quantity":1}],"memberCouponId":%d,
-             "usePoint":500,"totalProductAmount":10000,"totalDiscountAmount":1500,"productDiscountAmount":0,
-             "couponDiscountAmount":1000,"deliveryTipAmount":0,"finalAmount":8500}
-            """.formatted(shopId, ORDER_METHOD, productId, couponX);
+        String body = OrderCreateBody
+            .singleProduct(shopId, ORDER_METHOD, productId, PRODUCT_PRICE, couponX, COUPON_DISCOUNT, 500)
+            .toJson();
 
         ResultActions response = mockMvc.perform(post(ORDER_PATH)
                 .header(HttpHeaders.AUTHORIZATION, tokens.bearer(tokens.member(memberId)))

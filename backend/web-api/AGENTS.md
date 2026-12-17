@@ -77,6 +77,10 @@ JWT 필터체인·Spring Security 정책·Redis 캐시·요청 제한(rate limit
 
 `@SpringBootTest` + MockMvc로 이 앱 컨텍스트 전체(보안 필터·트랜잭션·커밋 후 리스너 포함)를 Testcontainers MySQL·Redis 위에 띄워 **HTTP → 서비스 → 실제 DB**를 검증합니다. `@Tag("integration")`이라 `./gradlew build`에는 포함되지 않습니다([결정 0085](../AGENTS.md#decision-0085)).
 
+테스트를 추가할지·무엇부터 덮을지는 [가드·통합 테스트 추가 판단 기준 (사용자 피해 질문)](../AGENTS.md#가드통합-테스트-추가-판단-기준-사용자-피해-질문)을 따릅니다.
+
+- **거절(403·400·409) 테스트는 허용 대조 케이스와 짝으로 둡니다.** 예: 타인은 403, 소유자는 200. 테스트가 토큰 오류·시드 누락 같은 엉뚱한 이유로 거절돼도 통과하는 거짓 통과를 막기 위해서입니다. 대조 케이스를 같은 시드의 다른 테스트가 맡고 있으면 그 테스트 ID를 밝힙니다.
+
 ```bash
 cd backend
 DOCKER_HOST=unix://$HOME/.docker/run/docker.sock \
@@ -89,10 +93,14 @@ TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock \
 | `support/IntegrationTestSupport` | 모든 통합 테스트의 부모(abstract). 컨테이너·컨텍스트·대체 빈·공통 `@BeforeEach`(`resetIntegrationState`) |
 | `support/IntegrationFixtures` | 정리(`DELETE`)·시드용 `JdbcTemplate` 헬퍼. 빈이 아니라 기반 클래스가 테스트마다 만들어 `fixtures`로 제공 |
 | `support/AccessTokenIssuer` | 이 앱의 `MemberJwtTokenProvider` 빈으로 실제 서명된 access token 발급. `member(memberId)`(`ROLE_USER`)·`issue(memberId, role)`, `bearer(token)` |
+| `support/OrderCreateBody` | 주문 생성 `POST /api/orders/v1` 요청 본문 조립 record. `singleProduct(...)`로 옵션 없는 단일 상품 정상 본문을 만들고, `with{필드}(값)`으로 한 필드만 바꾼 본문을 만듭니다. C4와 M0~M7이 함께 씁니다 |
+| `support/PgConfirmResults` | PG mock이 돌려줄 `PgConfirmResult` 조립. `approved(paymentKey, pgOrderId, 승인금액, 주문금액)`·`rejected(paymentKey)`. P1~P7과 F1이 함께 씁니다 |
 | `ContextBootIntegrationTest` | 스모크 S1~S3: 컨텍스트 기동, `GET /api/orders/v1?page=0&size=10`(토큰 없으면 401, 회원 토큰이면 200) |
 | `payment/PaymentConfirmIntegrationTest` | 결제 승인 `POST /api/payments/v1/toss/confirm` P1~P7: 정상 승인, 금액 불일치(400 `PAYMENT_AMOUNT_MISMATCH`)·남의 결제(403 `PAYMENT_ACCESS_DENIED`)는 PG 호출 0회, 순차 재승인 400 `PAYMENT_NOT_PENDING_APPROVAL`, 동시 중복 승인의 DB 1회 반영과 같은 멱등키, PG 거절 시 결제 `FAILED`·주문 `PENDING`, PG 응답 금액 불일치 시 503 `PAYMENT_APPROVAL_UNCONFIRMED`·DB 불변 |
 | `payment/PaymentCancelIntegrationTest` | 회원 결제 취소 `POST /api/payments/v1/{id}/cancel` X1~X4: PG 결제 완료 취소(PG 환불 1회·쿠폰 복원·포인트 환급·정산 행 `COMPLETED`), 현장결제 대기 취소는 PG 호출 0회, 남의 결제 403 `PAYMENT_ACCESS_DENIED`는 DB 불변, 재취소는 이중 환급 없음 |
 | `order/OrderConcurrencyIntegrationTest` | 주문 생성 C1~C4: 같은 쿠폰 동시 주문은 1건만 성공(`COUPON_NOT_AVAILABLE`), 같은 포인트 동시 주문은 1건만 성공(`POINT_INSUFFICIENT`), 쿠폰이 다르고 포인트가 같은 동시 주문은 교착 없이 1건만 성공하고 실패한 주문의 쿠폰은 미사용으로 롤백, 쿠폰+포인트 단건 `POST /api/orders/v1` |
+| `order/OrderAmountTamperIntegrationTest` | 주문 금액 위변조 거절 M0~M7: 정상 본문에서 한 필드만 바꾸면 `OrderPlacementService#validateAmounts`의 대조 순서대로 400 `ORDER_PRODUCT_AMOUNT_MISMATCH`·`ORDER_PRODUCT_DISCOUNT_AMOUNT_MISMATCH`·`ORDER_COUPON_DISCOUNT_AMOUNT_MISMATCH`·`ORDER_TOTAL_DISCOUNT_AMOUNT_MISMATCH`·`ORDER_DELIVERY_TIP_AMOUNT_MISMATCH`·`ORDER_CUP_DEPOSIT_AMOUNT_MISMATCH`·`ORDER_FINAL_AMOUNT_MISMATCH`이고, 주문 0행·쿠폰 미사용·포인트 잔액과 이력 불변(한 트랜잭션 롤백). M0은 같은 시드의 허용 대조(200). `ORDER_POINT_DISCOUNT_AMOUNT_MISMATCH`는 계산값이 요청값 그 자체라 HTTP로 도달할 수 없어 다루지 않습니다 |
+| `payment/PaymentApplyFailureIntegrationTest` | PG 승인 후 DB 반영 실패 F1·F2(한 메서드): PG mock이 101자 `paymentKey`로 승인 성공을 돌려주면 반영 단계의 `PAYMENT.pg_tid VARCHAR(100)` 저장만 실패해 응답이 2xx가 아니고, 결제는 `PENDING`·`pg_provider` `TOSS`·`pg_attempt_token` 있음·`pg_tid` NULL·대사 예약(`reconcile_attempt_count` 0, `reconcile_next_at` 있음)으로 남으며 `PG_DB_MISMATCH` 로그가 1회 나옵니다. 이어서 본인 취소는 PG 환불 호출 없이 409 `PAYMENT_CANCEL_UNCONFIRMED`입니다. MySQL strict 모드가 전제라 `@@sql_mode`를 먼저 단언합니다 |
 | `reservation/ReservationCancelAuthzIntegrationTest` | 예약 취소 `PATCH /api/reservations/v1/{id}/cancel` R8·R9: 남의 예약은 403 `RESERVATION_ACCESS_DENIED`이고 예약·슬롯 불변, 예약자 취소는 `CANCELED`와 슬롯 1건 반납. 점주 거절 쪽 R1~R7(다른 앱 토큰 401, 역할 부족·남의 매장 403, 남의 매장 예약 404)은 ceo-api의 `ReservationRejectAuthzIntegrationTest` |
 
 - **컨테이너는 싱글턴입니다.** `IntegrationTestSupport`의 static 블록에서 `start()`만 하고 `@Testcontainers`/`@Container`는 쓰지 않습니다. `@Container static`은 테스트 클래스가 끝날 때마다 컨테이너를 멈추는데, Spring이 캐시한 컨텍스트는 옛 포트를 쥐고 있어 다음 클래스에서 연결이 끊깁니다. `@ServiceConnection`은 `@Testcontainers` 없이도 상위 클래스의 static 컨테이너 필드를 찾습니다.

@@ -77,6 +77,10 @@
 
 `@SpringBootTest` + MockMvc로 이 앱 컨텍스트 전체(보안 필터·트랜잭션·커밋 후 리스너 포함)를 Testcontainers MySQL·Redis 위에 띄워 **HTTP → 서비스 → 실제 DB**를 검증합니다. `@Tag("integration")`이라 `./gradlew build`에는 포함되지 않습니다([결정 0085](../AGENTS.md#decision-0085)).
 
+테스트를 추가할지·무엇부터 덮을지는 [가드·통합 테스트 추가 판단 기준 (사용자 피해 질문)](../AGENTS.md#가드통합-테스트-추가-판단-기준-사용자-피해-질문)을 따릅니다.
+
+- **거절(403·400·409) 테스트는 허용 대조 케이스와 짝으로 둡니다.** 예: 타인은 403, 소유자는 200. 테스트가 토큰 오류·시드 누락 같은 엉뚱한 이유로 거절돼도 통과하는 거짓 통과를 막기 위해서입니다. 대조 케이스를 같은 시드의 다른 테스트가 맡고 있으면 그 테스트 ID를 밝힙니다.
+
 ```bash
 cd backend
 DOCKER_HOST=unix://$HOME/.docker/run/docker.sock \

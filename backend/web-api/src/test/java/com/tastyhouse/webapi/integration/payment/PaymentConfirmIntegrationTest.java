@@ -1,6 +1,5 @@
 package com.tastyhouse.webapi.integration.payment;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -21,10 +20,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
-import com.tastyhouse.application.payment.port.out.PgConfirmFailure;
-import com.tastyhouse.application.payment.port.out.PgConfirmResult;
-import com.tastyhouse.application.payment.port.out.TossPaymentDetail;
 import com.tastyhouse.webapi.integration.support.IntegrationTestSupport;
+import com.tastyhouse.webapi.integration.support.PgConfirmResults;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -169,7 +166,7 @@ class PaymentConfirmIntegrationTest extends IntegrationTestSupport {
     @DisplayName("P6 PG가 승인을 거절하면 400 PAYMENT_APPROVAL_FAILED이고 결제 FAILED·주문 PENDING·거래기록 0행이다")
     void pgRejectionFailsPayment() throws Exception {
         given(pgPaymentGatewayPort.confirmPayment(any(), any(), any(), any(), anyInt(), any()))
-            .willReturn(rejectedResult());
+            .willReturn(PgConfirmResults.rejected(PAYMENT_KEY));
 
         confirm(ownerId, AMOUNT)
             .andExpect(status().isBadRequest())
@@ -184,7 +181,7 @@ class PaymentConfirmIntegrationTest extends IntegrationTestSupport {
     @DisplayName("P7 PG가 승인했지만 응답 금액이 결제 금액과 다르면 503 PAYMENT_APPROVAL_UNCONFIRMED이고 결제·주문은 PENDING·거래기록 0행이다")
     void differentApprovedAmountIsNotApplied() throws Exception {
         given(pgPaymentGatewayPort.confirmPayment(any(), any(), any(), any(), anyInt(), any()))
-            .willReturn(approvedResult(9_000));
+            .willReturn(PgConfirmResults.approved(PAYMENT_KEY, PG_ORDER_ID, 9_000, AMOUNT));
 
         confirm(ownerId, AMOUNT)
             .andExpect(status().isServiceUnavailable())
@@ -207,103 +204,7 @@ class PaymentConfirmIntegrationTest extends IntegrationTestSupport {
 
     private void stubPgApproved() {
         given(pgPaymentGatewayPort.confirmPayment(any(), any(), any(), any(), anyInt(), any()))
-            .willReturn(approvedResult(AMOUNT));
-    }
-
-    private PgConfirmResult approvedResult(int approvedAmount) {
-        LocalDateTime approvedAt = LocalDateTime.now();
-        return new PgConfirmResult(
-            true,
-            PAYMENT_KEY,
-            "DONE",
-            approvedAmount,
-            approvedAt,
-            "https://receipt.example.com/integration",
-            "신한",
-            "1234-****-****-5678",
-            0,
-            null,
-            null,
-            null,
-            approvedDetail(approvedAt)
-        );
-    }
-
-    private PgConfirmResult rejectedResult() {
-        return new PgConfirmResult(
-            false,
-            PAYMENT_KEY,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            "REJECT_CARD_PAYMENT",
-            "카드 승인이 거절되었습니다.",
-            PgConfirmFailure.REJECTED,
-            null
-        );
-    }
-
-    private TossPaymentDetail approvedDetail(LocalDateTime approvedAt) {
-        return new TossPaymentDetail(
-            "2022-11-16",
-            PAYMENT_KEY,
-            "NORMAL",
-            PG_ORDER_ID,
-            "통합 테스트 주문",
-            "tvivarepublica",
-            "KRW",
-            "카드",
-            AMOUNT,
-            AMOUNT,
-            "DONE",
-            approvedAt,
-            approvedAt,
-            false,
-            "integration-transaction-key",
-            9_091,
-            909,
-            false,
-            0,
-            0,
-            true,
-            AMOUNT,
-            "4V",
-            "41",
-            "12345678****567*",
-            0,
-            "00000000",
-            false,
-            "신용",
-            "개인",
-            "READY",
-            false,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            false,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            "https://receipt.example.com/integration",
-            "https://checkout.example.com/integration",
-            null,
-            null,
-            "KR"
-        );
+            .willReturn(PgConfirmResults.approved(PAYMENT_KEY, PG_ORDER_ID, AMOUNT, AMOUNT));
     }
 
     private void assertPayment(String expectedStatus) {
