@@ -120,6 +120,12 @@
 
 `SecurityModuleConfig`를 package-private으로 좁혔다(앱 `ModuleScanConfig`의 문자열 스캔으로만 등록). 가드는 이 모듈의 `@Configuration` 전부에 `public`을 금지한다. **public으로 남는 것**: `CurrentUser`, `jwt/*` — 각 앱 `SecurityConfig`·컨트롤러가 다른 모듈에서 주입·참조한다. 근거와 전체 범주는 `backend/docs/conventions/code-style.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
 
+### 필터·접근 거부 핸들러의 실제 HTTP 응답은 앱 통합 테스트가 검증한다
+
+**대상**: `backend/security-module/src/main/java/com/tastyhouse/security/jwt/` → `JwtAuthenticationFilter`·`JwtAuthenticationEntryPoint`·`JwtAccessDeniedHandler`
+
+토큰 없음은 401 `ApiErrorCode.AUTH_REQUIRED`, 다른 앱 키로 서명한 토큰은 401(`errorCode` 없음), 역할 부족은 403 `ApiErrorCode.ACCESS_DENIED`라는 동작은 `backend/ceo-api/src/test/java/com/tastyhouse/ceoapi/integration/reservation/ReservationRejectAuthzIntegrationTest.java`(R1~R3)가 실제 필터 체인으로 고정한다. `build`에는 포함되지 않으므로 이 타입들을 고치면 `./gradlew :ceo-api:integrationTest`를 함께 실행한다.
+
 ## 코드 주석에서 이관된 설계 근거
 
 <!-- 분류 B. 모듈 구조와 그 근거 -->

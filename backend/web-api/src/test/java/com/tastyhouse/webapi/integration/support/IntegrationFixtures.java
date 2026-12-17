@@ -2,7 +2,9 @@ package com.tastyhouse.webapi.integration.support;
 
 import java.sql.PreparedStatement;
 import java.sql.Statement;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Objects;
 
@@ -26,6 +28,8 @@ public final class IntegrationFixtures {
         "COUPON",
         "PRODUCT_PRICE",
         "PRODUCT",
+        "RESERVATION",
+        "RESERVATION_SLOT",
         "SHOP_ORDER_METHOD",
         "SHOP",
         "MEMBER"
@@ -197,6 +201,24 @@ public final class IntegrationFixtures {
             "INSERT INTO PAYMENT (order_id, payment_method, payment_status, amount, pg_order_id, created_at, updated_at) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?)",
             orderId, "CASH_ON_SITE", "PENDING", amount, pgOrderId, now, now
+        );
+    }
+
+    public long insertReservationSlot(long shopId, LocalDate date, LocalTime time, int capacity, int reservedCount) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO RESERVATION_SLOT (shop_id, slot_date, slot_time, capacity, reserved_count, version, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            shopId, date, time, capacity, reservedCount, 0L, now, now
+        );
+    }
+
+    public long insertPendingReservation(long memberId, long shopId, LocalDate date, LocalTime time) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO RESERVATION (member_id, shop_id, reservation_date, reservation_time, party_size, status, "
+                + "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            memberId, shopId, date, time, 2, "PENDING", now, now
         );
     }
 
