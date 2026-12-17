@@ -60,7 +60,8 @@ class ReservationRejectAuthzIntegrationTest extends IntegrationTestSupport {
     @DisplayName("R2 다른 앱 키로 서명한 회원 토큰으로 거절하면 403이 아니라 401이고 예약은 PENDING 그대로다")
     void memberTokenSignedWithForeignKeyIsUnauthorized() throws Exception {
         reject(tokens.memberSignedWithForeignKey(memberId), reservationId)
-            .andExpect(status().isUnauthorized());
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.errorCode").doesNotExist());
 
         assertReservationUntouched();
     }
