@@ -125,12 +125,16 @@ public final class IntegrationFixtures {
     }
 
     public long insertPendingOrder(long memberId, long shopId, String orderNumber, int finalAmount) {
+        return insertOrder(memberId, shopId, orderNumber, "PENDING", finalAmount);
+    }
+
+    public long insertOrder(long memberId, long shopId, String orderNumber, String orderStatus, int finalAmount) {
         LocalDateTime now = LocalDateTime.now();
         return insert(
             "INSERT INTO ORDERS (member_id, shop_id, order_number, order_method, order_status, orderer_name, orderer_phone, "
                 + "total_product_amount, final_amount, created_at, updated_at) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            memberId, shopId, orderNumber, "TAKEOUT", "PENDING", "주문자", "01012345678",
+            memberId, shopId, orderNumber, "TAKEOUT", orderStatus, "주문자", "01012345678",
             finalAmount, finalAmount, now, now
         );
     }
