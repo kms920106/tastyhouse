@@ -41,8 +41,10 @@ class PgPaymentGatewayRouter implements PgPaymentGatewayPort {
     }
 
     @Override
-    public PgConfirmResult confirmPayment(String pgProvider, Long paymentId, String paymentKey, String pgOrderId, int amount) {
-        return resolve(pgProvider).confirmPayment(paymentId, paymentKey, pgOrderId, amount);
+    public PgConfirmResult confirmPayment(
+        String pgProvider, Long paymentId, String paymentKey, String pgOrderId, int amount, String idempotencyKey
+    ) {
+        return resolve(pgProvider).confirmPayment(paymentId, paymentKey, pgOrderId, amount, idempotencyKey);
     }
 
     @Override

@@ -303,6 +303,21 @@ class PaymentRefundRequestServiceTest {
         }
 
         @Override
+        public Optional<String> findPgAttemptTokenForUpdate(PaymentId paymentId) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void savePgAttemptToken(PaymentId paymentId, String token) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void expirePgAttemptTokenIfMatches(PaymentId paymentId, String token) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public Payment save(Payment payment) {
             this.lastSaved = payment;
             return payment;

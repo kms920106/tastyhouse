@@ -14,6 +14,7 @@ import org.springframework.web.client.RestClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.headerDoesNotExist;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -46,17 +47,18 @@ class TossPaymentClientTest {
     }
 
     @Test
-    @DisplayName("승인 요청은 baseUrl과 confirmPath로 Basic 인증 헤더와 함께 보내고 성공 응답을 그대로 돌려준다")
+    @DisplayName("승인 요청은 baseUrl과 confirmPath로 Basic 인증·Idempotency-Key 헤더와 함께 보내고 성공 응답을 그대로 돌려준다")
     void confirmPaymentSuccess() {
         server.expect(requestTo(CONFIRM_URL))
             .andExpect(method(HttpMethod.POST))
             .andExpect(header(HttpHeaders.AUTHORIZATION, "Basic dGVzdC1zZWNyZXQ6"))
+            .andExpect(header("Idempotency-Key", "idempotency-key"))
             .andExpect(jsonPath("$.paymentKey").value("pk-1"))
             .andExpect(jsonPath("$.orderId").value("order-1"))
             .andExpect(jsonPath("$.amount").value(1000))
             .andRespond(withSuccess("{\"paymentKey\":\"pk-1\",\"status\":\"DONE\"}", MediaType.APPLICATION_JSON));
 
-        TossPaymentConfirmResponse response = client.confirmPayment("pk-1", "order-1", 1000);
+        TossPaymentConfirmResponse response = client.confirmPayment("pk-1", "order-1", 1000, "idempotency-key");
 
         assertThat(response.getStatus()).isEqualTo("DONE");
         assertThat(response.getCode()).isNull();
@@ -71,7 +73,7 @@ class TossPaymentClientTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"code\":\"INVALID_REQUEST\",\"message\":\"잘못된 요청\"}"));
 
-        TossPaymentConfirmResponse response = client.confirmPayment("pk-1", "order-1", 1000);
+        TossPaymentConfirmResponse response = client.confirmPayment("pk-1", "order-1", 1000, "idempotency-key");
 
         assertThat(response.getCode()).isEqualTo("INVALID_REQUEST");
         assertThat(response.getMessage()).isEqualTo("잘못된 요청");
@@ -86,7 +88,7 @@ class TossPaymentClientTest {
                 .contentType(MediaType.TEXT_PLAIN)
                 .body("bad request"));
 
-        TossPaymentConfirmResponse response = client.confirmPayment("pk-1", "order-1", 1000);
+        TossPaymentConfirmResponse response = client.confirmPayment("pk-1", "order-1", 1000, "idempotency-key");
 
         assertThat(response.getCode()).isEqualTo("PG_UNREADABLE_RESPONSE");
         server.verify();
@@ -100,7 +102,7 @@ class TossPaymentClientTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"code\":\"INVALID_REQUEST\",\"message\":"));
 
-        TossPaymentConfirmResponse response = client.confirmPayment("pk-1", "order-1", 1000);
+        TossPaymentConfirmResponse response = client.confirmPayment("pk-1", "order-1", 1000, "idempotency-key");
 
         assertThat(response.getCode()).isEqualTo("PG_UNREADABLE_RESPONSE");
         server.verify();
@@ -114,7 +116,7 @@ class TossPaymentClientTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"message\":\"Too Many Requests\"}"));
 
-        TossPaymentConfirmResponse response = client.confirmPayment("pk-1", "order-1", 1000);
+        TossPaymentConfirmResponse response = client.confirmPayment("pk-1", "order-1", 1000, "idempotency-key");
 
         assertThat(response.getCode()).isEqualTo("PG_UNREADABLE_RESPONSE");
         server.verify();
@@ -128,7 +130,7 @@ class TossPaymentClientTest {
                 .contentType(MediaType.TEXT_HTML)
                 .body("<html><body>408 Request Time-out</body></html>"));
 
-        TossPaymentConfirmResponse response = client.confirmPayment("pk-1", "order-1", 1000);
+        TossPaymentConfirmResponse response = client.confirmPayment("pk-1", "order-1", 1000, "idempotency-key");
 
         assertThat(response.getCode()).isEqualTo("PG_UNREADABLE_RESPONSE");
         server.verify();
@@ -142,7 +144,7 @@ class TossPaymentClientTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"code\":\"FAILED_INTERNAL_SYSTEM_PROCESSING\",\"message\":\"내부 오류\"}"));
 
-        TossPaymentConfirmResponse response = client.confirmPayment("pk-1", "order-1", 1000);
+        TossPaymentConfirmResponse response = client.confirmPayment("pk-1", "order-1", 1000, "idempotency-key");
 
         assertThat(response.getCode()).isEqualTo("PG_SERVER_ERROR");
         server.verify();
@@ -156,7 +158,7 @@ class TossPaymentClientTest {
                 throw new SocketTimeoutException("Read timed out");
             });
 
-        TossPaymentConfirmResponse response = client.confirmPayment("pk-1", "order-1", 1000);
+        TossPaymentConfirmResponse response = client.confirmPayment("pk-1", "order-1", 1000, "idempotency-key");
 
         assertThat(response.getCode()).isEqualTo("SYSTEM_ERROR");
         server.verify();
@@ -177,6 +179,21 @@ class TossPaymentClientTest {
         assertThat(response.getCode()).isNull();
         assertThat(response.getStatus()).isEqualTo("DONE");
         assertThat(response.getTotalAmount()).isEqualTo(1000);
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("주문번호 조회와 취소 요청에는 Idempotency-Key 헤더를 붙이지 않는다")
+    void lookupAndCancelHaveNoIdempotencyKey() {
+        server.expect(requestTo(LOOKUP_URL))
+            .andExpect(headerDoesNotExist("Idempotency-Key"))
+            .andRespond(withSuccess("{\"status\":\"DONE\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(CANCEL_URL))
+            .andExpect(headerDoesNotExist("Idempotency-Key"))
+            .andRespond(withSuccess("{\"status\":\"CANCELED\"}", MediaType.APPLICATION_JSON));
+
+        assertThat(client.lookupPaymentByOrderId("order-1").getStatus()).isEqualTo("DONE");
+        assertThat(client.cancelPayment("pk-9", "고객 요청").getStatus()).isEqualTo("CANCELED");
         server.verify();
     }
 
@@ -226,7 +243,7 @@ class TossPaymentClientTest {
         server.expect(requestTo(CONFIRM_URL))
             .andRespond(withSuccess());
 
-        TossPaymentConfirmResponse response = client.confirmPayment("pk-1", "order-1", 1000);
+        TossPaymentConfirmResponse response = client.confirmPayment("pk-1", "order-1", 1000, "idempotency-key");
 
         assertThat(response.getCode()).isEqualTo("UNKNOWN_ERROR");
         server.verify();

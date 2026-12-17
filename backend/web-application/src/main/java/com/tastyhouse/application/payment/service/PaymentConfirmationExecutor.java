@@ -6,7 +6,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.tastyhouse.domain.member.vo.MemberId;
 import com.tastyhouse.domain.payment.model.PgProvider;
-import com.tastyhouse.domain.payment.vo.PaymentId;
 import com.tastyhouse.application.payment.port.out.PgConfirmResult;
 
 @Component
@@ -24,12 +23,14 @@ class PaymentConfirmationExecutor {
     }
 
     @Transactional(propagation = Propagation.REQUIRED)
-    public void recordPgAttemptInNewTx(String pgOrderId, PgProvider pgProvider) {
-        paymentConfirmationService.recordPgAttempt(pgOrderId, pgProvider);
+    public PgConfirmAttempt recordPgAttemptInNewTx(String pgOrderId, PgProvider pgProvider) {
+        return paymentConfirmationService.recordPgAttempt(pgOrderId, pgProvider);
     }
 
     @Transactional(propagation = Propagation.REQUIRED)
-    public PaymentId applyInNewTx(MemberId memberId, PgProvider pgProvider, String pgOrderId, PgConfirmResult result) {
+    public PgReconcileResult applyInNewTx(
+        MemberId memberId, PgProvider pgProvider, String pgOrderId, PgConfirmResult result
+    ) {
         return paymentConfirmationService.applyPgConfirmation(memberId, pgProvider, pgOrderId, result);
     }
 
@@ -41,5 +42,11 @@ class PaymentConfirmationExecutor {
     @Transactional(propagation = Propagation.REQUIRED)
     public void failInNewTx(String pgOrderId, PgConfirmResult result) {
         paymentConfirmationService.failPgConfirmation(pgOrderId, result);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRED)
+    public void failUnconfirmedInNewTx(String pgOrderId, PgConfirmResult result, PgConfirmAttempt attempt) {
+        paymentConfirmationService.failPgConfirmation(pgOrderId, result);
+        paymentConfirmationService.releasePgAttempt(pgOrderId, attempt);
     }
 }

@@ -24,6 +24,7 @@ class TossPaymentGatewayAdapter implements PgProviderGatewayPort {
     private static final Logger log = LoggerFactory.getLogger(TossPaymentGatewayAdapter.class);
 
     private static final String ALREADY_PROCESSED_PAYMENT = "ALREADY_PROCESSED_PAYMENT";
+    private static final String IDEMPOTENT_REQUEST_PROCESSING = "IDEMPOTENT_REQUEST_PROCESSING";
     private static final String ALREADY_CANCELED_PAYMENT = "ALREADY_CANCELED_PAYMENT";
     private static final String NOT_FOUND_PAYMENT = "NOT_FOUND_PAYMENT";
     private static final String FORBIDDEN_CONSECUTIVE_REQUEST = "FORBIDDEN_CONSECUTIVE_REQUEST";
@@ -42,15 +43,19 @@ class TossPaymentGatewayAdapter implements PgProviderGatewayPort {
     }
 
     @Override
-    public PgConfirmResult confirmPayment(Long paymentId, String paymentKey, String pgOrderId, int amount) {
-        TossPaymentConfirmResponse response = tossPaymentClient.confirmPayment(paymentKey, pgOrderId, amount);
+    public PgConfirmResult confirmPayment(
+        Long paymentId, String paymentKey, String pgOrderId, int amount, String idempotencyKey
+    ) {
+        TossPaymentConfirmResponse response = tossPaymentClient.confirmPayment(
+            paymentKey, pgOrderId, amount, idempotencyKey
+        );
 
         TossPaymentDetail detail = buildTossPaymentDetail(response);
 
         if (response.isError()) {
             PgConfirmFailure failure = toFailure(response.getCode());
-            if (failure == PgConfirmFailure.ALREADY_PROCESSED) {
-                log.warn("Toss confirm already processed. pgOrderId: {}, errorCode: {}, msg: {}",
+            if (failure == PgConfirmFailure.ALREADY_PROCESSED || failure == PgConfirmFailure.CONCURRENT_REQUEST) {
+                log.warn("Toss confirm not applied by this request. pgOrderId: {}, errorCode: {}, msg: {}",
                     pgOrderId, response.getCode(), response.getMessage());
             } else {
                 log.error("Toss confirm failed. pgOrderId: {}, errorCode: {}, msg: {}",
@@ -150,6 +155,12 @@ class TossPaymentGatewayAdapter implements PgProviderGatewayPort {
         if (ALREADY_PROCESSED_PAYMENT.equals(errorCode)) {
             return PgConfirmFailure.ALREADY_PROCESSED;
         }
+        if (IDEMPOTENT_REQUEST_PROCESSING.equals(errorCode)) {
+            return PgConfirmFailure.CONCURRENT_REQUEST;
+        }
+        if (isNoResponse(errorCode)) {
+            return PgConfirmFailure.NO_RESPONSE;
+        }
         if (isUnknownOutcome(errorCode)) {
             return PgConfirmFailure.UNKNOWN;
         }
@@ -170,6 +181,11 @@ class TossPaymentGatewayAdapter implements PgProviderGatewayPort {
             return PgCancelFailure.UNKNOWN;
         }
         return PgCancelFailure.REJECTED;
+    }
+
+    private static boolean isNoResponse(String errorCode) {
+        return TossPaymentClient.SYSTEM_ERROR.equals(errorCode)
+            || TossPaymentClient.UNKNOWN_ERROR.equals(errorCode);
     }
 
     private static boolean isUnknownOutcome(String errorCode) {

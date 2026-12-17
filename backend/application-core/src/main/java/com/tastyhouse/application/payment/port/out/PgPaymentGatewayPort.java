@@ -4,7 +4,9 @@ public interface PgPaymentGatewayPort {
 
     boolean supports(String pgProvider);
 
-    PgConfirmResult confirmPayment(String pgProvider, Long paymentId, String paymentKey, String pgOrderId, int amount);
+    PgConfirmResult confirmPayment(
+        String pgProvider, Long paymentId, String paymentKey, String pgOrderId, int amount, String idempotencyKey
+    );
 
     PgCancelResult cancelPayment(String pgProvider, String pgTid, String cancelReason);
 

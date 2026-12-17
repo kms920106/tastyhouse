@@ -35,12 +35,7 @@ class PaymentPersistenceAdapter implements PaymentLoadPort, PaymentSavePort {
 
     @Override
     public Optional<Payment> findByIdForUpdate(PaymentId paymentId) {
-        PaymentJpaEntity entity = queryFactory
-            .selectFrom(paymentJpaEntity)
-            .where(paymentJpaEntity.id.eq(paymentId.value()))
-            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
-            .fetchOne();
-        return Optional.ofNullable(entity).map(PaymentMapper::toDomain);
+        return fetchForUpdate(paymentId).map(PaymentMapper::toDomain);
     }
 
     @Override
@@ -126,6 +121,11 @@ class PaymentPersistenceAdapter implements PaymentLoadPort, PaymentSavePort {
     }
 
     @Override
+    public Optional<String> findPgAttemptTokenForUpdate(PaymentId paymentId) {
+        return fetchForUpdate(paymentId).map(PaymentJpaEntity::getPgAttemptToken);
+    }
+
+    @Override
     public Payment save(Payment payment) {
         if (payment.getId() == null) {
             PaymentJpaEntity saved = paymentJpaRepository.save(PaymentMapper.toEntity(payment));
@@ -163,5 +163,35 @@ class PaymentPersistenceAdapter implements PaymentLoadPort, PaymentSavePort {
             )
             .execute();
         return updated == 1;
+    }
+
+    @Override
+    public void savePgAttemptToken(PaymentId paymentId, String token) {
+        queryFactory
+            .update(paymentJpaEntity)
+            .set(paymentJpaEntity.pgAttemptToken, token)
+            .where(paymentJpaEntity.id.eq(paymentId.value()))
+            .execute();
+    }
+
+    @Override
+    public void expirePgAttemptTokenIfMatches(PaymentId paymentId, String token) {
+        queryFactory
+            .update(paymentJpaEntity)
+            .setNull(paymentJpaEntity.pgAttemptToken)
+            .where(
+                paymentJpaEntity.id.eq(paymentId.value()),
+                paymentJpaEntity.pgAttemptToken.eq(token)
+            )
+            .execute();
+    }
+
+    private Optional<PaymentJpaEntity> fetchForUpdate(PaymentId paymentId) {
+        PaymentJpaEntity entity = queryFactory
+            .selectFrom(paymentJpaEntity)
+            .where(paymentJpaEntity.id.eq(paymentId.value()))
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetchOne();
+        return Optional.ofNullable(entity);
     }
 }

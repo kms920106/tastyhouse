@@ -67,6 +67,9 @@ class PaymentJpaEntity extends BaseEntity {
     @Column(name = "reconcile_next_at", insertable = false, updatable = false)
     private LocalDateTime reconcileNextAt;
 
+    @Column(name = "pg_attempt_token", length = 36, insertable = false, updatable = false)
+    private String pgAttemptToken;
+
     protected PaymentJpaEntity() {
     }
 
@@ -220,5 +223,9 @@ class PaymentJpaEntity extends BaseEntity {
 
     public String getReceiptUrl() {
         return this.receiptUrl;
+    }
+
+    public String getPgAttemptToken() {
+        return this.pgAttemptToken;
     }
 }

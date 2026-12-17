@@ -76,12 +76,29 @@ class TossPaymentGatewayAdapterTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"code\":\"ALREADY_PROCESSED_PAYMENT\",\"message\":\"이미 처리된 결제 입니다.\"}"));
 
-        PgConfirmResult result = adapter.confirmPayment(1L, "pk-1", "order-1", 1000);
+        PgConfirmResult result = adapter.confirmPayment(1L, "pk-1", "order-1", 1000, "idempotency-key");
 
         assertThat(result.success()).isFalse();
         assertThat(result.failure()).isEqualTo(PgConfirmFailure.ALREADY_PROCESSED);
         assertThat(result.errorCode()).isEqualTo("ALREADY_PROCESSED_PAYMENT");
         assertThat(result.errorMessage()).isEqualTo("이미 처리된 결제 입니다.");
+        assertThat(adapterLogLevels()).containsExactly(Level.WARN);
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("같은 멱등키의 앞선 요청이 처리 중이라는 409 응답은 CONCURRENT_REQUEST 실패로 번역하고 WARN으로 남긴다")
+    void translatesIdempotentRequestProcessingAsConcurrentRequest() {
+        server.expect(requestTo(CONFIRM_URL))
+            .andRespond(withStatus(HttpStatus.CONFLICT)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"code\":\"IDEMPOTENT_REQUEST_PROCESSING\",\"message\":\"이전 멱등 요청이 처리중입니다.\"}"));
+
+        PgConfirmResult result = adapter.confirmPayment(1L, "pk-1", "order-1", 1000, "idempotency-key");
+
+        assertThat(result.success()).isFalse();
+        assertThat(result.failure()).isEqualTo(PgConfirmFailure.CONCURRENT_REQUEST);
+        assertThat(result.errorCode()).isEqualTo("IDEMPOTENT_REQUEST_PROCESSING");
         assertThat(adapterLogLevels()).containsExactly(Level.WARN);
         server.verify();
     }
@@ -94,7 +111,7 @@ class TossPaymentGatewayAdapterTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"code\":\"REJECT_CARD_COMPANY\",\"message\":\"카드사 거절\"}"));
 
-        PgConfirmResult result = adapter.confirmPayment(1L, "pk-1", "order-1", 1000);
+        PgConfirmResult result = adapter.confirmPayment(1L, "pk-1", "order-1", 1000, "idempotency-key");
 
         assertThat(result.success()).isFalse();
         assertThat(result.failure()).isEqualTo(PgConfirmFailure.REJECTED);
@@ -110,7 +127,7 @@ class TossPaymentGatewayAdapterTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"code\":\"EXPIRED_PAYMENT\",\"message\":\"결제가 만료되었습니다. 다시 시도해주세요.\"}"));
 
-        PgConfirmResult result = adapter.confirmPayment(1L, "pk-1", "order-1", 1000);
+        PgConfirmResult result = adapter.confirmPayment(1L, "pk-1", "order-1", 1000, "idempotency-key");
 
         assertThat(result.success()).isFalse();
         assertThat(result.failure()).isEqualTo(PgConfirmFailure.REJECTED);
@@ -126,7 +143,7 @@ class TossPaymentGatewayAdapterTest {
                 .contentType(MediaType.TEXT_HTML)
                 .body("<html><body>408 Request Time-out</body></html>"));
 
-        PgConfirmResult result = adapter.confirmPayment(1L, "pk-1", "order-1", 1000);
+        PgConfirmResult result = adapter.confirmPayment(1L, "pk-1", "order-1", 1000, "idempotency-key");
 
         assertThat(result.success()).isFalse();
         assertThat(result.failure()).isEqualTo(PgConfirmFailure.UNKNOWN);
@@ -141,7 +158,7 @@ class TossPaymentGatewayAdapterTest {
             .andRespond(withSuccess(
                 "{\"paymentKey\":\"pk-1\",\"status\":\"DONE\",\"totalAmount\":1000}", MediaType.APPLICATION_JSON));
 
-        PgConfirmResult result = adapter.confirmPayment(1L, "pk-1", "order-1", 1000);
+        PgConfirmResult result = adapter.confirmPayment(1L, "pk-1", "order-1", 1000, "idempotency-key");
 
         assertThat(result.success()).isTrue();
         assertThat(result.failure()).isNull();
@@ -155,7 +172,7 @@ class TossPaymentGatewayAdapterTest {
         server.expect(requestTo(CONFIRM_URL))
             .andRespond(withServerError());
 
-        PgConfirmResult result = adapter.confirmPayment(1L, "pk-1", "order-1", 1000);
+        PgConfirmResult result = adapter.confirmPayment(1L, "pk-1", "order-1", 1000, "idempotency-key");
 
         assertThat(result.success()).isFalse();
         assertThat(result.failure()).isEqualTo(PgConfirmFailure.UNKNOWN);
@@ -164,8 +181,8 @@ class TossPaymentGatewayAdapterTest {
     }
 
     @Test
-    @DisplayName("승인 호출 예외(SYSTEM_ERROR)와 빈 응답(UNKNOWN_ERROR)도 UNKNOWN 실패로 번역한다")
-    void translatesSystemAndEmptyResponseAsUnknown() {
+    @DisplayName("승인 호출 예외(SYSTEM_ERROR)와 빈 응답(UNKNOWN_ERROR)은 응답을 받지 못한 것이므로 NO_RESPONSE 실패로 번역한다")
+    void translatesSystemAndEmptyResponseAsNoResponse() {
         server.expect(requestTo(CONFIRM_URL))
             .andRespond(request -> {
                 throw new SocketTimeoutException("Read timed out");
@@ -173,12 +190,12 @@ class TossPaymentGatewayAdapterTest {
         server.expect(requestTo(CONFIRM_URL))
             .andRespond(withSuccess());
 
-        PgConfirmResult timeout = adapter.confirmPayment(1L, "pk-1", "order-1", 1000);
-        PgConfirmResult empty = adapter.confirmPayment(1L, "pk-1", "order-1", 1000);
+        PgConfirmResult timeout = adapter.confirmPayment(1L, "pk-1", "order-1", 1000, "idempotency-key");
+        PgConfirmResult empty = adapter.confirmPayment(1L, "pk-1", "order-1", 1000, "idempotency-key");
 
-        assertThat(timeout.failure()).isEqualTo(PgConfirmFailure.UNKNOWN);
+        assertThat(timeout.failure()).isEqualTo(PgConfirmFailure.NO_RESPONSE);
         assertThat(timeout.errorCode()).isEqualTo("SYSTEM_ERROR");
-        assertThat(empty.failure()).isEqualTo(PgConfirmFailure.UNKNOWN);
+        assertThat(empty.failure()).isEqualTo(PgConfirmFailure.NO_RESPONSE);
         assertThat(empty.errorCode()).isEqualTo("UNKNOWN_ERROR");
         server.verify();
     }

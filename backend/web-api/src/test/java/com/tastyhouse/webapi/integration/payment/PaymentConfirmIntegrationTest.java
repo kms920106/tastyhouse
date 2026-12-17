@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -46,6 +47,7 @@ class PaymentConfirmIntegrationTest extends IntegrationTestSupport {
     private static final String PG_ORDER_ID = "integration-pg-order-1";
     private static final int AMOUNT = 10_000;
     private static final int CONCURRENT_REQUESTS = 2;
+    private static final int IDEMPOTENCY_KEY_ARGUMENT = 5;
     private static final long CONCURRENCY_TIMEOUT_SECONDS = 10;
 
     private long ownerId;
@@ -74,7 +76,7 @@ class PaymentConfirmIntegrationTest extends IntegrationTestSupport {
         assertThat(paymentPgTid()).isEqualTo(PAYMENT_KEY);
         assertOrder("CONFIRMED");
         assertThat(tossRecordCount()).isEqualTo(1);
-        verify(pgPaymentGatewayPort, times(1)).confirmPayment(any(), any(), any(), any(), anyInt());
+        verify(pgPaymentGatewayPort, times(1)).confirmPayment(any(), any(), any(), any(), anyInt(), any());
     }
 
     @Test
@@ -86,7 +88,7 @@ class PaymentConfirmIntegrationTest extends IntegrationTestSupport {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errorCode").value("PAYMENT_AMOUNT_MISMATCH"));
 
-        verify(pgPaymentGatewayPort, never()).confirmPayment(any(), any(), any(), any(), anyInt());
+        verify(pgPaymentGatewayPort, never()).confirmPayment(any(), any(), any(), any(), anyInt(), any());
         assertPayment("PENDING");
         assertOrder("PENDING");
         assertThat(tossRecordCount()).isZero();
@@ -101,7 +103,7 @@ class PaymentConfirmIntegrationTest extends IntegrationTestSupport {
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.errorCode").value("PAYMENT_ACCESS_DENIED"));
 
-        verify(pgPaymentGatewayPort, never()).confirmPayment(any(), any(), any(), any(), anyInt());
+        verify(pgPaymentGatewayPort, never()).confirmPayment(any(), any(), any(), any(), anyInt(), any());
         assertPayment("PENDING");
         assertOrder("PENDING");
         assertThat(tossRecordCount()).isZero();
@@ -118,14 +120,14 @@ class PaymentConfirmIntegrationTest extends IntegrationTestSupport {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errorCode").value("PAYMENT_NOT_PENDING_APPROVAL"));
 
-        verify(pgPaymentGatewayPort, times(1)).confirmPayment(any(), any(), any(), any(), anyInt());
+        verify(pgPaymentGatewayPort, times(1)).confirmPayment(any(), any(), any(), any(), anyInt(), any());
         assertPayment("COMPLETED");
         assertOrder("CONFIRMED");
         assertThat(tossRecordCount()).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("P5 같은 승인 요청 2건이 동시에 와도 하나는 200이고 결제·주문·토스 거래기록은 한 번만 반영된다")
+    @DisplayName("P5 같은 승인 요청 2건이 동시에 와도 하나는 200이고 결제·주문·토스 거래기록은 한 번만 반영되며, PG를 두 번 불러도 멱등키는 같다")
     void concurrentConfirmAppliesOnce() throws Exception {
         stubPgApproved();
         CountDownLatch start = new CountDownLatch(1);
@@ -148,13 +150,16 @@ class PaymentConfirmIntegrationTest extends IntegrationTestSupport {
             executor.shutdownNow();
         }
 
-        long pgCalls = mockingDetails(pgPaymentGatewayPort).getInvocations().stream()
+        List<String> idempotencyKeys = mockingDetails(pgPaymentGatewayPort).getInvocations().stream()
             .filter(invocation -> invocation.getMethod().getName().equals("confirmPayment"))
-            .count();
-        log.info("P5 동시 중복 승인 — 응답 상태={}, PG confirmPayment 호출 횟수={}", statuses, pgCalls);
+            .map(invocation -> invocation.<String>getArgument(IDEMPOTENCY_KEY_ARGUMENT))
+            .toList();
+        log.info("P5 동시 중복 승인 — 응답 상태={}, PG confirmPayment 호출 횟수={}", statuses, idempotencyKeys.size());
 
         assertThat(statuses).contains(200);
         assertThat(statuses).allMatch(status -> status == 200 || status == 400);
+        assertThat(idempotencyKeys).isNotEmpty().doesNotContainNull();
+        assertThat(Set.copyOf(idempotencyKeys)).hasSize(1);
         assertPayment("COMPLETED");
         assertOrder("CONFIRMED");
         assertThat(tossRecordCount()).isEqualTo(1);
@@ -163,7 +168,7 @@ class PaymentConfirmIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("P6 PG가 승인을 거절하면 400 PAYMENT_APPROVAL_FAILED이고 결제 FAILED·주문 PENDING·거래기록 0행이다")
     void pgRejectionFailsPayment() throws Exception {
-        given(pgPaymentGatewayPort.confirmPayment(any(), any(), any(), any(), anyInt()))
+        given(pgPaymentGatewayPort.confirmPayment(any(), any(), any(), any(), anyInt(), any()))
             .willReturn(rejectedResult());
 
         confirm(ownerId, AMOUNT)
@@ -171,6 +176,21 @@ class PaymentConfirmIntegrationTest extends IntegrationTestSupport {
             .andExpect(jsonPath("$.errorCode").value("PAYMENT_APPROVAL_FAILED"));
 
         assertPayment("FAILED");
+        assertOrder("PENDING");
+        assertThat(tossRecordCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("P7 PG가 승인했지만 응답 금액이 결제 금액과 다르면 503 PAYMENT_APPROVAL_UNCONFIRMED이고 결제·주문은 PENDING·거래기록 0행이다")
+    void differentApprovedAmountIsNotApplied() throws Exception {
+        given(pgPaymentGatewayPort.confirmPayment(any(), any(), any(), any(), anyInt(), any()))
+            .willReturn(approvedResult(9_000));
+
+        confirm(ownerId, AMOUNT)
+            .andExpect(status().isServiceUnavailable())
+            .andExpect(jsonPath("$.errorCode").value("PAYMENT_APPROVAL_UNCONFIRMED"));
+
+        assertPayment("PENDING");
         assertOrder("PENDING");
         assertThat(tossRecordCount()).isZero();
     }
@@ -186,17 +206,17 @@ class PaymentConfirmIntegrationTest extends IntegrationTestSupport {
     }
 
     private void stubPgApproved() {
-        given(pgPaymentGatewayPort.confirmPayment(any(), any(), any(), any(), anyInt()))
-            .willReturn(approvedResult());
+        given(pgPaymentGatewayPort.confirmPayment(any(), any(), any(), any(), anyInt(), any()))
+            .willReturn(approvedResult(AMOUNT));
     }
 
-    private PgConfirmResult approvedResult() {
+    private PgConfirmResult approvedResult(int approvedAmount) {
         LocalDateTime approvedAt = LocalDateTime.now();
         return new PgConfirmResult(
             true,
             PAYMENT_KEY,
             "DONE",
-            AMOUNT,
+            approvedAmount,
             approvedAt,
             "https://receipt.example.com/integration",
             "신한",

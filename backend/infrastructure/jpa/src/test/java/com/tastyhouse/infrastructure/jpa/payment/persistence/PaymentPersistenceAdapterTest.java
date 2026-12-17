@@ -191,4 +191,56 @@ class PaymentPersistenceAdapterTest {
 
         assertThat(adapter.saveReconcileScheduleIfDue(PaymentId.of(200L), 3, dueAt, nextAt)).isFalse();
     }
+
+    @Test
+    @DisplayName("PG 시도 토큰 조회는 컬럼만 뽑지 않고 결제 행을 PK로 PESSIMISTIC_WRITE 잠금해 엔티티로 읽는다")
+    void readsPgAttemptTokenWithLock() {
+        PaymentJpaEntity entity = mock(PaymentJpaEntity.class);
+        when(entity.getPgAttemptToken()).thenReturn("token-1");
+        when(entityQuery.fetchOne()).thenReturn(entity);
+
+        assertThat(adapter.findPgAttemptTokenForUpdate(PaymentId.of(200L))).contains("token-1");
+
+        verify(entityQuery).where(paymentJpaEntity.id.eq(200L));
+        verify(entityQuery).setLockMode(LockModeType.PESSIMISTIC_WRITE);
+        verify(queryFactory, never()).select(paymentJpaEntity.pgAttemptToken);
+    }
+
+    @Test
+    @DisplayName("PG 시도 토큰이 비어 있으면 빈 Optional을 돌려준다")
+    void returnsEmptyWhenPgAttemptTokenIsNull() {
+        PaymentJpaEntity entity = mock(PaymentJpaEntity.class);
+        when(entityQuery.fetchOne()).thenReturn(entity);
+
+        assertThat(adapter.findPgAttemptTokenForUpdate(PaymentId.of(200L))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("PG 시도 토큰 저장은 그 결제 행의 토큰만 UPDATE한다")
+    void updatesPgAttemptTokenOnly() {
+        JPAUpdateClause update = mock();
+        when(queryFactory.update(paymentJpaEntity)).thenReturn(update);
+        when(update.set(paymentJpaEntity.pgAttemptToken, "token-1")).thenReturn(update);
+        when(update.where(any(Predicate.class))).thenReturn(update);
+
+        adapter.savePgAttemptToken(PaymentId.of(200L), "token-1");
+
+        verify(update).where(paymentJpaEntity.id.eq(200L));
+        verify(update).execute();
+    }
+
+    @Test
+    @DisplayName("PG 시도 토큰 폐기는 결제 id와 토큰이 모두 일치하는 행만 NULL로 바꾼다")
+    void expiresPgAttemptTokenOnlyWhenMatching() {
+        JPAUpdateClause update = mock();
+        when(queryFactory.update(paymentJpaEntity)).thenReturn(update);
+        when(update.setNull(paymentJpaEntity.pgAttemptToken)).thenReturn(update);
+        when(update.where(any(Predicate[].class))).thenReturn(update);
+
+        adapter.expirePgAttemptTokenIfMatches(PaymentId.of(200L), "token-1");
+
+        verify(update).setNull(paymentJpaEntity.pgAttemptToken);
+        verify(update).where(paymentJpaEntity.id.eq(200L), paymentJpaEntity.pgAttemptToken.eq("token-1"));
+        verify(update).execute();
+    }
 }

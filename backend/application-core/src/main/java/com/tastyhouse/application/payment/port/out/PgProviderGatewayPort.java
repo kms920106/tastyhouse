@@ -4,7 +4,7 @@ public interface PgProviderGatewayPort {
 
     PgProviderCode provider();
 
-    PgConfirmResult confirmPayment(Long paymentId, String paymentKey, String pgOrderId, int amount);
+    PgConfirmResult confirmPayment(Long paymentId, String paymentKey, String pgOrderId, int amount, String idempotencyKey);
 
     PgCancelResult cancelPayment(String pgTid, String cancelReason);
 

@@ -14,4 +14,8 @@ public interface PaymentSavePort {
     boolean saveReconcileScheduleIfDue(
         PaymentId paymentId, int expectedAttemptCount, LocalDateTime dueAt, LocalDateTime nextAttemptAt
     );
+
+    void savePgAttemptToken(PaymentId paymentId, String token);
+
+    void expirePgAttemptTokenIfMatches(PaymentId paymentId, String token);
 }

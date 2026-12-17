@@ -6,7 +6,6 @@ import org.springframework.stereotype.Service;
 
 import com.tastyhouse.domain.member.vo.MemberId;
 import com.tastyhouse.domain.payment.model.PgProvider;
-import com.tastyhouse.domain.payment.vo.PaymentId;
 import com.tastyhouse.application.payment.port.in.PgPaymentConfirmCommand;
 import com.tastyhouse.application.payment.port.in.PgPaymentConfirmUseCase;
 import com.tastyhouse.application.payment.port.out.PgConfirmFailure;
@@ -46,11 +45,12 @@ class PgPaymentConfirmService implements PgPaymentConfirmUseCase {
             throw new ApplicationException(ApplicationErrorCode.PG_PROVIDER_UNSUPPORTED,
                 ApplicationErrorCode.PG_PROVIDER_UNSUPPORTED.getDefaultMessage() + ": " + pgProvider.name());
         }
-        paymentConfirmationExecutor.recordPgAttemptInNewTx(pgOrderId, pgProvider);
+        PgConfirmAttempt attempt = paymentConfirmationExecutor.recordPgAttemptInNewTx(pgOrderId, pgProvider);
 
         PgConfirmResult result = pgPaymentGateway.confirmPayment(
             pgProvider.name(),
-            target.paymentId(), paymentKey, target.pgOrderId(), target.amount()
+            target.paymentId(), paymentKey, target.pgOrderId(), target.amount(),
+            attempt.idempotencyKeyFor(paymentKey)
         );
 
         if (result.success()) {
@@ -67,21 +67,25 @@ class PgPaymentConfirmService implements PgPaymentConfirmUseCase {
             case APPROVED -> reconcileApproval(pgProvider, pgOrderId, lookup.result(), amount);
             case NOT_APPROVED -> {
                 paymentConfirmationExecutor.failInNewTx(pgOrderId, lookup.result());
-                throw result.failure() == PgConfirmFailure.UNKNOWN
-                    ? new ApplicationException(WebErrorCode.PAYMENT_APPROVAL_FAILED)
-                    : approvalFailed(result);
+                throw result.failure() == PgConfirmFailure.ALREADY_PROCESSED
+                    ? approvalFailed(result)
+                    : new ApplicationException(WebErrorCode.PAYMENT_APPROVAL_FAILED);
             }
             case UNKNOWN -> {
-                paymentConfirmationExecutor.failInNewTx(pgOrderId, lookup.result());
+                if (result.failure() == PgConfirmFailure.UNKNOWN) {
+                    paymentConfirmationExecutor.failUnconfirmedInNewTx(pgOrderId, lookup.result(), attempt);
+                } else {
+                    paymentConfirmationExecutor.failInNewTx(pgOrderId, lookup.result());
+                }
                 throw new ApplicationException(WebErrorCode.PAYMENT_APPROVAL_UNCONFIRMED);
             }
         };
     }
 
     private Long applyApproval(MemberId memberId, PgProvider pgProvider, String pgOrderId, PgConfirmResult result, Integer amount) {
-        PaymentId paymentId;
+        PgReconcileResult applied;
         try {
-            paymentId = paymentConfirmationExecutor.applyInNewTx(memberId, pgProvider, pgOrderId, result);
+            applied = paymentConfirmationExecutor.applyInNewTx(memberId, pgProvider, pgOrderId, result);
         } catch (RuntimeException e) {
             log.error(
                 "{} PG 승인 성공 후 DB 반영 실패 — pgProvider={}, pgOrderId={}, paymentKey={}, amount={}",
@@ -90,8 +94,7 @@ class PgPaymentConfirmService implements PgPaymentConfirmUseCase {
             throw e;
         }
 
-        log.info("PG 결제 승인 완료 — pgProvider={}, paymentId={}, amount={}", pgProvider, paymentId.value(), amount);
-        return paymentId.value();
+        return toPaymentId("승인", pgProvider, applied, amount);
     }
 
     private Long reconcileApproval(PgProvider pgProvider, String pgOrderId, PgConfirmResult approval, Integer amount) {
@@ -106,13 +109,17 @@ class PgPaymentConfirmService implements PgPaymentConfirmUseCase {
             throw e;
         }
 
-        return switch (reconciled.outcome()) {
+        return toPaymentId("조회", pgProvider, reconciled, amount);
+    }
+
+    private static Long toPaymentId(String route, PgProvider pgProvider, PgReconcileResult applied, Integer amount) {
+        return switch (applied.outcome()) {
             case COMPLETED, ALREADY_COMPLETED -> {
                 log.info(
-                    "PG 결제 조회로 승인 확인 — pgProvider={}, paymentId={}, outcome={}",
-                    pgProvider, reconciled.paymentId().value(), reconciled.outcome()
+                    "PG 결제 승인 완료 — route={}, pgProvider={}, paymentId={}, amount={}, outcome={}",
+                    route, pgProvider, applied.paymentId().value(), amount, applied.outcome()
                 );
-                yield reconciled.paymentId().value();
+                yield applied.paymentId().value();
             }
             case AMOUNT_MISMATCH, ORDER_NOT_CONFIRMABLE ->
                 throw new ApplicationException(WebErrorCode.PAYMENT_APPROVAL_UNCONFIRMED);
@@ -120,7 +127,10 @@ class PgPaymentConfirmService implements PgPaymentConfirmUseCase {
     }
 
     private static boolean requiresLookup(PgConfirmFailure failure) {
-        return failure == PgConfirmFailure.UNKNOWN || failure == PgConfirmFailure.ALREADY_PROCESSED;
+        return failure == PgConfirmFailure.UNKNOWN
+            || failure == PgConfirmFailure.NO_RESPONSE
+            || failure == PgConfirmFailure.CONCURRENT_REQUEST
+            || failure == PgConfirmFailure.ALREADY_PROCESSED;
     }
 
     private static ApplicationException approvalFailed(PgConfirmResult result) {

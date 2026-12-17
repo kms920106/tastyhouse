@@ -29,9 +29,9 @@ class PgPaymentGatewayRouterTest {
         GatewayStub kakao = new GatewayStub(PgProviderCode.KAKAO);
         PgPaymentGatewayRouter router = new PgPaymentGatewayRouter(List.of(toss, kakao));
 
-        router.confirmPayment("KAKAO", 1L, "payment-key", "pg-order-1", 21000);
+        router.confirmPayment("KAKAO", 1L, "payment-key", "pg-order-1", 21000, "idempotency-key");
 
-        assertThat(kakao.confirmCalls).containsExactly("pg-order-1");
+        assertThat(kakao.confirmCalls).containsExactly("pg-order-1:idempotency-key");
         assertThat(toss.confirmCalls).isEmpty();
     }
 
@@ -89,7 +89,7 @@ class PgPaymentGatewayRouterTest {
     void unregisteredProvider_isRejected() {
         PgPaymentGatewayRouter router = new PgPaymentGatewayRouter(List.of(new GatewayStub(PgProviderCode.TOSS)));
 
-        assertThatThrownBy(() -> router.confirmPayment("KAKAO", 1L, "payment-key", "pg-order-1", 21000))
+        assertThatThrownBy(() -> router.confirmPayment("KAKAO", 1L, "payment-key", "pg-order-1", 21000, "idempotency-key"))
             .isInstanceOf(BusinessException.class)
             .satisfies(e -> assertThat(((BusinessException) e).getErrorCode()).isEqualTo(ApplicationErrorCode.PG_PROVIDER_UNSUPPORTED));
         assertThatThrownBy(() -> router.cancelPayment(null, "tid-1", "고객 변심"))
@@ -143,8 +143,10 @@ class PgPaymentGatewayRouterTest {
         }
 
         @Override
-        public PgConfirmResult confirmPayment(Long paymentId, String paymentKey, String pgOrderId, int amount) {
-            confirmCalls.add(pgOrderId);
+        public PgConfirmResult confirmPayment(
+            Long paymentId, String paymentKey, String pgOrderId, int amount, String idempotencyKey
+        ) {
+            confirmCalls.add(pgOrderId + ":" + idempotencyKey);
             return new PgConfirmResult(true, paymentKey, "DONE", amount, null, null, null, null, null, null, null, null, null);
         }
 

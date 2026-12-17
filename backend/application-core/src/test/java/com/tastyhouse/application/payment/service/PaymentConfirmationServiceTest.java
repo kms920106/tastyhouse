@@ -78,8 +78,9 @@ class PaymentConfirmationServiceTest {
     void applyPgConfirmation_completesAndPublishesEvent() {
         Fixture fixture = Fixture.withPendingPayment(OrderStatus.PENDING);
 
-        fixture.service.applyPgConfirmation(MEMBER_ID, PgProvider.TOSS, "pg-order-1", successConfirmResult());
+        PgReconcileResult result = fixture.service.applyPgConfirmation(MEMBER_ID, PgProvider.TOSS, "pg-order-1", successConfirmResult());
 
+        assertThat(result).isEqualTo(new PgReconcileResult(PAYMENT_ID, PgReconcileOutcome.COMPLETED));
         assertThat(fixture.paymentPersistence.lastSaved.getPaymentStatus()).isEqualTo(PaymentStatus.COMPLETED);
         assertThat(fixture.orderPersistence.lastSaved.getOrderStatus()).isEqualTo(OrderStatus.CONFIRMED);
         assertThat(fixture.tossPaymentRecordSavePort.saved).hasSize(1);
@@ -234,6 +235,30 @@ class PaymentConfirmationServiceTest {
     }
 
     @Test
+    @DisplayName("토스 반영(성공): 대기 결제에 응답 금액이 다르면 아무것도 반영하지 않고 PG_DB_MISMATCH 에러를 남긴다(AMOUNT_MISMATCH)")
+    void applyPgConfirmation_keepsPendingOnDifferentAmount() {
+        assertApplyRejectsAmount(PaymentStatus.PENDING, 9000);
+    }
+
+    @Test
+    @DisplayName("토스 반영(성공): 대기 결제에 응답 금액이 없으면 아무것도 반영하지 않고 PG_DB_MISMATCH 에러를 남긴다(AMOUNT_MISMATCH)")
+    void applyPgConfirmation_keepsPendingOnMissingAmount() {
+        assertApplyRejectsAmount(PaymentStatus.PENDING, null);
+    }
+
+    @Test
+    @DisplayName("토스 반영(성공): 실패 결제에 응답 금액이 다르면 FAILED로 두고 PG_DB_MISMATCH 에러를 남긴다(AMOUNT_MISMATCH)")
+    void applyPgConfirmation_keepsFailedOnDifferentAmount() {
+        assertApplyRejectsAmount(PaymentStatus.FAILED, 9000);
+    }
+
+    @Test
+    @DisplayName("토스 반영(성공): 실패 결제에 응답 금액이 없으면 FAILED로 두고 PG_DB_MISMATCH 에러를 남긴다(AMOUNT_MISMATCH)")
+    void applyPgConfirmation_keepsFailedOnMissingAmount() {
+        assertApplyRejectsAmount(PaymentStatus.FAILED, null);
+    }
+
+    @Test
     @DisplayName("결제 행을 잠근 경로는 주문도 잠금 조회로 읽는다(승인 반영·조회 대사·PG 시도 기록)")
     void lockedPaymentPathsLoadOrderForUpdate() {
         Fixture apply = Fixture.withPendingPayment(OrderStatus.PENDING);
@@ -285,9 +310,9 @@ class PaymentConfirmationServiceTest {
     void applyPgConfirmation_isIdempotentForSamePaymentKey() {
         Fixture fixture = new Fixture(paymentIn(PaymentStatus.COMPLETED, "payment-key"), Fixture.order(OrderStatus.CONFIRMED));
 
-        PaymentId paymentId = fixture.service.applyPgConfirmation(MEMBER_ID, PgProvider.TOSS, "pg-order-1", successConfirmResult());
+        PgReconcileResult result = fixture.service.applyPgConfirmation(MEMBER_ID, PgProvider.TOSS, "pg-order-1", successConfirmResult());
 
-        assertThat(paymentId).isEqualTo(PAYMENT_ID);
+        assertThat(result).isEqualTo(new PgReconcileResult(PAYMENT_ID, PgReconcileOutcome.ALREADY_COMPLETED));
         assertThat(fixture.paymentPersistence.lastSaved).isNull();
         assertThat(fixture.orderPersistence.lastSaved).isNull();
         assertThat(fixture.tossPaymentRecordSavePort.saved).isEmpty();
@@ -351,6 +376,51 @@ class PaymentConfirmationServiceTest {
     }
 
     @Test
+    @DisplayName("PG 시도 기록: 저장된 시도 토큰이 없으면 새로 발급해 저장하고 그 토큰을 돌려준다")
+    void recordPgAttempt_issuesTokenWhenAbsent() {
+        Fixture fixture = new Fixture(paymentWithoutProvider(), Fixture.order(OrderStatus.PENDING));
+
+        PgConfirmAttempt attempt = fixture.service.recordPgAttempt("pg-order-1", PgProvider.TOSS);
+
+        assertThat(attempt.token()).hasSize(36);
+        assertThat(fixture.paymentPersistence.pgAttemptToken).isEqualTo(attempt.token());
+    }
+
+    @Test
+    @DisplayName("PG 시도 기록: 저장된 시도 토큰이 있으면 새로 발급하지 않고 그대로 쓴다")
+    void recordPgAttempt_reusesStoredToken() {
+        Fixture fixture = new Fixture(paymentWithoutProvider(), Fixture.order(OrderStatus.PENDING));
+        fixture.paymentPersistence.pgAttemptToken = "stored-token";
+
+        PgConfirmAttempt attempt = fixture.service.recordPgAttempt("pg-order-1", PgProvider.TOSS);
+
+        assertThat(attempt.token()).isEqualTo("stored-token");
+        assertThat(fixture.paymentPersistence.pgAttemptToken).isEqualTo("stored-token");
+    }
+
+    @Test
+    @DisplayName("PG 시도 토큰 폐기: 이번 시도의 토큰이면 지운다")
+    void releasePgAttempt_expiresOwnToken() {
+        Fixture fixture = Fixture.withPendingPayment(OrderStatus.PENDING);
+        fixture.paymentPersistence.pgAttemptToken = "own-token";
+
+        fixture.service.releasePgAttempt("pg-order-1", new PgConfirmAttempt("own-token"));
+
+        assertThat(fixture.paymentPersistence.pgAttemptToken).isNull();
+    }
+
+    @Test
+    @DisplayName("PG 시도 토큰 폐기: 그사이 다른 요청이 발급한 토큰은 지우지 않는다")
+    void releasePgAttempt_keepsTokenOfAnotherAttempt() {
+        Fixture fixture = Fixture.withPendingPayment(OrderStatus.PENDING);
+        fixture.paymentPersistence.pgAttemptToken = "newer-token";
+
+        fixture.service.releasePgAttempt("pg-order-1", new PgConfirmAttempt("older-token"));
+
+        assertThat(fixture.paymentPersistence.pgAttemptToken).isEqualTo("newer-token");
+    }
+
+    @Test
     @DisplayName("PG 시도 기록: 잠금 조회 결과가 취소된 결제면 PAYMENT_NOT_PENDING_APPROVAL로 거절하고 저장하지 않는다")
     void recordPgAttempt_rejectsCancelledPayment() {
         Fixture fixture = new Fixture(paymentIn(PaymentStatus.CANCELLED), Fixture.order(OrderStatus.CANCELLED));
@@ -362,6 +432,7 @@ class PaymentConfirmationServiceTest {
         assertThat(fixture.paymentPersistence.lastSaved).isNull();
         assertThat(fixture.paymentPersistence.reconcileScheduledAttemptCount).isNull();
         assertThat(fixture.paymentPersistence.lockedLoadCount).isEqualTo(1);
+        assertThat(fixture.paymentPersistence.pgAttemptToken).isNull();
     }
 
     @Test
@@ -376,6 +447,7 @@ class PaymentConfirmationServiceTest {
         assertThat(fixture.paymentPersistence.lastSaved).isNull();
         assertThat(fixture.paymentPersistence.stored.getPgProvider()).isNull();
         assertThat(fixture.paymentPersistence.reconcileScheduledAttemptCount).isNull();
+        assertThat(fixture.paymentPersistence.pgAttemptToken).isNull();
     }
 
     @Test
@@ -631,6 +703,28 @@ class PaymentConfirmationServiceTest {
         assertThat(fixture.orderPersistence.lockedLoads).isZero();
     }
 
+    private void assertApplyRejectsAmount(PaymentStatus paymentStatus, Integer pgAmount) {
+        Fixture fixture = new Fixture(paymentIn(paymentStatus), Fixture.order(OrderStatus.PENDING));
+        PgConfirmResult approval = new PgConfirmResult(
+            true, "payment-key", "DONE", pgAmount, LocalDateTime.of(2026, 7, 31, 10, 0),
+            "https://receipt", null, null, null, null, null, null, detail()
+        );
+
+        PgReconcileResult result = fixture.service.applyPgConfirmation(MEMBER_ID, PgProvider.TOSS, "pg-order-1", approval);
+
+        assertThat(result).isEqualTo(new PgReconcileResult(PAYMENT_ID, PgReconcileOutcome.AMOUNT_MISMATCH));
+        assertThat(fixture.paymentPersistence.lastSaved).isNull();
+        assertThat(fixture.paymentPersistence.stored.getPaymentStatus()).isEqualTo(paymentStatus);
+        assertThat(fixture.orderPersistence.lastSaved).isNull();
+        assertThat(fixture.tossPaymentRecordSavePort.saved).isEmpty();
+        assertThat(fixture.eventPublisher.published).isEmpty();
+        List<ILoggingEvent> events = logCapture.events();
+        assertThat(events).hasSize(1);
+        assertThat(events.getFirst().getLevel()).isEqualTo(Level.ERROR);
+        assertThat(events.getFirst().getFormattedMessage())
+            .contains("PG_DB_MISMATCH", "pg-order-1", "paymentAmount=21000", "pgAmount=" + pgAmount);
+    }
+
     private static Payment paymentIn(PaymentStatus paymentStatus) {
         return paymentIn(paymentStatus, null);
     }
@@ -743,6 +837,7 @@ class PaymentConfirmationServiceTest {
         private PaymentId reconcileScheduledPaymentId;
         private Integer reconcileScheduledAttemptCount;
         private LocalDateTime reconcileScheduledNextAt;
+        private String pgAttemptToken;
 
         private PaymentPersistenceStub(Payment stored) {
             this.stored = stored;
@@ -798,6 +893,23 @@ class PaymentConfirmationServiceTest {
         @Override
         public int findReconcileAttemptCount(PaymentId paymentId) {
             throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public Optional<String> findPgAttemptTokenForUpdate(PaymentId paymentId) {
+            return Optional.ofNullable(pgAttemptToken);
+        }
+
+        @Override
+        public void savePgAttemptToken(PaymentId paymentId, String token) {
+            this.pgAttemptToken = token;
+        }
+
+        @Override
+        public void expirePgAttemptTokenIfMatches(PaymentId paymentId, String token) {
+            if (token.equals(pgAttemptToken)) {
+                this.pgAttemptToken = null;
+            }
         }
 
         @Override

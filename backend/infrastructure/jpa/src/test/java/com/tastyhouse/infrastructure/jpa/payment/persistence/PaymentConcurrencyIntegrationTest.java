@@ -174,6 +174,60 @@ class PaymentConcurrencyIntegrationTest {
     }
 
     @Test
+    @DisplayName("첫 요청이 시도 토큰을 저장하고 커밋하면 결제 행 잠금을 기다리던 두 번째 요청은 그 토큰을 읽는다")
+    void waitingAttemptReadsTokenCommittedByFirst() throws Exception {
+        String pgOrderId = "pg-order-token";
+        insertPayment(306L, pgOrderId);
+        CountDownLatch acquired = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+
+        Future<?> first = executor.submit(() -> tx.executeWithoutResult(status -> {
+            Payment payment = paymentLoadPort.findByPgOrderIdForUpdate(pgOrderId).orElseThrow();
+            acquired.countDown();
+            awaitQuietly(release);
+            paymentSavePort.savePgAttemptToken(payment.getPaymentId(), "first-token");
+        }));
+        assertThat(acquired.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+
+        Future<Optional<String>> second = executor.submit(() -> tx.execute(status -> {
+            Payment payment = paymentLoadPort.findByPgOrderIdForUpdate(pgOrderId).orElseThrow();
+            return paymentLoadPort.findPgAttemptTokenForUpdate(payment.getPaymentId());
+        }));
+
+        try {
+            Thread.sleep(500);
+            assertThat(second.isDone()).isFalse();
+        } finally {
+            release.countDown();
+        }
+        first.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        assertThat(second.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)).contains("first-token");
+    }
+
+    @Test
+    @DisplayName("토큰을 모르는 채 읽어 둔 결제를 저장해도 저장된 시도 토큰을 덮지 않고, 폐기는 토큰이 일치할 때만 지운다")
+    void savingPaymentKeepsTokenAndExpireRequiresMatch() {
+        String pgOrderId = "pg-order-token-keep";
+        insertPayment(307L, pgOrderId);
+        PaymentId paymentId = PaymentId.of(idOf(pgOrderId));
+
+        tx.executeWithoutResult(status -> {
+            Payment payment = paymentLoadPort.findByPgOrderIdForUpdate(pgOrderId).orElseThrow();
+            paymentSavePort.savePgAttemptToken(paymentId, "token-1");
+            payment.recordPgAttempt(PgProvider.TOSS);
+            paymentSavePort.save(payment);
+        });
+        assertThat(pgProvidersOf(pgOrderId)).containsExactly("TOSS");
+        assertThat(tokensOf(pgOrderId)).containsExactly("token-1");
+
+        tx.executeWithoutResult(status -> paymentSavePort.expirePgAttemptTokenIfMatches(paymentId, "token-2"));
+        assertThat(tokensOf(pgOrderId)).containsExactly("token-1");
+
+        tx.executeWithoutResult(status -> paymentSavePort.expirePgAttemptTokenIfMatches(paymentId, "token-1"));
+        assertThat(tokensOf(pgOrderId)).singleElement().isNull();
+    }
+
+    @Test
     @DisplayName("한 결제를 잠가도 다른 결제의 잠금 조회는 기다리지 않는다")
     void lockingOnePaymentDoesNotBlockAnother() throws Exception {
         String lockedPgOrderId = "pg-order-locked";
@@ -239,6 +293,10 @@ class PaymentConcurrencyIntegrationTest {
 
     private List<String> pgProvidersOf(String pgOrderId) {
         return jdbc.queryForList("SELECT pg_provider FROM PAYMENT WHERE pg_order_id = ?", String.class, pgOrderId);
+    }
+
+    private List<String> tokensOf(String pgOrderId) {
+        return jdbc.queryForList("SELECT pg_attempt_token FROM PAYMENT WHERE pg_order_id = ?", String.class, pgOrderId);
     }
 
     private String statusOf(String pgOrderId) {

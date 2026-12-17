@@ -8,6 +8,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InOrder;
 
 import com.tastyhouse.domain.exception.BusinessException;
@@ -44,6 +46,8 @@ class PgPaymentConfirmServiceTest {
     private static final PaymentId PAYMENT_ID = PaymentId.of(200L);
     private static final String PG_ORDER_ID = "pg-order-1";
     private static final int AMOUNT = 21000;
+    private static final PgConfirmAttempt ATTEMPT = new PgConfirmAttempt("attempt-token");
+    private static final String IDEMPOTENCY_KEY = ATTEMPT.idempotencyKeyFor("payment-key");
 
     private PaymentConfirmationExecutor executor;
     private PgPaymentGatewayPort gateway;
@@ -57,6 +61,7 @@ class PgPaymentConfirmServiceTest {
         service = new PgPaymentConfirmService(executor, gateway);
         when(executor.prepareInNewTx(MEMBER_ID_VO, PG_ORDER_ID, AMOUNT))
             .thenReturn(new PgConfirmationTarget(PAYMENT_ID.value(), PG_ORDER_ID, AMOUNT));
+        when(executor.recordPgAttemptInNewTx(PG_ORDER_ID, PgProvider.TOSS)).thenReturn(ATTEMPT);
         when(gateway.supports("TOSS")).thenReturn(true);
         logCapture = LogCapture.attachTo(PgPaymentConfirmService.class);
     }
@@ -67,11 +72,11 @@ class PgPaymentConfirmServiceTest {
     }
 
     @Test
-    @DisplayName("성공: 사전 확인 → PG 시도 기록 → 승인 호출 → 승인 반영 순서로 진행하고 결제 식별자를 돌려준다")
+    @DisplayName("성공: 사전 확인 → PG 시도 기록 → 시도 토큰으로 만든 멱등키로 승인 호출 → 승인 반영 순서로 진행하고 결제 식별자를 돌려준다")
     void success_recordsAttemptBeforeConfirmAndApplies() {
         PgConfirmResult approved = approved();
         givenConfirmReturns(approved);
-        when(executor.applyInNewTx(MEMBER_ID_VO, PgProvider.TOSS, PG_ORDER_ID, approved)).thenReturn(PAYMENT_ID);
+        givenApplyReturns(approved, PgReconcileOutcome.COMPLETED);
 
         Long paymentId = service.confirmPgPayment(command());
 
@@ -79,7 +84,7 @@ class PgPaymentConfirmServiceTest {
         InOrder order = inOrder(executor, gateway);
         order.verify(executor).prepareInNewTx(MEMBER_ID_VO, PG_ORDER_ID, AMOUNT);
         order.verify(executor).recordPgAttemptInNewTx(PG_ORDER_ID, PgProvider.TOSS);
-        order.verify(gateway).confirmPayment("TOSS", PAYMENT_ID.value(), "payment-key", PG_ORDER_ID, AMOUNT);
+        order.verify(gateway).confirmPayment("TOSS", PAYMENT_ID.value(), "payment-key", PG_ORDER_ID, AMOUNT, IDEMPOTENCY_KEY);
         order.verify(executor).applyInNewTx(MEMBER_ID_VO, PgProvider.TOSS, PG_ORDER_ID, approved);
         verify(gateway, never()).lookupPayment(anyString(), anyString());
     }
@@ -94,7 +99,7 @@ class PgPaymentConfirmServiceTest {
             .satisfies(e -> assertThat(((BusinessException) e).getErrorCode()).isEqualTo(ApplicationErrorCode.PG_PROVIDER_UNSUPPORTED));
 
         verify(executor, never()).recordPgAttemptInNewTx(anyString(), any());
-        verify(gateway, never()).confirmPayment(anyString(), any(), anyString(), anyString(), anyInt());
+        verify(gateway, never()).confirmPayment(anyString(), any(), anyString(), anyString(), anyInt(), anyString());
     }
 
     @Test
@@ -105,7 +110,7 @@ class PgPaymentConfirmServiceTest {
 
         assertThatThrownBy(() -> service.confirmPgPayment(command())).isSameAs(notPending);
 
-        verify(gateway, never()).confirmPayment(anyString(), any(), anyString(), anyString(), anyInt());
+        verify(gateway, never()).confirmPayment(anyString(), any(), anyString(), anyString(), anyInt(), anyString());
         verify(executor, never()).failInNewTx(anyString(), any());
     }
 
@@ -150,15 +155,73 @@ class PgPaymentConfirmServiceTest {
     }
 
     @Test
-    @DisplayName("UNKNOWN + 조회 UNKNOWN: 조회 결과로 실패 반영(대기 유지)하고 503 PAYMENT_APPROVAL_UNCONFIRMED로 응답한다")
+    @DisplayName("UNKNOWN + 조회 UNKNOWN: 조회 결과로 실패 반영(대기 유지)하면서 시도 토큰을 폐기하고 503 PAYMENT_APPROVAL_UNCONFIRMED로 응답한다")
     void unknown_lookupUnknown_respondsUnconfirmed() {
-        givenConfirmReturns(failed(PgConfirmFailure.UNKNOWN, "SYSTEM_ERROR", "타임아웃"));
+        givenConfirmReturns(failed(PgConfirmFailure.UNKNOWN, "PG_SERVER_ERROR", "서버 오류"));
         PgConfirmResult lookedUp = failed(PgConfirmFailure.UNKNOWN, "PG_SERVER_ERROR", "조회 실패");
         givenLookupReturns(PgPaymentLookupStatus.UNKNOWN, lookedUp);
 
         assertUnconfirmed();
 
+        verify(executor).failUnconfirmedInNewTx(PG_ORDER_ID, lookedUp, ATTEMPT);
+        verify(executor, never()).failInNewTx(anyString(), any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = PgConfirmFailure.class, names = {"NO_RESPONSE", "CONCURRENT_REQUEST"})
+    @DisplayName("NO_RESPONSE·CONCURRENT_REQUEST + 조회 UNKNOWN: 앞선 요청이 같은 키로 처리 중일 수 있어 토큰을 폐기하지 않고 503으로 응답한다")
+    void inFlight_lookupUnknown_keepsToken(PgConfirmFailure failure) {
+        givenConfirmReturns(failed(failure, "IN_FLIGHT", "내부 문구"));
+        PgConfirmResult lookedUp = failed(PgConfirmFailure.UNKNOWN, "IN_PROGRESS", "토스 결제 상태: IN_PROGRESS");
+        givenLookupReturns(PgPaymentLookupStatus.UNKNOWN, lookedUp);
+
+        assertUnconfirmed();
+
         verify(executor).failInNewTx(PG_ORDER_ID, lookedUp);
+        verify(executor, never()).failUnconfirmedInNewTx(anyString(), any(), any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = PgConfirmFailure.class, names = {"NO_RESPONSE", "CONCURRENT_REQUEST"})
+    @DisplayName("NO_RESPONSE·CONCURRENT_REQUEST + 조회 APPROVED: 조회 결과로 대사해 결제 식별자를 돌려준다")
+    void inFlight_lookupApproved_reconciles(PgConfirmFailure failure) {
+        givenConfirmReturns(failed(failure, "IN_FLIGHT", "내부 문구"));
+        PgConfirmResult lookedUp = approved();
+        givenLookupReturns(PgPaymentLookupStatus.APPROVED, lookedUp);
+        givenReconcileReturns(lookedUp, PgReconcileOutcome.COMPLETED);
+
+        assertThat(service.confirmPgPayment(command())).isEqualTo(PAYMENT_ID.value());
+
+        verify(executor, never()).failInNewTx(anyString(), any());
+        verify(executor, never()).failUnconfirmedInNewTx(anyString(), any(), any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = PgConfirmFailure.class, names = {"NO_RESPONSE", "CONCURRENT_REQUEST"})
+    @DisplayName("NO_RESPONSE·CONCURRENT_REQUEST + 조회 NOT_APPROVED: 조회 결과로 실패 반영하고 내부 문구 대신 기본 메시지로 400을 돌려준다")
+    void inFlight_lookupNotApproved_failsWithDefaultMessage(PgConfirmFailure failure) {
+        givenConfirmReturns(failed(failure, "IN_FLIGHT", "내부 문구"));
+        PgConfirmResult lookedUp = failed(PgConfirmFailure.REJECTED, "ABORTED", "토스 결제 상태: ABORTED");
+        givenLookupReturns(PgPaymentLookupStatus.NOT_APPROVED, lookedUp);
+
+        assertApprovalFailed(WebErrorCode.PAYMENT_APPROVAL_FAILED.getDefaultMessage());
+
+        verify(executor).failInNewTx(PG_ORDER_ID, lookedUp);
+        verify(executor, never()).failUnconfirmedInNewTx(anyString(), any(), any());
+    }
+
+    @Test
+    @DisplayName("승인 반영 결과 AMOUNT_MISMATCH는 조회·실패 반영 없이 503 PAYMENT_APPROVAL_UNCONFIRMED로 응답한다")
+    void applyAmountMismatch_respondsUnconfirmed() {
+        PgConfirmResult approved = approved();
+        givenConfirmReturns(approved);
+        givenApplyReturns(approved, PgReconcileOutcome.AMOUNT_MISMATCH);
+
+        assertUnconfirmed();
+
+        verify(gateway, never()).lookupPayment(anyString(), anyString());
+        verify(executor, never()).failInNewTx(anyString(), any());
+        verify(executor, never()).failUnconfirmedInNewTx(anyString(), any(), any());
     }
 
     @Test
@@ -201,6 +264,7 @@ class PgPaymentConfirmServiceTest {
 
         verify(executor).failInNewTx(PG_ORDER_ID, lookedUp);
         verify(executor, never()).failInNewTx(PG_ORDER_ID, original);
+        verify(executor, never()).failUnconfirmedInNewTx(anyString(), any(), any());
         assertThat(logCapture.events()).noneMatch(event -> event.getFormattedMessage().contains("PG_DB_MISMATCH"));
     }
 
@@ -246,7 +310,12 @@ class PgPaymentConfirmServiceTest {
     }
 
     private void givenConfirmReturns(PgConfirmResult result) {
-        when(gateway.confirmPayment("TOSS", PAYMENT_ID.value(), "payment-key", PG_ORDER_ID, AMOUNT)).thenReturn(result);
+        when(gateway.confirmPayment("TOSS", PAYMENT_ID.value(), "payment-key", PG_ORDER_ID, AMOUNT, IDEMPOTENCY_KEY)).thenReturn(result);
+    }
+
+    private void givenApplyReturns(PgConfirmResult approval, PgReconcileOutcome outcome) {
+        when(executor.applyInNewTx(MEMBER_ID_VO, PgProvider.TOSS, PG_ORDER_ID, approval))
+            .thenReturn(new PgReconcileResult(PAYMENT_ID, outcome));
     }
 
     private void givenLookupReturns(PgPaymentLookupStatus status, PgConfirmResult result) {

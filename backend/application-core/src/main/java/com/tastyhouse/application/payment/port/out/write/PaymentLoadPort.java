@@ -30,4 +30,6 @@ public interface PaymentLoadPort {
     );
 
     int findReconcileAttemptCount(PaymentId paymentId);
+
+    Optional<String> findPgAttemptTokenForUpdate(PaymentId paymentId);
 }

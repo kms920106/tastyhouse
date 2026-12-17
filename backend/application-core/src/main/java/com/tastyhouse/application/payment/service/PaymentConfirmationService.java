@@ -1,6 +1,7 @@
 package com.tastyhouse.application.payment.service;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -104,7 +105,7 @@ public class PaymentConfirmationService {
         return new PgConfirmationTarget(payment.getId(), pgOrderId, amount);
     }
 
-    public void recordPgAttempt(String pgOrderId, PgProvider pgProvider) {
+    public PgConfirmAttempt recordPgAttempt(String pgOrderId, PgProvider pgProvider) {
         Payment payment = loadForUpdate(pgOrderId);
         if (payment.getPaymentStatus() != PaymentStatus.PENDING) {
             throw new ApplicationException(ApplicationErrorCode.PAYMENT_NOT_PENDING_APPROVAL);
@@ -113,14 +114,22 @@ public class PaymentConfirmationService {
         if (order.getOrderStatus() != OrderStatus.PENDING) {
             throw new ApplicationException(ApplicationErrorCode.PAYMENT_INVALID_ORDER_STATUS);
         }
+        PgConfirmAttempt attempt = resolvePgAttempt(payment.getPaymentId());
         payment.recordPgAttempt(pgProvider);
         paymentSavePort.save(payment);
         paymentSavePort.saveReconcileSchedule(
             payment.getPaymentId(), 0, LocalDateTime.now().plusMinutes(RECONCILE_SETTLE_MINUTES)
         );
+        return attempt;
     }
 
-    public PaymentId applyPgConfirmation(
+    public void releasePgAttempt(String pgOrderId, PgConfirmAttempt attempt) {
+        Payment payment = paymentLoadPort.findByPgOrderId(pgOrderId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PAYMENT_NOT_FOUND));
+        paymentSavePort.expirePgAttemptTokenIfMatches(payment.getPaymentId(), attempt.token());
+    }
+
+    public PgReconcileResult applyPgConfirmation(
         MemberId memberId,
         PgProvider pgProvider,
         String pgOrderId,
@@ -133,14 +142,18 @@ public class PaymentConfirmationService {
         );
 
         if (isAlreadyAppliedApproval(payment, result)) {
-            return payment.getPaymentId();
+            return new PgReconcileResult(payment.getPaymentId(), PgReconcileOutcome.ALREADY_COMPLETED);
         }
-
-        recordTossDetail(payment.getPaymentId(), result.detail());
 
         if (isNotAwaitingPgApproval(payment.getPaymentStatus())) {
             throw new ApplicationException(ApplicationErrorCode.PAYMENT_NOT_PENDING_APPROVAL);
         }
+
+        if (hasDifferentAmount(payment, result)) {
+            return rejectAmountMismatch("승인", payment, pgOrderId, result);
+        }
+
+        recordTossDetail(payment.getPaymentId(), result.detail());
 
         if (!order.getOrderStatus().canTransitionTo(OrderStatus.CONFIRMED)) {
             log.error(
@@ -152,7 +165,7 @@ public class PaymentConfirmationService {
 
         Payment savedPayment = markApproved(payment, pgProvider, pgOrderId, result);
         confirmOrderAndPublish(savedPayment, order, memberId);
-        return savedPayment.getPaymentId();
+        return new PgReconcileResult(savedPayment.getPaymentId(), PgReconcileOutcome.COMPLETED);
     }
 
     public PgReconcileResult reconcileApproved(String pgOrderId, PgProvider pgProvider, PgConfirmResult approval) {
@@ -166,13 +179,8 @@ public class PaymentConfirmationService {
             throw new ApplicationException(ApplicationErrorCode.PAYMENT_NOT_PENDING_APPROVAL);
         }
 
-        if (approval.totalAmount() == null || !approval.totalAmount().equals(payment.getAmount().value())) {
-            log.error(
-                "{} PG 조회로 승인을 확인했으나 금액이 결제와 다름 — pgOrderId={}, paymentId={}, paymentAmount={}, pgAmount={}, paymentKey={}",
-                PaymentLogMarkers.PG_DB_MISMATCH, pgOrderId, payment.getId(), payment.getAmount().value(),
-                approval.totalAmount(), approval.paymentKey()
-            );
-            return new PgReconcileResult(payment.getPaymentId(), PgReconcileOutcome.AMOUNT_MISMATCH);
+        if (hasDifferentAmount(payment, approval)) {
+            return rejectAmountMismatch("조회", payment, pgOrderId, approval);
         }
 
         recordTossDetail(payment.getPaymentId(), approval.detail());
@@ -271,6 +279,31 @@ public class PaymentConfirmationService {
     private Payment loadForUpdate(String pgOrderId) {
         return paymentLoadPort.findByPgOrderIdForUpdate(pgOrderId)
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PAYMENT_NOT_FOUND));
+    }
+
+    private PgConfirmAttempt resolvePgAttempt(PaymentId paymentId) {
+        return paymentLoadPort.findPgAttemptTokenForUpdate(paymentId)
+            .map(PgConfirmAttempt::new)
+            .orElseGet(() -> issuePgAttempt(paymentId));
+    }
+
+    private PgConfirmAttempt issuePgAttempt(PaymentId paymentId) {
+        PgConfirmAttempt attempt = new PgConfirmAttempt(UUID.randomUUID().toString());
+        paymentSavePort.savePgAttemptToken(paymentId, attempt.token());
+        return attempt;
+    }
+
+    private boolean hasDifferentAmount(Payment payment, PgConfirmResult approval) {
+        return approval.totalAmount() == null || !approval.totalAmount().equals(payment.getAmount().value());
+    }
+
+    private PgReconcileResult rejectAmountMismatch(String route, Payment payment, String pgOrderId, PgConfirmResult approval) {
+        log.error(
+            "{} PG 승인을 확인했으나 금액이 결제와 달라 반영하지 않음 — route={}, pgOrderId={}, paymentId={}, paymentAmount={}, pgAmount={}, paymentKey={}",
+            PaymentLogMarkers.PG_DB_MISMATCH, route, pgOrderId, payment.getId(), payment.getAmount().value(),
+            approval.totalAmount(), approval.paymentKey()
+        );
+        return new PgReconcileResult(payment.getPaymentId(), PgReconcileOutcome.AMOUNT_MISMATCH);
     }
 
     private boolean isAlreadyAppliedApproval(Payment payment, PgConfirmResult result) {

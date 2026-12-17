@@ -17,6 +17,8 @@ class TossPaymentClient {
 
     private static final Logger log = LoggerFactory.getLogger(TossPaymentClient.class);
 
+    private static final String IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
+
     static final String PG_SERVER_ERROR = "PG_SERVER_ERROR";
     static final String SYSTEM_ERROR = "SYSTEM_ERROR";
     static final String UNKNOWN_ERROR = "UNKNOWN_ERROR";
@@ -30,7 +32,9 @@ class TossPaymentClient {
         this.tossPaymentProperties = tossPaymentProperties;
     }
 
-    public TossPaymentConfirmResponse confirmPayment(String paymentKey, String pgOrderId, Integer amount) {
+    public TossPaymentConfirmResponse confirmPayment(
+        String paymentKey, String pgOrderId, Integer amount, String idempotencyKey
+    ) {
         TossPaymentConfirmRequest request = new TossPaymentConfirmRequest(paymentKey, amount, pgOrderId);
 
         log.info("토스 결제 승인하기 API 요청. paymentKey: {}, pgOrderId: {}, amount: {}", paymentKey, pgOrderId, amount);
@@ -40,6 +44,7 @@ class TossPaymentClient {
                 .post()
                 .uri(tossPaymentProperties.confirmPath())
                 .header(HttpHeaders.AUTHORIZATION, createAuthorizationHeader())
+                .header(IDEMPOTENCY_KEY_HEADER, idempotencyKey)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(request)
                 .retrieve()
