@@ -32,3 +32,6 @@ TODO.md
 # 프로젝트 리뷰 문서는 커밋하지 않음
 REVIEW-BACKEND.md
 REVIEW-FRONTEND.md
+
+# Python 바이트코드 캐시 (훅 실행 시 생성)
+__pycache__/
