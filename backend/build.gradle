@@ -48,6 +48,8 @@ configure(subprojects.findAll { it.name != 'domain' && it.path != ':infrastructu
 
     ext['opentelemetry.version'] = '1.62.0'
 
+    ext['testcontainers.version'] = '1.21.4'
+
     dependencies {
         implementation 'org.springframework.boot:spring-boot-starter'
         testImplementation 'org.springframework.boot:spring-boot-starter-test'
