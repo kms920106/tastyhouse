@@ -383,7 +383,7 @@ backend는 실행 파일(jar)이 있어야 위 명령이 동작합니다. jar가
 
   이 규칙을 어겨도 **그 순간에는 아무 일도 일어나지 않습니다.** 이미 로드된 클래스로 계속 동작하다가, 나중에 처음 필요해지는 클래스에서 `NoClassDefFoundError`가 터집니다. 증상과 원인의 시간 간격이 몇 시간까지 벌어지므로 아래 "간헐적으로 응답하지 않을 때" 절을 함께 참고합니다.
 - **`build`는 테스트를 함께 실행하며, 테스트가 실패하면 jar가 만들어지지 않습니다.** 이 저장소에는 ArchUnit 레이어 규칙(`LayerRulesTest`)·`ErrorCatalogConventionTest`·`ErrorCatalogSnapshotTest`·`EmbeddedRecordComponentOrderTest` 등 규약 위반을 잡는 가드 테스트가 있으므로, 빌드 실패 시 테스트 출력을 먼저 확인합니다 — 대개 코드가 아니라 규약을 어긴 것입니다.
-- **Testcontainers 통합 테스트는 `build`에 포함되지 않습니다.** `@Tag("integration")`이 붙은 테스트는 `test` 태스크에서 빠지고, `backend`에서 `./gradlew :infrastructure:jpa:integrationTest`(어댑터·락 수준)와 `:web-api:integrationTest`·`:admin-api:integrationTest`·`:ceo-api:integrationTest`(앱 컨텍스트 전체를 띄우는 HTTP → 서비스 → DB 수준)로 따로 실행합니다(Docker 필요 — 없으면 이 태스크가 실패합니다). DB 잠금·동시성·결제·인가처럼 mock으로 검증할 수 없는 동작이 여기 있으므로, 그 영역을 고쳤으면 해당 태스크를 함께 돌립니다. 상세는 `backend/infrastructure/jpa/AGENTS.md`의 비관적 락 항목과 각 앱 `AGENTS.md`의 "앱 수준 통합 테스트" 절.
+- **Testcontainers 통합 테스트는 `build`에 포함되지 않습니다.** `@Tag("integration")`이 붙은 테스트는 `test` 태스크에서 빠지고, `backend`에서 `./gradlew :infrastructure:jpa:integrationTest`(어댑터·락 수준)와 `:web-api:integrationTest`·`:admin-api:integrationTest`·`:ceo-api:integrationTest`(앱 컨텍스트 전체를 띄우는 HTTP → 서비스 → DB 수준)로 따로 실행합니다(Docker 필요 — 없으면 이 태스크가 실패합니다). DB 잠금·동시성·결제·인가처럼 mock으로 검증할 수 없는 동작이 여기 있으므로, 그 영역을 고친 변경은 해당 통합 테스트를 통과해야 커밋됩니다. 대상 판정과 실행은 리포 루트의 `python3 backend/scripts/integration_guard.py run`이 하고(Docker 소켓 자동 감지), 통과 기록(스탬프)이 없는 결제·인가 경로 변경은 `.githooks/pre-commit`이 커밋을 거절합니다. 클론마다 한 번 `git config core.hooksPath .githooks`를 실행합니다. push하면 GitHub Actions가 전체를 다시 돌립니다. 상세는 `backend/infrastructure/jpa/AGENTS.md`의 비관적 락 항목과 각 앱 `AGENTS.md`의 "앱 수준 통합 테스트" 절.
 
 #### 실행 디렉터리(CWD) 주의
 

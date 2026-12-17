@@ -1,0 +1,52 @@
+name: backend-integration
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-integration.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-integration.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-integration-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: integration_guard 단위 테스트
+        run: python3 -m unittest backend/scripts/test_integration_guard.py
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: build + 통합 테스트 전체
+        working-directory: backend
+        run: ./gradlew build :infrastructure:jpa:integrationTest :web-api:integrationTest :admin-api:integrationTest :ceo-api:integrationTest
+
+      - name: 테스트 리포트 업로드
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: backend/**/build/reports/tests/

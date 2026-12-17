@@ -81,6 +81,8 @@
 
 - **거절(403·400·409) 테스트는 허용 대조 케이스와 짝으로 둡니다.** 예: 타인은 403, 소유자는 200. 테스트가 토큰 오류·시드 누락 같은 엉뚱한 이유로 거절돼도 통과하는 거짓 통과를 막기 위해서입니다. 대조 케이스를 같은 시드의 다른 테스트가 맡고 있으면 그 테스트 ID를 밝힙니다.
 
+보통은 리포 루트의 `python3 backend/scripts/integration_guard.py run`이 변경 경로로 대상을 판정해 실행하고 스탬프를 남깁니다([결정 0091](../AGENTS.md#decision-0091)). 아래는 한 태스크만 직접 돌릴 때의 명령입니다.
+
 ```bash
 cd backend
 DOCKER_HOST=unix://$HOME/.docker/run/docker.sock \

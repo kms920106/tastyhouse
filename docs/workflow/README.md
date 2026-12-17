@@ -14,6 +14,7 @@
 1. 플랜 작성       /omc-plan      → docs/tasks/{backend,frontend,api-verify,playwright}.md 생성
         ↓
 2. backend 구현    /task-autopilot → docs/tasks/backend.md 기준으로 구현  ┐ 인자 없이 /task-autopilot 한 번이면
+                     (./gradlew build → integration_guard.py run)
         ↓
 3. frontend 구현   /task-autopilot → docs/tasks/frontend.md 기준으로 구현  ┘ 2 → 3을 순서대로 실행
         ↓
@@ -56,22 +57,31 @@ plan 계열 명령과 `/task-*` 명령으로 시작한 세션은 응답 **맨 �
 | 세션 | 결과 | 다음 명령 |
 |---|---|---|
 | plan 계열 | `docs/tasks` 문서 작성 완료 | `/task-autopilot` (덩어리면 `/task-autopilot {slug}`) |
-| `/task-autopilot` (스펙) | 구현·빌드 성공, **리뷰 대상 경로 변경 있음** | `/task-review-loop` (덩어리면 기준 스펙 경로를 붙임). `*.sql`이 있으면 블록 위에 "DB 적용 후 실행" |
-| `/task-autopilot` (스펙) | 구현·빌드 성공, 리뷰 대상 경로 변경 없음 | `/task-verify` (덩어리면 `/task-verify {slug}`). `*.sql`이 있으면 블록 위에 "DB 적용 후 실행" |
-| `/task-autopilot` (스펙) | 구현·빌드 성공, 리뷰 대상 경로 변경 없음, **검증 문서 둘 다 없음** | `다음 명령 없음: 검증 문서 없음(의도된 생략), 커밋 가능` |
+| `/task-autopilot` (스펙) | 구현·빌드·통합 테스트 성공(대상 없음 포함), **리뷰 대상 경로 변경 있음** | `/task-review-loop` (덩어리면 기준 스펙 경로를 붙임). `*.sql`이 있으면 블록 위에 "DB 적용 후 실행" |
+| `/task-autopilot` (스펙) | 구현·빌드·통합 테스트 성공(대상 없음 포함), 리뷰 대상 경로 변경 없음 | `/task-verify` (덩어리면 `/task-verify {slug}`). `*.sql`이 있으면 블록 위에 "DB 적용 후 실행" |
+| `/task-autopilot` (스펙) | 구현·빌드·통합 테스트 성공(대상 없음 포함), 리뷰 대상 경로 변경 없음, **검증 문서 둘 다 없음** | `다음 명령 없음: 검증 문서 없음(의도된 생략), 커밋 가능` |
 | `/task-autopilot` (스펙) | backend 빌드 실패로 중단 | `다음 명령 없음: 빌드 실패` |
-| `/task-autopilot` (이슈 파일) | 수정 완료 | `/task-verify` |
+| `/task-autopilot` (이슈 파일) | 수정·빌드·통합 테스트 성공(대상 없음 포함) | `/task-verify` |
+| `/task-autopilot` (스펙·이슈 파일) | 통합 테스트 실패(종료 1) | `다음 명령 없음: 통합 테스트 실패` |
+| `/task-autopilot` (스펙·이슈 파일) | Docker 미기동(종료 2) | `다음 명령 없음: Docker 미기동으로 통합 테스트 미실행(Docker 기동 후 python3 backend/scripts/integration_guard.py run)` |
+| `/task-autopilot` (스펙·이슈 파일) | 테스트 도중 대상 파일 변경(종료 3) | `다음 명령 없음: 통합 테스트 도중 대상 파일 변경, run 재실행 필요` |
 | `/task-verify` | 이슈 있음 | 이슈 파일마다 `/task-autopilot docs/tasks/…-issue-v{N}.md` |
 | `/task-verify` | 이슈 있음, **직전 라운드와 같은 이슈 재현 또는 N이 3 초과** | `다음 명령 없음: {같은 이슈 재현 \| 3라운드 초과}, 플랜 재검토 필요` |
 | `/task-verify` | 이슈 없음 | `다음 명령 없음: 검증 완료, 커밋 가능` (보고에 추천 커밋 메시지) |
 | `/task-verify` | 검증 문서 둘 다 없음, 생략 사유가 기록돼 있음 | `다음 명령 없음: 검증 대상 문서 없음(의도된 생략), 커밋 가능` |
 | `/task-review` | 지적 1건 이상 | `/task-fix-review` |
 | `/task-review` | 지적 없음 | `다음 명령 없음: 지적 없음, 커밋 가능` |
-| `/task-fix-review` | 수정 1건 이상 | `/task-review`. backend 코드가 바뀌었으면 `/task-verify`도 함께 |
+| `/task-fix-review` | 수정 1건 이상, 통합 테스트 성공(대상 없음 포함) | `/task-review`. backend 코드가 바뀌었으면 `/task-verify`도 함께 |
+| `/task-fix-review` | 통합 테스트 실패(종료 1) | `다음 명령 없음: 통합 테스트 실패` |
+| `/task-fix-review` | Docker 미기동(종료 2) | `다음 명령 없음: Docker 미기동으로 통합 테스트 미실행(Docker 기동 후 python3 backend/scripts/integration_guard.py run)` |
+| `/task-fix-review` | 테스트 도중 대상 파일 변경(종료 3) | `다음 명령 없음: 통합 테스트 도중 대상 파일 변경, run 재실행 필요` |
 | `/task-fix-review` | 전부 "수정 안 함" | `다음 명령 없음: 수정 없음, 커밋 가능` |
 | `/task-review-loop` | HIGH·MEDIUM 0으로 종료 | `/task-verify` (리뷰·수정을 마친 최종 코드를 검증) |
 | `/task-review-loop` | HIGH·MEDIUM 0으로 종료, **검증 문서 둘 다 없음** | `다음 명령 없음: 검증 문서 없음(의도된 생략), 커밋 가능` |
 | `/task-review-loop` | 반복 지적·라운드 한도·수정 없음으로 중단 | `/task-fix-review` |
+| `/task-review-loop` | 통합 테스트 실패(종료 1) | `다음 명령 없음: 통합 테스트 실패` |
+| `/task-review-loop` | Docker 미기동(종료 2) | `다음 명령 없음: Docker 미기동으로 통합 테스트 미실행(Docker 기동 후 python3 backend/scripts/integration_guard.py run)` |
+| `/task-review-loop` | 테스트 도중 대상 파일 변경(종료 3) | `다음 명령 없음: 통합 테스트 도중 대상 파일 변경, run 재실행 필요` |
 
 각 명령 파일(`.claude/commands/task-*.md`)의 "다른 탭에서 실행할 명령" 절에는 이 표에서 자기 행만 옮겨 둡니다. 행을 바꾸면 그 명령 파일도 함께 고칩니다.
 
@@ -345,6 +355,20 @@ jar mtime이 더 나중이면 실행 중에 덮어쓴 것입니다. `내리기 �
 **"검증 도중 요청이 타임아웃되는데 어떤 건 정상 응답한다"**
 
 실행 중 재빌드로 톰캣 워커 스레드가 죽은 신호입니다. 루트 `CLAUDE.md`의 "backend가 간헐적으로 응답하지 않을 때" 절을 따릅니다.
+
+**"커밋이 통합 테스트 스탬프로 막힌다"**
+
+결제·인가 경로를 바꾼 파일은 통합 테스트를 통과했다는 기록(스탬프)이 있어야 `.githooks/pre-commit`이 커밋을 허용합니다. 대상 판정 규칙은 `backend/scripts/integration_guard.py`가 소유하며, 경위는 [결정 0091](../../backend/AGENTS.md#decision-0091)입니다.
+
+1. 리포 루트에서 `python3 backend/scripts/integration_guard.py run`을 실행한 뒤 다시 커밋합니다.
+2. 테스트를 통과한 뒤 파일을 또 고쳤다면 내용이 달라져 스탬프가 무효입니다. `run`을 다시 실행합니다.
+3. 부분 스테이징(`git add -p`)은 거절됩니다. 전부 스테이징하거나 작업 트리를 커밋 내용과 맞춥니다.
+4. headless 수정 세션(`claude -p`, 검증 루프의 `자동수정`) 뒤에는 gradlew가 승인 거부돼 `run`을 하지 못했으므로, 대화형 세션에서 `run`을 실행합니다.
+5. Docker가 꺼져 있으면(종료 2) Docker를 기동한 뒤 `run`을 실행합니다.
+6. 긴급할 때만 `git commit --no-verify`를 씁니다. push하면 GitHub Actions가 통합 테스트 전체를 돌려 사후에 잡습니다.
+7. 스탬프 파일이 커지면 `.git/integration-stamps`를 지우고 `run`을 다시 실행합니다.
+
+훅은 클론마다 한 번 `git config core.hooksPath .githooks`를 실행해야 동작합니다.
 
 **"화면은 뜨는데 목록이 비어 있다"**
 

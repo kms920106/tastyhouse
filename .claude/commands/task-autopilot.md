@@ -11,12 +11,12 @@ description: docs/tasks 스펙을 autopilot으로 구현한다(인자 없음/all
 - `playwright-issue`·`api-issue`(예: `playwright-issue-v2`, `{덩어리-slug}/api-issue-v1`) → 해당 `docs/tasks/…-issue-v{N}.md`. 번호를 생략하면 같은 위치에서 번호가 가장 큰 파일을 써.
 - `docs/`로 시작하거나 `.md`로 끝나는 값은 경로로 그대로 사용해.
 - **파일이 없으면**(묶음 실행에서는 `backend.md`·`frontend.md`가 둘 다 없을 때, 개별 인자에서는 지정한 파일이 없을 때) 구현을 시작하지 말고, `docs/tasks` 아래에서 찾은 후보 경로를 보여주고 끝내. (AskUserQuestion 사용 시 선택지 체크리스트로)
-- 파일명이 `*-issue-v{N}.md`면 작업 설명은 "검증 이슈 수정"이야. 이슈를 건별로 수정하고, 이슈 파일의 각 항목 **조치 상태**를 갱신하는 것(이 파일 쓰기)만 예외로 허용해. 수정 후 backend 코드가 바뀌었으면 `backend`에서 `./gradlew :{모듈}:build`까지 수행하되 **실행 중인 jar가 있으면 먼저 내리고** 재기동은 하지 마. 끝나면 "재검증은 `/task-verify`로 별도 실행"이라고 안내해.
+- 파일명이 `*-issue-v{N}.md`면 작업 설명은 "검증 이슈 수정"이야. 이슈를 건별로 수정하고, 이슈 파일의 각 항목 **조치 상태**를 갱신하는 것(이 파일 쓰기)만 예외로 허용해. 수정 후 backend 코드가 바뀌었으면 `backend`에서 `./gradlew :{모듈}:build`까지 수행하되 **실행 중인 jar가 있으면 먼저 내리고** 재기동은 하지 마. 빌드 뒤에는 리포 루트에서 `python3 backend/scripts/integration_guard.py run`도 통과시켜. 끝나면 "재검증은 `/task-verify`로 별도 실행"이라고 안내해.
 - 스펙이 `backend.md`면 "backend 구현", `frontend.md`면 "frontend 구현"을 스킬 인자의 작업 설명으로 함께 전달해.
 
 ## 묶음 실행 절차
-1. **backend.md 먼저.** `oh-my-claudecode:autopilot`을 호출해 구현하고 `backend`에서 `./gradlew build`까지 통과시켜.
-2. **backend 빌드가 실패하면 frontend는 시작하지 말고** 실패 출력과 함께 보고하고 멈춰.
+1. **backend.md 먼저.** `oh-my-claudecode:autopilot`을 호출해 구현하고 `backend`에서 `./gradlew build`까지 통과시킨 뒤, 리포 루트에서 `python3 backend/scripts/integration_guard.py run`까지 통과시켜(autopilot 스킬 인자에 이 단계를 포함해). 대상 판정·Docker 감지·스탬프 기록은 그 스크립트가 소유하고, 종료 코드는 0 통과(대상 없음 포함) · 1 통합 테스트 실패 · 2 Docker 미기동 · 3 테스트 도중 대상 파일 변경이야. 종료 1이면 autopilot 안에서 고쳐서 다시 통과시켜.
+2. **backend 빌드가 실패하거나, 통합 테스트가 끝내 실패(1)하거나, 종료 2·3이면 frontend는 시작하지 말고** 실패 출력·종료 코드와 함께 보고하고 멈춰.
 3. backend가 끝나면 **결과 요약(추가·변경한 엔드포인트, 컨트롤러·응답 record 경로, 스키마 변경 여부)만** 정리해 두 번째 호출의 입력으로 넘겨. 전체 작업 내역을 넘기지 마(컨텍스트 절약).
 4. **frontend.md는 별도의 `autopilot` 호출**로 구현해. 한 번의 호출에 두 문서를 같이 넘기지 마. frontend 구현 전 API 대조는 방금 구현한 실제 컨트롤러·응답 record와 해.
 5. 한쪽 문서만 있으면 그 문서 하나만 실행하고, 생략한 쪽과 사유를 보고에 적어.
@@ -32,11 +32,15 @@ description: docs/tasks 스펙을 autopilot으로 구현한다(인자 없음/all
 
 ## 다른 탭에서 실행할 명령
 autopilot 호출이 모두 끝난 뒤 **이 세션의 최종 보고 맨 끝**에 `**다른 탭에서 실행할 명령**` 줄을 두고, 그 아래 코드 블록에 다음 명령을 한 줄에 하나씩 적어. 형식과 전체 대응표는 `docs/workflow/README.md`의 "세션 종료 시 다음 명령" 절이 소유해.
-- 스펙 구현·빌드 성공 → 먼저 `docs/workflow/README.md`의 "리뷰 대상 판정" 절 명령을 리포 루트에서 실행해.
+- 스펙 구현·빌드·통합 테스트 성공(대상 없음 포함) → 먼저 `docs/workflow/README.md`의 "리뷰 대상 판정" 절 명령을 리포 루트에서 실행해.
   - 한 줄이라도 출력되면 → `/task-review-loop`(덩어리 폴더면 기준 스펙 경로를 붙여, 예: `/task-review-loop docs/tasks/{덩어리-slug}/backend.md`). 보고에 걸린 경로를 적고 "리뷰 대상 경로 변경으로 검증 전 리뷰"라고 밝혀.
   - 출력이 없으면 → `/task-verify`(덩어리 폴더면 `/task-verify {덩어리-slug}`). 단, 대상 폴더(덩어리면 그 폴더, 아니면 `docs/tasks/`)에 `api-verify.md`와 `playwright.md`가 **둘 다 없으면** 코드 블록 대신 `다음 명령 없음: 검증 문서 없음(의도된 생략), 커밋 가능` 한 줄.
   - 어느 쪽이든 스키마 변경(`*.sql`)이 있으면 블록 바로 위에 "DB 적용 후 실행"이라고 적어.
-- 이슈 파일 수정 완료 → `/task-verify`(덩어리 폴더면 slug를 붙여).
+- 이슈 파일 수정·빌드·통합 테스트 성공(대상 없음 포함) → `/task-verify`(덩어리 폴더면 slug를 붙여).
+- 통합 테스트 실패(종료 1) → 코드 블록 대신 `다음 명령 없음: 통합 테스트 실패` 한 줄.
+- Docker 미기동(종료 2) → 코드 블록 대신 `다음 명령 없음: Docker 미기동으로 통합 테스트 미실행(Docker 기동 후 python3 backend/scripts/integration_guard.py run)` 한 줄.
+- 테스트 도중 대상 파일 변경(종료 3) → 코드 블록 대신 `다음 명령 없음: 통합 테스트 도중 대상 파일 변경, run 재실행 필요` 한 줄.
+  위 3줄은 스펙 모드·이슈 모드 모두에 적용해.
 - backend 빌드 실패로 중단, 파일이 없어 후보만 보여주고 끝냄 → 코드 블록 대신 `다음 명령 없음: {사유}` 한 줄.
 
 ## 추가 지시

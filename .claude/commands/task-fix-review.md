@@ -17,7 +17,7 @@ description: 코드 리뷰 지적을 판정해 실제 개선이 필요한 것만
 - backend java에 주석 추가 금지. 설명은 모듈 AGENTS.md나 docs/domain에 적어.
 - 규칙·동작이 바뀌면 관련 AGENTS.md / docs/domain(결정 경위는 그 문서의 `## 결정 경위` 절)도 갱신해. docs/adr 같은 결정 전용 파일은 만들지 마.
 - 포트·시그니처를 바꾸면 테스트 스텁과 호출부를 grep으로 전수 확인해.
-- backend 검증은 실행 중인 jar를 먼저 내린 뒤 backend 디렉터리에서 ./gradlew build 로 해.
+- backend 검증은 실행 중인 jar를 먼저 내린 뒤 backend 디렉터리에서 ./gradlew build 로 하고, 이어서 리포 루트에서 `python3 backend/scripts/integration_guard.py run`을 통과시켜(종료 코드 1 실패·2 Docker 미기동·3 도중 변경은 보고에 그대로 적어).
 - frontend 빌드와 브라우저 검증은 하지 마. 보고에 "브라우저 검증은 별도 세션 대상"이라고만 적어.
 - git stash·reset·checkout 같은 git 변경 명령은 쓰지 마.
 - 모든 보고는 한국어로 작성해.
@@ -52,7 +52,10 @@ description: 코드 리뷰 지적을 판정해 실제 개선이 필요한 것만
 
 ## 다른 탭에서 실행할 명령
 보고 **맨 끝**에 `**다른 탭에서 실행할 명령**` 줄을 두고, 그 아래 코드 블록에 다음 명령을 한 줄에 하나씩 적어. 형식과 전체 대응표는 `docs/workflow/README.md`의 "세션 종료 시 다음 명령" 절이 소유해.
-- 수정 1건 이상 → `/task-review`. backend 코드가 바뀌었으면 다음 줄에 `/task-verify`(덩어리 폴더면 slug를 붙여)도 적어.
+- 수정 1건 이상이고 통합 테스트 성공(대상 없음 포함) → `/task-review`. backend 코드가 바뀌었으면 다음 줄에 `/task-verify`(덩어리 폴더면 slug를 붙여)도 적어.
+- 통합 테스트 실패(종료 1) → 코드 블록 대신 `다음 명령 없음: 통합 테스트 실패` 한 줄.
+- Docker 미기동(종료 2) → 코드 블록 대신 `다음 명령 없음: Docker 미기동으로 통합 테스트 미실행(Docker 기동 후 python3 backend/scripts/integration_guard.py run)` 한 줄.
+- 테스트 도중 대상 파일 변경(종료 3) → 코드 블록 대신 `다음 명령 없음: 통합 테스트 도중 대상 파일 변경, run 재실행 필요` 한 줄.
 - 전부 "수정 안 함" 또는 처리할 지적 없음 → 코드 블록 대신 `다음 명령 없음: 수정 없음, 커밋 가능` 한 줄.
 
 ## 리뷰 지적 원문
