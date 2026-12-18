@@ -57,24 +57,28 @@ class PaymentCancellationProcessor {
         if (pgCancelAttempted) {
             Optional<PgCancelResult> cancelResult = requestPgCancel(pgProvider, target.pgTid(), cancelReason);
             if (cancelResult.isEmpty()) {
-                log.error("결제 취소 실패 — paymentId={}, cancelCode={}", id, PaymentCancelCode.CANCEL_FAILED);
-                return PaymentCancelCode.CANCEL_FAILED;
-            }
-            PgCancelResult pgCancelResult = cancelResult.get();
-            if (!pgCancelResult.success()) {
-                if (pgCancelResult.failure() == PgCancelFailure.CONCURRENT_REQUEST) {
-                    if (!isCanceledAtPg(id, pgProvider, target)) {
-                        log.warn(
-                            "결제 취소 — 같은 결제의 다른 취소 요청이 처리 중이라 취소 미확인 — paymentId={}, pgTid={}, pgOrderId={}, errorCode={}",
-                            id, target.pgTid(), target.pgOrderId(), pgCancelResult.errorCode()
-                        );
-                        throw new ApplicationException(ApplicationErrorCode.PAYMENT_CANCEL_UNCONFIRMED);
-                    }
-                } else if (!resolvePgCancelFailure(id, pgProvider, target, pgCancelResult)) {
+                if (!lookupCanceled(id, pgProvider, target, PgCancelFailure.UNKNOWN)) {
                     log.error("결제 취소 실패 — paymentId={}, cancelCode={}", id, PaymentCancelCode.CANCEL_FAILED);
                     return PaymentCancelCode.CANCEL_FAILED;
                 }
                 recovered = true;
+            } else {
+                PgCancelResult pgCancelResult = cancelResult.get();
+                if (!pgCancelResult.success()) {
+                    if (pgCancelResult.failure() == PgCancelFailure.CONCURRENT_REQUEST) {
+                        if (!isCanceledAtPg(id, pgProvider, target)) {
+                            log.warn(
+                                "결제 취소 — 같은 결제의 다른 취소 요청이 처리 중이라 취소 미확인 — paymentId={}, pgTid={}, pgOrderId={}, errorCode={}",
+                                id, target.pgTid(), target.pgOrderId(), pgCancelResult.errorCode()
+                            );
+                            throw new ApplicationException(ApplicationErrorCode.PAYMENT_CANCEL_UNCONFIRMED);
+                        }
+                    } else if (!resolvePgCancelFailure(id, pgProvider, target, pgCancelResult)) {
+                        log.error("결제 취소 실패 — paymentId={}, cancelCode={}", id, PaymentCancelCode.CANCEL_FAILED);
+                        return PaymentCancelCode.CANCEL_FAILED;
+                    }
+                    recovered = true;
+                }
             }
         }
 
@@ -147,7 +151,7 @@ class PaymentCancellationProcessor {
                 yield false;
             }
             case REJECTED, CONCURRENT_REQUEST -> false;
-            case ALREADY_CANCELED, UNKNOWN -> lookupCanceled(id, pgProvider, target, cancelResult);
+            case ALREADY_CANCELED, UNKNOWN -> lookupCanceled(id, pgProvider, target, cancelResult.failure());
         };
     }
 
@@ -155,11 +159,11 @@ class PaymentCancellationProcessor {
         Long id,
         String pgProvider,
         PaymentCancellationTarget target,
-        PgCancelResult cancelResult
+        PgCancelFailure failure
     ) {
         if (target.pgOrderId() == null) {
             log.error("{} PG 취소 확인 조회 불가(주문번호 없음) — pgProvider={}, paymentId={}, pgTid={}, failure={}",
-                PaymentLogMarkers.PG_CANCEL_UNKNOWN, pgProvider, id, target.pgTid(), cancelResult.failure());
+                PaymentLogMarkers.PG_CANCEL_UNKNOWN, pgProvider, id, target.pgTid(), failure);
             return false;
         }
 
@@ -169,20 +173,20 @@ class PaymentCancellationProcessor {
         } catch (Exception e) {
             log.error("{} PG 취소 확인 조회 예외 — pgProvider={}, paymentId={}, pgTid={}, pgOrderId={}, failure={}",
                 PaymentLogMarkers.PG_CANCEL_UNKNOWN, pgProvider, id, target.pgTid(), target.pgOrderId(),
-                cancelResult.failure(), e);
+                failure, e);
             return false;
         }
 
         if (lookup.status() == PgCancelLookupStatus.CANCELED) {
             log.warn("PG 조회로 취소 확인 — pgProvider={}, paymentId={}, pgOrderId={}, failure={}, pgStatus={}",
-                pgProvider, id, target.pgOrderId(), cancelResult.failure(), lookup.pgStatus());
+                pgProvider, id, target.pgOrderId(), failure, lookup.pgStatus());
             return true;
         }
 
         log.error(
             "{} PG 취소 확인 실패 — pgProvider={}, paymentId={}, pgTid={}, pgOrderId={}, failure={}, lookupStatus={}, pgStatus={}",
             PaymentLogMarkers.PG_CANCEL_UNKNOWN, pgProvider, id, target.pgTid(), target.pgOrderId(),
-            cancelResult.failure(), lookup.status(), lookup.pgStatus()
+            failure, lookup.status(), lookup.pgStatus()
         );
         return false;
     }

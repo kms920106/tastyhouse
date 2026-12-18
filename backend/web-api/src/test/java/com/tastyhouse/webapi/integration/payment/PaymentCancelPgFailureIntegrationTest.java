@@ -147,18 +147,35 @@ class PaymentCancelPgFailureIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("C6 PG 취소 요청이 예외를 던지면 조회 없이 200 CANCEL_FAILED이고 DB는 그대로다")
-    void cancelExceptionFailsWithoutLookup() throws Exception {
+    @DisplayName("C6 PG 취소 요청이 예외를 던지면 결과 불명으로 보고 조회하며, 취소를 확인하지 못하면 200 CANCEL_FAILED이고 PG_CANCEL_UNKNOWN 1회·DB 그대로다")
+    void cancelExceptionUnconfirmedByLookupFails(CapturedOutput output) throws Exception {
         seedCompletedPgPayment(PG_ORDER_ID);
         given(pgPaymentGatewayPort.cancelPayment(any(), any(), any()))
             .willThrow(new RuntimeException("integration cancel failure"));
+        stubLookup(PgCancelLookupResults.notCanceled());
 
-        cancel()
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.code").value("CANCEL_FAILED"));
+        String cancelOutput = cancelCapturing(output, "CANCEL_FAILED");
 
-        verifyPgCalls(1, 0);
+        verifyPgCalls(1, 1);
+        assertThat(countOccurrences(cancelOutput, PG_CANCEL_UNKNOWN_MARKER)).isEqualTo(1);
         assertUntouched();
+    }
+
+    @Test
+    @DisplayName("C6 PG 취소 요청이 예외를 던져도 조회로 전액 취소가 확인되면 200 SUCCESS이고 쿠폰 복원·포인트 환급·정산 완료가 반영된다")
+    void cancelExceptionConfirmedByLookupAppliesCancellation(CapturedOutput output) throws Exception {
+        seedCompletedPgPayment(PG_ORDER_ID);
+        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any()))
+            .willThrow(new RuntimeException("integration cancel failure"));
+        stubLookup(PgCancelLookupResults.canceled());
+
+        String cancelOutput = cancelCapturing(output, "SUCCESS");
+
+        verifyPgCalls(1, 1);
+        verify(pgPaymentGatewayPort).lookupCancellation("TOSS", PG_ORDER_ID, PG_TID);
+        assertCancelled();
+        assertThat(countOccurrences(cancelOutput, PG_CANCEL_UNKNOWN_MARKER)).isZero();
+        assertThat(countOccurrences(cancelOutput, PG_DB_MISMATCH_MARKER)).isZero();
     }
 
     @Test

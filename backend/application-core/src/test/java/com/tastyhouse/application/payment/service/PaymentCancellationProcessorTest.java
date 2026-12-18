@@ -101,9 +101,40 @@ class PaymentCancellationProcessorTest {
     }
 
     @Test
-    @DisplayName("취소: PG 취소 요청이 예외로 끝나면 조회하지 않고 CANCEL_FAILED를 돌려준다")
-    void cancelPayment_returnsCancelFailedWhenPgCallThrows() {
+    @DisplayName("취소: PG 취소 요청이 예외로 끝나면 결과 불명으로 보고 조회해, 취소가 확인되면 반영하고 SUCCESS를 돌려준다")
+    void cancelPayment_appliesWhenPgCallThrowsAndLookupConfirms() {
         givenTossTarget();
+        when(pgPaymentGateway.supports("TOSS")).thenReturn(true);
+        when(pgPaymentGateway.cancelPayment("TOSS", PG_TID, "고객 변심")).thenThrow(new IllegalStateException("boom"));
+        givenLookup(PgCancelLookupStatus.CANCELED, "CANCELED");
+
+        PaymentCancelCode result = cancel();
+
+        assertThat(result).isEqualTo(PaymentCancelCode.SUCCESS);
+        verify(pgPaymentGateway).lookupCancellation("TOSS", PG_ORDER_ID, PG_TID);
+        verify(cancellationExecutor).applyInNewTx(any(PaymentCancellationActor.class), any(PaymentId.class), anyString(), eq(true));
+    }
+
+    @Test
+    @DisplayName("취소: PG 취소 요청이 예외로 끝나고 조회가 NOT_CANCELED면 DB를 바꾸지 않고 PG_CANCEL_UNKNOWN 에러 로그를 남긴 뒤 CANCEL_FAILED를 돌려준다")
+    void cancelPayment_failsWhenPgCallThrowsAndLookupNotCanceled() {
+        givenTossTarget();
+        when(pgPaymentGateway.supports("TOSS")).thenReturn(true);
+        when(pgPaymentGateway.cancelPayment("TOSS", PG_TID, "고객 변심")).thenThrow(new IllegalStateException("boom"));
+        givenLookup(PgCancelLookupStatus.NOT_CANCELED, "DONE");
+
+        PaymentCancelCode result = cancel();
+
+        assertThat(result).isEqualTo(PaymentCancelCode.CANCEL_FAILED);
+        verify(pgPaymentGateway).lookupCancellation("TOSS", PG_ORDER_ID, PG_TID);
+        verifyNotApplied();
+        assertUnknownMarkerLogged();
+    }
+
+    @Test
+    @DisplayName("취소: PG 취소 요청이 예외로 끝나도 주문번호가 없으면 조회하지 않고 PG_CANCEL_UNKNOWN 에러 로그를 남긴 뒤 CANCEL_FAILED를 돌려준다")
+    void cancelPayment_failsWhenPgCallThrowsWithoutPgOrderId() {
+        givenTarget(PaymentCancellationTarget.cancellable(true, PgProvider.TOSS, PG_TID, null));
         when(pgPaymentGateway.supports("TOSS")).thenReturn(true);
         when(pgPaymentGateway.cancelPayment("TOSS", PG_TID, "고객 변심")).thenThrow(new IllegalStateException("boom"));
 
@@ -112,6 +143,7 @@ class PaymentCancellationProcessorTest {
         assertThat(result).isEqualTo(PaymentCancelCode.CANCEL_FAILED);
         verify(pgPaymentGateway, never()).lookupCancellation(any(), any(), any());
         verifyNotApplied();
+        assertUnknownMarkerLogged();
     }
 
     @Test

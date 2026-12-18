@@ -11,6 +11,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.tastyhouse.application.payment.port.out.PgCancelFailure;
+import com.tastyhouse.application.payment.port.out.PgCancelLookupResult;
+import com.tastyhouse.application.payment.port.out.PgCancelLookupStatus;
 import com.tastyhouse.application.payment.port.out.PgCancelResult;
 import com.tastyhouse.adminapi.integration.support.IntegrationTestSupport;
 
@@ -103,6 +105,26 @@ class OrderCancelIntegrationTest extends IntegrationTestSupport {
         assertBenefitsUntouched();
     }
 
+    @Test
+    @DisplayName("X8 PG 취소 요청이 예외를 던져도 조회로 취소가 확인되면 200이고 쿠폰 복원·포인트 환급·정산 완료가 모두 반영된다")
+    void pgCancelExceptionConfirmedByLookupCancelsOrder() throws Exception {
+        seedPaidOrder();
+        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any()))
+            .willThrow(new RuntimeException("integration cancel failure"));
+        given(pgPaymentGatewayPort.lookupCancellation(any(), any(), any()))
+            .willReturn(new PgCancelLookupResult(PgCancelLookupStatus.CANCELED, "CANCELED"));
+
+        cancelByAdmin()
+            .andExpect(status().isOk());
+
+        verifyPgCancelRequestedOnce();
+        verify(pgPaymentGatewayPort).lookupCancellation("TOSS", PG_ORDER_ID, PG_TID);
+        assertPayment("CANCELLED");
+        assertOrder("CANCELLED");
+        assertBenefitsRestored(PAID_POINT_REFUND_REASON);
+        assertCancellationSettled();
+    }
+
     private void seedPaidOrder() {
         orderId = insertOrder("CONFIRMED");
         fixtures.insertCompletedTossPayment(orderId, PG_TID, PG_ORDER_ID, FINAL_AMOUNT);
@@ -117,7 +139,7 @@ class OrderCancelIntegrationTest extends IntegrationTestSupport {
 
     private ResultActions cancelByAdmin() throws Exception {
         return mockMvc.perform(patch(STATUS_PATH, orderId)
-            .header(HttpHeaders.AUTHORIZATION, tokens.bearer(tokens.admin(fixtures.seedAccountId())))
+            .header(HttpHeaders.AUTHORIZATION, tokens.bearer(tokens.superAdmin(fixtures.seedAccountId())))
             .contentType(MediaType.APPLICATION_JSON)
             .content("""
                 {"status":"CANCELLED"}
