@@ -49,6 +49,27 @@ public final class IntegrationFixtures {
         return jdbc;
     }
 
+    public long insertAdmin(String username, String encodedPassword, String role, String status) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO ADMIN (username, password, name, role, status, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            username, encodedPassword, username, role, status, now, now
+        );
+    }
+
+    public void updateAdminRole(long adminId, String role) {
+        jdbc.update("UPDATE ADMIN SET role = ? WHERE id = ?", role, adminId);
+    }
+
+    public void updateAdminStatus(long adminId, String status) {
+        jdbc.update("UPDATE ADMIN SET status = ? WHERE id = ?", status, adminId);
+    }
+
+    public void deleteAdmin(long adminId) {
+        jdbc.update("DELETE FROM ADMIN WHERE id = ?", adminId);
+    }
+
     public long insertMember(String username) {
         LocalDateTime now = LocalDateTime.now();
         return insert(

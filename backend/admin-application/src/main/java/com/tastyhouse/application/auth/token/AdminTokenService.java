@@ -1,6 +1,11 @@
 package com.tastyhouse.application.auth.token;
 
+import java.util.Set;
+
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -8,6 +13,7 @@ import org.springframework.util.StringUtils;
 import com.tastyhouse.domain.admin.model.Admin;
 import com.tastyhouse.application.admin.port.out.write.AdminLoadPort;
 import com.tastyhouse.application.auth.port.out.AdminJwtResult;
+import com.tastyhouse.application.auth.security.AdminUserDetails;
 import com.tastyhouse.application.shared.exception.AdminErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
 import com.tastyhouse.security.jwt.TokenType;
@@ -67,7 +73,9 @@ public class AdminTokenService {
             throw new ApplicationException(AdminErrorCode.ADMIN_ACCOUNT_INACTIVE);
         }
 
-        Authentication authentication = jwtTokenProvider.getAuthentication(refreshToken);
+        Set<GrantedAuthority> authorities = Set.of(new SimpleGrantedAuthority("ROLE_" + admin.getRole().name()));
+        AdminUserDetails principal = new AdminUserDetails(admin, authorities);
+        Authentication authentication = new UsernamePasswordAuthenticationToken(principal, null, authorities);
         String newAccessToken = jwtTokenProvider.createAccessToken(authentication);
         String newRefreshToken = jwtTokenProvider.createRefreshToken(authentication);
 

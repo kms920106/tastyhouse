@@ -17,6 +17,7 @@ import com.tastyhouse.security.jwt.JwtTokenProvider;
 public final class AccessTokenIssuer {
 
     private static final String ADMIN_ROLE = "ROLE_ADMIN";
+    private static final String SUPER_ADMIN_ROLE = "ROLE_SUPER_ADMIN";
     private static final String ADMIN_ID_CLAIM = "adminId";
     private static final String FOREIGN_SECRET = Encoders.BASE64.encode(
         "integration-test-only-foreign-app-secret-not-admin-key".getBytes(StandardCharsets.UTF_8));
@@ -30,6 +31,10 @@ public final class AccessTokenIssuer {
 
     public String admin(long adminId) {
         return issue(adminId, ADMIN_ROLE);
+    }
+
+    public String superAdmin(long adminId) {
+        return issue(adminId, SUPER_ADMIN_ROLE);
     }
 
     public String issue(long adminId, String role) {

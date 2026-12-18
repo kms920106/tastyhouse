@@ -21,6 +21,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import com.tastyhouse.application.auth.port.in.AdminCurrentRoleQueryUseCase;
 import com.tastyhouse.security.jwt.JwtAccessDeniedHandler;
 import com.tastyhouse.security.jwt.JwtAuthenticationEntryPoint;
 import com.tastyhouse.security.jwt.JwtAuthenticationFilter;
@@ -36,15 +37,18 @@ class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
     private final JwtAccessDeniedHandler jwtAccessDeniedHandler;
+    private final AdminCurrentRoleQueryUseCase adminCurrentRoleQueryUseCase;
 
     public SecurityConfig(
         JwtAuthenticationFilter jwtAuthenticationFilter,
         JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint,
-        JwtAccessDeniedHandler jwtAccessDeniedHandler
+        JwtAccessDeniedHandler jwtAccessDeniedHandler,
+        AdminCurrentRoleQueryUseCase adminCurrentRoleQueryUseCase
     ) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.jwtAuthenticationEntryPoint = jwtAuthenticationEntryPoint;
         this.jwtAccessDeniedHandler = jwtAccessDeniedHandler;
+        this.adminCurrentRoleQueryUseCase = adminCurrentRoleQueryUseCase;
     }
 
     @Value("${cors.allowed-origins}")
@@ -96,7 +100,8 @@ class SecurityConfig {
                 .authenticationEntryPoint(jwtAuthenticationEntryPoint)
                 .accessDeniedHandler(jwtAccessDeniedHandler)
             )
-            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterAfter(new AdminRoleRevalidationFilter(adminCurrentRoleQueryUseCase), JwtAuthenticationFilter.class);
         return http.build();
     }
 }

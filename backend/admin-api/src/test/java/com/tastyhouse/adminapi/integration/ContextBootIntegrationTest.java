@@ -34,7 +34,7 @@ class ContextBootIntegrationTest extends IntegrationTestSupport {
         int status = mockMvc.perform(get(PROTECTED_PATH)
                 .param("page", "0")
                 .param("size", "10")
-                .header(HttpHeaders.AUTHORIZATION, tokens.bearer(tokens.admin(fixtures.seedAccountId()))))
+                .header(HttpHeaders.AUTHORIZATION, tokens.bearer(tokens.superAdmin(fixtures.seedAccountId()))))
             .andReturn()
             .getResponse()
             .getStatus();

@@ -1,5 +1,7 @@
 package com.tastyhouse.infrastructure.jpa.admin.query;
 
+import java.util.Optional;
+
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import org.springframework.stereotype.Repository;
 
@@ -9,6 +11,8 @@ import static com.tastyhouse.infrastructure.jpa.admin.persistence.QAdminJpaEntit
 
 @Repository
 class AdminQueryAdapter implements AdminQueryPort {
+
+    private static final String ACTIVE_STATUS = "ACTIVE";
 
     private final JPAQueryFactory queryFactory;
 
@@ -23,5 +27,15 @@ class AdminQueryAdapter implements AdminQueryPort {
             .from(adminJpaEntity)
             .where(adminJpaEntity.username.eq(username))
             .fetchFirst() != null;
+    }
+
+    @Override
+    public Optional<String> findActiveRole(Long adminId) {
+        String role = queryFactory
+            .select(adminJpaEntity.role)
+            .from(adminJpaEntity)
+            .where(adminJpaEntity.id.eq(adminId), adminJpaEntity.status.eq(ACTIVE_STATUS))
+            .fetchOne();
+        return Optional.ofNullable(role);
     }
 }

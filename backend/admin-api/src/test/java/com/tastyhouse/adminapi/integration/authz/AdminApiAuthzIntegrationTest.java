@@ -1,5 +1,6 @@
 package com.tastyhouse.adminapi.integration.authz;
 
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,14 @@ class AdminApiAuthzIntegrationTest extends IntegrationTestSupport {
     private static final String MEMBER_DETAIL_PATH = "/api/members/v1/{id}";
     private static final String ORDER_STATUS_PATH = "/api/orders/v1/{id}/status";
     private static final String ADMIN_CREATE_PATH = "/api/admins/v1";
+    private static final String LOGIN_PATH = "/api/auth/v1/login";
+    private static final String REFRESH_PATH = "/api/auth/v1/refresh";
+    private static final String ACTIVE = "ACTIVE";
+    private static final String INACTIVE = "INACTIVE";
+    private static final String ADMIN = "ADMIN";
+    private static final String SUPER_ADMIN = "SUPER_ADMIN";
+    private static final String UNUSED_ENCODED_PASSWORD = "unused-encoded-password";
+    private static final String REFRESH_ADMIN_PASSWORD = "authz-refresh-password-1";
     private static final String PG_TID = "integration-authz-payment-key";
     private static final String PG_ORDER_ID = "integration-authz-pg-order-1";
     private static final String NEW_ADMIN_USERNAME = "authz-new-admin";
@@ -128,7 +137,8 @@ class AdminApiAuthzIntegrationTest extends IntegrationTestSupport {
     void adminTokenIsAllowedOnMemberDetailAndOrderCancel() throws Exception {
         given(pgPaymentGatewayPort.cancelPayment(any(), any(), any()))
             .willReturn(new PgCancelResult(true, null, null, null));
-        String adminToken = tokens.admin(seedAdminId);
+        long adminId = fixtures.insertAdmin("authz-admin", UNUSED_ENCODED_PASSWORD, ADMIN, ACTIVE);
+        String adminToken = tokens.admin(adminId);
 
         getMemberDetail(adminToken)
             .andExpect(status().isOk());
@@ -143,9 +153,10 @@ class AdminApiAuthzIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("G9 ROLE_ADMIN 토큰으로 SUPER_ADMIN 전용 관리자 생성을 호출하면 403 ACCESS_DENIED이고 ADMIN 행 수가 그대로다")
     void adminRoleCannotCreateAdmin() throws Exception {
+        long adminId = fixtures.insertAdmin("authz-admin", UNUSED_ENCODED_PASSWORD, ADMIN, ACTIVE);
         int adminCountBefore = adminCount();
 
-        createAdmin(tokens.admin(seedAdminId))
+        createAdmin(tokens.admin(adminId))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.errorCode").value("ACCESS_DENIED"));
 
@@ -163,6 +174,102 @@ class AdminApiAuthzIntegrationTest extends IntegrationTestSupport {
         assertThat(adminCount()).isEqualTo(adminCountBefore + 1);
         String role = jdbc.queryForObject("SELECT role FROM ADMIN WHERE username = ?", String.class, NEW_ADMIN_USERNAME);
         assertThat(role).isEqualTo("ADMIN");
+    }
+
+    @Test
+    @DisplayName("G11 SUPER_ADMIN 토큰을 받은 뒤 DB에서 ADMIN으로 강등되면 관리자 생성·회원 상세 모두 401 AUTH_REQUIRED이고 ADMIN 행 수가 그대로다")
+    void demotedSuperAdminTokenIsAuthRequired() throws Exception {
+        long adminId = fixtures.insertAdmin("authz-demoted", UNUSED_ENCODED_PASSWORD, SUPER_ADMIN, ACTIVE);
+        String superAdminToken = tokens.superAdmin(adminId);
+        fixtures.updateAdminRole(adminId, ADMIN);
+        int adminCountBefore = adminCount();
+
+        createAdmin(superAdminToken)
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.errorCode").value("AUTH_REQUIRED"));
+
+        getMemberDetail(superAdminToken)
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.errorCode").value("AUTH_REQUIRED"));
+
+        assertThat(adminCount()).isEqualTo(adminCountBefore);
+    }
+
+    @Test
+    @DisplayName("G12 ADMIN 토큰을 받은 뒤 DB에서 INACTIVE가 되면 회원 상세·주문 취소 모두 401 AUTH_REQUIRED이고 PG 취소 0회·DB가 그대로다")
+    void inactivatedAdminTokenIsAuthRequired() throws Exception {
+        long adminId = fixtures.insertAdmin("authz-inactive", UNUSED_ENCODED_PASSWORD, ADMIN, ACTIVE);
+        String adminToken = tokens.admin(adminId);
+        fixtures.updateAdminStatus(adminId, INACTIVE);
+
+        getMemberDetail(adminToken)
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.errorCode").value("AUTH_REQUIRED"));
+
+        cancelOrder(adminToken)
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.errorCode").value("AUTH_REQUIRED"));
+
+        assertOrderCancelUntouched();
+    }
+
+    @Test
+    @DisplayName("G13 토큰의 관리자 행이 삭제되면 회원 상세가 401 AUTH_REQUIRED다")
+    void deletedAdminTokenIsAuthRequired() throws Exception {
+        long adminId = fixtures.insertAdmin("authz-deleted", UNUSED_ENCODED_PASSWORD, ADMIN, ACTIVE);
+        String adminToken = tokens.admin(adminId);
+        fixtures.deleteAdmin(adminId);
+
+        getMemberDetail(adminToken)
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.errorCode").value("AUTH_REQUIRED"));
+    }
+
+    @Test
+    @DisplayName("G14 ADMIN 토큰을 받은 뒤 DB에서 SUPER_ADMIN으로 승격돼도 권한을 조용히 넓히지 않고 회원 상세가 401 AUTH_REQUIRED다")
+    void promotedAdminTokenIsAuthRequired() throws Exception {
+        long adminId = fixtures.insertAdmin("authz-promoted", UNUSED_ENCODED_PASSWORD, ADMIN, ACTIVE);
+        String adminToken = tokens.admin(adminId);
+        fixtures.updateAdminRole(adminId, SUPER_ADMIN);
+
+        getMemberDetail(adminToken)
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.errorCode").value("AUTH_REQUIRED"));
+    }
+
+    @Test
+    @DisplayName("G15 SUPER_ADMIN으로 로그인한 뒤 ADMIN으로 강등되고 refresh하면 새 토큰은 ADMIN 권한이라 회원 상세 200, 관리자 생성 403 ACCESS_DENIED이고 ADMIN 행 수가 그대로다")
+    void refreshAfterDemotionIssuesCurrentRole() throws Exception {
+        String username = "authz-refresh";
+        long adminId = fixtures.insertAdmin(username, passwordEncoder.encode(REFRESH_ADMIN_PASSWORD), SUPER_ADMIN, ACTIVE);
+        String loginBody = mockMvc.perform(post(LOGIN_PATH)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"username":"%s","password":"%s","rememberMe":false}
+                    """.formatted(username, REFRESH_ADMIN_PASSWORD)))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        String refreshToken = JsonPath.read(loginBody, "$.data.refreshToken");
+        fixtures.updateAdminRole(adminId, ADMIN);
+
+        String refreshBody = mockMvc.perform(post(REFRESH_PATH)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"refreshToken":"%s"}
+                    """.formatted(refreshToken)))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        String refreshedAccessToken = JsonPath.read(refreshBody, "$.data.accessToken");
+        int adminCountBefore = adminCount();
+
+        getMemberDetail(refreshedAccessToken)
+            .andExpect(status().isOk());
+
+        createAdmin(refreshedAccessToken)
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.errorCode").value("ACCESS_DENIED"));
+
+        assertThat(adminCount()).isEqualTo(adminCountBefore);
     }
 
     private ResultActions getMemberDetail(String token) throws Exception {

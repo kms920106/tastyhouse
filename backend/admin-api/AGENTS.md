@@ -96,8 +96,8 @@ TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock \
 | `support/IntegrationFixtures` | 정리(`DELETE`)·시드용 `JdbcTemplate` 헬퍼. 빈이 아니라 기반 클래스가 테스트마다 만들어 `fixtures`로 제공 |
 | `support/AccessTokenIssuer` | 이 앱의 `AdminJwtTokenProvider` 빈으로 실제 서명된 access token 발급. `admin(adminId)`(`ROLE_ADMIN`)·`issue(adminId, role)`, `refresh(adminId)`(같은 키로 서명한 refresh 토큰), `signedWithForeignKey(principalId, role)`(admin 키가 아닌 테스트 전용 키로 서명한 access 토큰 — web·ceo 토큰과 위조 관리자 토큰의 대역), `bearer(token)` |
 | `ContextBootIntegrationTest` | 스모크 S1~S3: 컨텍스트 기동, `GET /api/orders/v1?page=0&size=10`(토큰 없으면 401, 관리자 토큰이면 200) |
-| `order/OrderCancelIntegrationTest` | 관리자 주문 취소 `PATCH /api/orders/v1/{id}/status`(`CANCELLED`) X5~X7: PG 결제 완료 주문 취소(PG 환불 1회·쿠폰 복원·포인트 환급·정산 행 `COMPLETED`), 미결제 주문 취소는 PG 호출·정산 행 없이 복원, PG 거절 시 502 `ORDER_PAYMENT_CANCEL_FAILED`이고 DB 불변 |
-| `authz/AdminApiAuthzIntegrationTest` | 관리자 API 인가 G1~G10(회원 상세 `GET /api/members/v1/{id}`·주문 취소 `PATCH /api/orders/v1/{id}/status`·관리자 생성 `POST /api/admins/v1`): 토큰 없음 401 `AUTH_REQUIRED`, 다른 키로 서명한 `ROLE_USER`·`ROLE_CEO`·위조 `ROLE_ADMIN` 토큰과 refresh 토큰은 401(`errorCode` 없음)이고 위조 관리자의 주문 취소는 PG 취소 0회·DB 불변, admin 키 + `ROLE_USER`·`ROLE_CEO`는 403 `ACCESS_DENIED`, `ROLE_ADMIN`의 관리자 생성은 403 `ACCESS_DENIED`·`ADMIN` 행 불변. 허용 대조는 G8(`ROLE_ADMIN` 회원 상세 200·주문 취소 200, PG 취소 1회)과 G10(`ROLE_SUPER_ADMIN` 관리자 생성 201, 새 행 `role` `ADMIN`) |
+| `order/OrderCancelIntegrationTest` | 관리자 주문 취소 `PATCH /api/orders/v1/{id}/status`(`CANCELLED`) X5~X8: PG 결제 완료 주문 취소(PG 환불 1회·쿠폰 복원·포인트 환급·정산 행 `COMPLETED`), 미결제 주문 취소는 PG 호출·정산 행 없이 복원, PG 거절 시 502 `ORDER_PAYMENT_CANCEL_FAILED`이고 DB 불변, PG 취소 요청이 예외로 끝나도 조회로 취소가 확인되면 X5와 같은 사후 상태로 200(X8 — 관리자 취소도 회원 취소와 같은 `PaymentCancellationProcessor#cancel`을 지난다는 것을 앱 수준에서 고정. `lookupCancellation`을 스텁하지 않으면 `@MockBean`이 null을 돌려줘 500이 된다) |
+| `authz/AdminApiAuthzIntegrationTest` | 관리자 API 인가 G1~G15(회원 상세 `GET /api/members/v1/{id}`·주문 취소 `PATCH /api/orders/v1/{id}/status`·관리자 생성 `POST /api/admins/v1`): 토큰 없음 401 `AUTH_REQUIRED`, 다른 키로 서명한 `ROLE_USER`·`ROLE_CEO`·위조 `ROLE_ADMIN` 토큰과 refresh 토큰은 401(`errorCode` 없음)이고 위조 관리자의 주문 취소는 PG 취소 0회·DB 불변, admin 키 + `ROLE_USER`·`ROLE_CEO`는 403 `ACCESS_DENIED`, `ROLE_ADMIN`의 관리자 생성은 403 `ACCESS_DENIED`·`ADMIN` 행 불변. 허용 대조는 G8(`ROLE_ADMIN` 회원 상세 200·주문 취소 200, PG 취소 1회)과 G10(`ROLE_SUPER_ADMIN` 관리자 생성 201, 새 행 `role` `ADMIN`). G8·G9는 시드 계정(DB `SUPER_ADMIN`)이 아니라 테스트가 만든 `ADMIN` 행으로 토큰을 발급한다. 역할 재확인(G11~G15): 토큰 발급 뒤 DB에서 강등(G11)·비활성(G12)·삭제(G13)·승격(G14)되면 401 `AUTH_REQUIRED`이고 강등·비활성은 관리자 생성·주문 취소가 DB를 바꾸지 않는다. G15는 실제 로그인 → 강등 → refresh로 받은 새 토큰이 회원 상세 200·관리자 생성 403 `ACCESS_DENIED`(refresh 권한이 DB 현재 역할에서 나온다). 시드 계정의 role·status는 어떤 테스트에서도 바꾸지 않는다(컨텍스트를 공유하는 다른 테스트가 오염된다) |
 
 - **컨테이너는 싱글턴입니다.** `IntegrationTestSupport`의 static 블록에서 `start()`만 하고 `@Testcontainers`/`@Container`는 쓰지 않습니다. `@Container static`은 테스트 클래스가 끝날 때마다 컨테이너를 멈추는데, Spring이 캐시한 컨텍스트는 옛 포트를 쥐고 있어 다음 클래스에서 연결이 끊깁니다. `@ServiceConnection`은 `@Testcontainers` 없이도 상위 클래스의 static 컨테이너 필드를 찾습니다.
 - **앱당 컨텍스트는 1개입니다.** `@MockBean`·프로퍼티는 `IntegrationTestSupport`에서만 선언합니다. 하위 테스트 클래스에 `@MockBean`·`@TestPropertySource`·`@DirtiesContext`를 붙이면 Spring이 컨텍스트를 하나 더 만들고, 같은 컨테이너에 `spring.sql.init`이 다시 돌아 `schema.sql`의 `CREATE TABLE`(`IF NOT EXISTS` 없음)이 "Table already exists"로 실패합니다. 대체 빈이 더 필요하면 기반 클래스를 고칩니다.
@@ -259,6 +259,17 @@ web-api에 있는 이 규칙을 **이 모듈에 복제하지 않는다** — adm
 → `UNSET_PASSWORD`, `isDefaultPassword()`
 
 `ADMIN_SEED_PASSWORD` 미설정 시의 센티넬 값(`__UNSET__`)이다. **이 값이면 시드를 거부(fail-fast)한다.** 센티넬을 실제 사용 가능한 기본 비밀번호로 바꾸면 위 가드가 무력화된다.
+
+### `AdminRoleRevalidationFilter` — `@Component`를 달지 않고 `SecurityConfig`가 `addFilterBefore` 다음에 `addFilterAfter`로 등록한다
+
+**대상**: `backend/admin-api/src/main/java/com/tastyhouse/adminapi/config/security/AdminRoleRevalidationFilter.java`
+→ 클래스 `AdminRoleRevalidationFilter`, `backend/admin-api/src/main/java/com/tastyhouse/adminapi/config/security/SecurityConfig.java` → `securityFilterChain(HttpSecurity)`
+
+- 공유 `JwtAuthenticationFilter`가 claim으로 만든 인증을 DB의 현재 역할·상태로 재확인한다. 판정: adminId 행이 없거나 ACTIVE가 아니면 인증을 지운다. claim의 관리자 역할(`ROLE_ADMIN`·`ROLE_SUPER_ADMIN`)이 `ROLE_{DB role}`과 다르면(강등·승격 모두) 인증을 지운다. 관리자 역할 claim이 없는 토큰은 그대로 둔다(기존처럼 403). 인증이 지워지면 진입점이 401 `AUTH_REQUIRED`를 내고, admin 프론트는 로그인 화면으로 보낸다.
+- **`@Component`를 달지 않는다.** 달면 Spring Boot가 일반 서블릿 필터로 한 번 더 등록해 시큐리티 체인 밖에서도 실행된다.
+- **`addFilterBefore(jwtAuthenticationFilter, …)`를 먼저, `addFilterAfter(…, JwtAuthenticationFilter.class)`를 그다음에 호출한다.** 순서를 뒤집으면 아직 등록되지 않은 필터를 기준으로 삼아 기동 시 `IllegalArgumentException`이 난다.
+- DB 조회 예외를 잡지 않는다(fail-closed — 조회가 실패하면 요청이 거부되고 권한이 새지 않는다. 예외가 `ExceptionTranslationFilter` 앞에서 나 컨테이너의 `/error` 디스패치를 타므로 실제 상태코드는 500 또는 401일 수 있으며, MockMvc로는 재현되지 않는다).
+- 공유 `security-module`의 필터는 web·ceo도 쓰므로 고치지 않는다. 결정 경위는 [결정 0093](#decision-0093).
 
 ### `SecurityConfig.securityFilterChain` — `anyRequest().hasAnyRole("ADMIN","SUPER_ADMIN")`는 심층 방어이므로 `authenticated()`로 완화하지 않는다
 
@@ -539,3 +550,46 @@ DAO가 join으로 함께 가져온 파일명·URL로 조립한다(추가 조회 
 
 라이더 안내 문구 수정 요청 조치. **문구는 그대로 두고 이력만 남긴다** — 삭제 조치(`ShopRiderVisitGuideDeleteRequest`)와 달리 문구 자체는 유지된다.
 
+## 결정 경위
+
+<a id="decision-0093"></a>
+
+### 0093. admin 역할은 매 요청 DB로 재확인한다
+
+- 상태: 채택
+- 결정 커밋: (커밋 후 기입)
+- 대체한 결정: —
+
+#### 맥락
+
+공유 `JwtAuthenticationFilter`는 JWT의 `auth` claim을 그대로 권한으로 쓰고 DB를 보지 않는다. 그래서 운영자가 `ADMIN` 테이블을 직접 UPDATE해 최고관리자를 강등·비활성화해도(역할·상태 변경 API가 아직 없어 이것이 유일한 경로다) 이미 발급된 access 토큰은 만료(1시간)까지 이전 권한으로 통과했다. 게다가 `AdminTokenService#refresh`가 새 토큰의 권한을 옛 refresh 토큰의 claim에서 복사해, 강등된 최고관리자가 refresh 토큰 유효 기간(7일, 30일) 동안 권한을 이어 갈 수 있었다.
+
+#### 이전 규칙
+
+- 인가 근거: 토큰 claim의 역할 문자열.
+- refresh: 계정 존재·ACTIVE만 DB로 확인하고, 권한은 옛 refresh 토큰 claim에서 복사.
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| 인가 근거 | claim의 역할 | claim과 DB 현재 역할이 일치하는 claim(`AdminRoleRevalidationFilter`, admin-api 전용) |
+| 강등·비활성·삭제·승격 반영 | access 토큰 만료 후(최대 1시간), refresh로 무기한 연장 가능 | 다음 요청부터 401 `AUTH_REQUIRED`, 재로그인 필요 |
+| refresh 권한 출처 | 옛 refresh 토큰 claim | DB 현재 역할 |
+
+#### 근거
+
+| 기준 | A. 매 요청 DB 재확인(채택) | B. 토큰 무효화(버전·블랙리스트) | C. access 토큰 만료 단축 |
+|---|---|---|---|
+| 반영 시점 | 다음 요청 즉시 | 버전을 올렸을 때만 즉시 | 만료 시간만큼 늦음 |
+| DB 직접 UPDATE | 반영됨 | 반영 안 됨(버전을 올리는 코드를 거치지 않음) | 만료 후 반영 |
+| 요청당 비용 | `ADMIN` PK 조회 1회 | 버전 조회 1회 | 없음 |
+| 스키마 변경 | 없음 | 컬럼 또는 Redis 키 | 없음 |
+
+B는 A와 비용이 같으면서 "역할을 바꾸는 코드가 버전을 올려야 한다"는 의무를 남기는데, 지금 강등 경로(DB 직접 수정)는 그 의무를 지키지 못한다. C는 남은 유지 시간을 줄일 뿐 0으로 만들지 못한다. 승격도 401로 처리하는 것은 토큰 밖에서 권한을 조용히 넓히지 않기 위해서다. 403이 아니라 401인 이유는 admin 프론트가 401에서 로그인 화면으로 보내 재로그인으로 회복되기 때문이다(403이면 토큰 만료까지 모든 화면이 막힌다).
+
+#### 결과·감수한 손실
+
+- 관리자 요청마다 PK 조회 1회가 늘어난다. 캐시는 즉시 반영 목표와 충돌해 두지 않는다.
+- 배포 직후 claim과 DB 역할이 다른 기존 토큰(예: `ROLE_ADMIN` claim으로 발급된 최고관리자 토큰)은 한 번 401을 받고 재로그인해야 한다.
+- 필터 안의 DB 조회 실패는 요청 거부(fail-closed)다. 상태코드는 `/error` 디스패치 경로에 따라 500 또는 401이고, 어느 쪽이든 권한은 새지 않는다.
