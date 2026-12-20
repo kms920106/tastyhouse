@@ -204,7 +204,7 @@ domain → 의존 없음 (production 의존 0개)
 - **application 계층이 읽기 계약을 보는 경로**: 조회 유스케이스 서비스는 infra DAO 구현체가 아니라 `com.tastyhouse.application..port.out`의 `{Ctx}QueryPort` 인터페이스를 주입한다. 계약이 전부 코어에 있으므로 이를 위한 추가 의존 선언은 없다. api 모듈은 `com.tastyhouse.infrastructure..`를 **전혀 import하지 않는다** — 각 모듈 `LayerRulesTest`가 이를 강제한다. `infrastructure:jpa`(앱은 조립 모듈 `infrastructure:persistence`를 거쳐 전이로 받는다)는 각 앱 부트스트랩의 중첩 `ModuleScanConfig`가 `com.tastyhouse.infrastructure`를 문자열로 스캔하는 대상이라 실행 모듈의 **런타임** 의존 그래프에는 있지만, `runtimeOnly`라 **컴파일 클래스패스에도, 소스 코드 레벨의 import 대상에도 없다.**
 - **`Projections.constructor` 투영**: Result record가 QueryDSL을 모르는 `application-core`에 있어 `@QueryProjection`을 달 수 없다. `infrastructure:jpa`의 QueryAdapter는 `Projections.constructor(XxxResult.class, ...)`로 리플렉션 기반 조립을 한다 — Result record가 `public`이 아니거나 생성자 시그니처가 select 절과 불일치하면 컴파일은 통과하고 **호출 시점에 500**이 나므로, 새 쿼리는 반드시 한 번 호출해 확인한다. 이 리플렉션 대상 일치는 `infrastructure:jpa`의 `ProjectionConstructorMatchingTest`가 소스 스캔으로 검증한다.
 - `querydsl-jpa`는 `infrastructure:jpa`에서 `implementation`으로 강등되어 소비 모듈 클래스패스로 전이되지 않는다. 전 프로젝트에서 QueryDSL을 컴파일하는 모듈은 `infrastructure:jpa` 하나뿐이다.
-- 실행 가능한(bootJar) 모듈은 `web-api`/`admin-api`/`ceo-api`/`batch-module` 넷뿐이다. 나머지(`domain`/`application-core`/`{web,admin,ceo,batch}-application`/`infrastructure:*` 24개/`security-core`/`security-module`/`api-common-module`/`logging-module`)는 `bootJar` 비활성 + plain jar.
+- 실행 가능한(bootJar) 모듈은 `web-api`/`admin-api`/`ceo-api`/`batch-module` 넷뿐이다. 나머지(`domain`/`application-core`/`{web,admin,ceo,batch}-application`/`infrastructure:*` 24개/`security-core`/`security-module`/`api-common-module`/`logging-module`/테스트 전용 `cross-app-integration-test`)는 `bootJar` 비활성 + plain jar.
   - **중첩 프로젝트 컨테이너 주의**: `include 'infrastructure:persistence'`는 소스가 없는 빈 프로젝트 `:infrastructure`를 함께 만든다. 루트 `build.gradle`의 `subprojects` 일괄 설정이 이 컨테이너에까지 `bootJar`를 걸면 빌드가 깨지므로, 일괄 설정 대상에서 제외되는지 확인한다.
 - **application 계층은 infrastructure를 컴파일 클래스패스에 두지 않는다**: application 계층이 infra를 모른다는 규칙을 ArchUnit이 아니라 **빌드 그래프가 1차로 강제**한다 — `import com.tastyhouse.infrastructure...` 한 줄이 실제 컴파일 에러가 된다(`domain`의 프레임워크-프리 게이트와 같은 방식). 그래서 `@Transactional`을 위한 `spring-tx`를 명시 선언한다. ArchUnit 규칙(`shouldNotDependOnInfrastructure`)은 누군가 build.gradle에 의존을 되돌리는 회귀를 막는 2차 방어선이다.
 - **모듈 등록은 앱 부트스트랩의 문자열 스캔이다**: 라이브러리 모듈은 `AutoConfiguration.imports`로 자기 등록하지 않는다. 각 앱 부트스트랩이 static 중첩 클래스 `ApplicationLayerScanConfig`(`com.tastyhouse.application` 스캔, 필터 없음)와 `ModuleScanConfig`(`@Configuration(proxyBeanMethods = false)` + `@ComponentScan(basePackages = {...})` 문자열 패키지)를 갖는다 — `ModuleScanConfig`는 web `infrastructure`·`security`·`logging`·`apicommon.ratelimit`, admin·ceo는 여기에 `apicommon.exception` 추가, batch `infrastructure`·`logging`. 문자열 스캔이라 컴파일 클래스패스가 필요 없어 `runtimeOnly` 헥사고날 게이트가 유지된다(`@Import(Class)`는 그 이유로 불가). 앱의 `@Import`와 `scanBasePackages`는 없다. 모듈 설정 클래스는 `{Xxx}ModuleConfig`(`@Configuration`, 스캔 없음)이고, 이 설정들에 `@ConditionalOnBean`/`@ConditionalOnMissingBean`을 쓰지 않는다(일반 설정에서는 순서 의존이라 조용히 틀린다 — 환경 조건 `@ConditionalOnWebApplication`/`@ConditionalOnProperty`만 허용). imports 재유입은 4앱 `ApplicationLayerScanConfigTest`의 `assertNoTastyhouseAutoConfiguration`이 막는다. "클래스패스 존재 = 활성화" 원칙이 적용되며, 활성화 목록은 앱 스캔 목록이다([결정 0038](#decision-0038)). 상세는 `backend/docs/conventions/modules.md`의 모듈 등록 컨벤션 절.
@@ -2146,7 +2146,7 @@ backend 고유 컨벤션의 상세판은 전부 `backend/CLAUDE.md` 한 파일�
 ### 0099. batch 앱 수준 통합 테스트를 신설하고 교차 앱 경합은 JDBC 대역으로 분담한다
 
 - 상태: 채택
-- 결정 커밋: (커밋 후 해시 9자리와 날짜 기입)
+- 결정 커밋: `d79fdc6c1` (2026-12-20)
 - 대체한 결정: —
 
 #### 맥락
@@ -2194,7 +2194,7 @@ backend 고유 컨벤션의 상세판은 전부 `backend/CLAUDE.md` 한 파일�
 ### 0100. 같은 코어 경로의 교차 앱 경합은 두 앱 jar를 함께 띄워 HTTP로 검증한다
 
 - 상태: 채택
-- 결정 커밋: (커밋 후 해시 9자리와 날짜 기입)
+- 결정 커밋: `36b92cfaa` (2026-12-20)
 - 대체한 결정: —
 
 #### 맥락
@@ -2218,7 +2218,7 @@ backend 고유 컨벤션의 상세판은 전부 `backend/CLAUDE.md` 한 파일�
 | Gradle 모듈 | include 38줄 | 테스트 전용 `cross-app-integration-test` 추가(39줄). `project(':...')` 의존 0개 |
 | 교차 앱 동시 취소 테스트 | 없음 | `MemberAdminConcurrentCancelIntegrationTest` C1~C6. `web-api`·`admin-api` bootJar를 `java -jar` 자식 프로세스로 띄우고 같은 Testcontainers DB에 붙여 HTTP로 동시에 구동 |
 | 토스 경계 대역 | 앱 내부 포트 mock | (이 모듈만) JDK `HttpServer` 가짜 토스. 실제 `TossPaymentClient`가 호출되어 요청 횟수·`refundableAmount` 본문까지 단언 |
-| `integration_guard.py` | 태스크 5종 | `:cross-app-integration-test:integrationTest` 추가. 이 모듈 자체 변경과, `WEB`·`ADMIN` 대상 경로 가운데 `payment`·`pg`·`tosspayments`·`coupon`·`point`·`order` 패키지 변경에만 매핑 |
+| `integration_guard.py` | 태스크 5종 | `:cross-app-integration-test:integrationTest` 추가. 이 모듈 자체 변경, `backend/schema.sql` 변경(픽스처가 이 스키마에 컬럼명으로 INSERT한다)과, `WEB`·`ADMIN` 대상 경로 가운데 `payment`·`pg`·`tosspayments`·`coupon`·`point`·`order` 패키지 변경에만 매핑 |
 | CI | 통합 테스트 5종 | 6종, 실패 아티팩트에 두 앱 로그(`build/cross-app/*.log`) |
 | import 순위 표 | `crossapp` 없음 | `crossapp` → 5순위 |
 

@@ -89,7 +89,7 @@ def matches_keyword(path, before, after):
 
 def mapped_tasks(path):
     if path == "backend/schema.sql":
-        return ALL_APPS | {BATCH}
+        return ALL_APPS | {BATCH, CROSS}
     for prefixes, tasks in TASK_MAPPING:
         if path.startswith(prefixes):
             return with_cross_app(path, tasks)

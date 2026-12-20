@@ -89,7 +89,7 @@ class TasksForTest(unittest.TestCase):
         self.assert_tasks("backend/batch-module/build.gradle", BATCH)
 
     def test_prerequisites(self):
-        self.assert_tasks("backend/schema.sql", ALL_BATCH)
+        self.assert_tasks("backend/schema.sql", ALL_BATCH | CROSS)
         self.assert_tasks("backend/web-api/build.gradle", WEB)
         self.assert_tasks("backend/infrastructure/jpa/build.gradle", ALL_WITH_JPA)
 

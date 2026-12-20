@@ -20,7 +20,7 @@
 
 ## 실행
 
-보통은 리포 루트의 `python3 backend/scripts/integration_guard.py run`이 변경 경로로 대상을 판정해 실행하고 스탬프를 남깁니다([결정 0091](../AGENTS.md#decision-0091)). 이 모듈 자체 변경과, web·admin 통합 테스트 대상 경로 가운데 `payment`·`pg`·`tosspayments`·`coupon`·`point`·`order` 패키지 변경이 대상입니다. 한 태스크만 직접 돌릴 때는 다음 명령을 씁니다.
+보통은 리포 루트의 `python3 backend/scripts/integration_guard.py run`이 변경 경로로 대상을 판정해 실행하고 스탬프를 남깁니다([결정 0091](../AGENTS.md#decision-0091)). 이 모듈 자체 변경, `backend/schema.sql` 변경(`CrossAppFixtures`가 이 스키마에 컬럼명으로 INSERT하므로 컬럼 변경에 깨질 수 있습니다)과, web·admin 통합 테스트 대상 경로 가운데 `payment`·`pg`·`tosspayments`·`coupon`·`point`·`order` 패키지 변경이 대상입니다. 한 태스크만 직접 돌릴 때는 다음 명령을 씁니다.
 
 ```bash
 cd backend
