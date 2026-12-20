@@ -24,9 +24,15 @@ jobs:
 
       - name: 결정 PR 자리표시자 검사
         run: |
-          if git grep -nE '^- 결정 PR: \[?#(미정|\{)' -- '*.md'; then
+          rc=0
+          git grep -nE '^[-*][[:space:]]+결정 PR:[[:space:]]*(\[?#)?(미정|\{)' -- '*.md' || rc=$?
+          if [ "$rc" -eq 0 ]; then
             echo "결정 경위 항목의 '결정 PR' 자리표시자를 실제 PR 번호로 바꾼 뒤 push하세요." >&2
             exit 1
+          fi
+          if [ "$rc" -gt 1 ]; then
+            echo "자리표시자 검사 중 git grep이 오류로 끝났습니다(종료 코드 $rc)." >&2
+            exit "$rc"
           fi
 
       - name: backend 변경 감지
