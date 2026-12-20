@@ -11,7 +11,7 @@
 요구사항 문서 한 벌에서 커밋 가능한 코드까지 아래 순서로 진행합니다. **리뷰는 검증보다 먼저, 보안 영향 경로가 바뀐 경우에만** 합니다.
 
 ```
-1. 플랜 작성       /omc-plan      → docs/tasks/{backend,frontend,api-verify,playwright}.md 생성
+1. 플랜 작성       /task-plan     → docs/tasks/{backend,frontend,api-verify,playwright}.md 생성
         ↓
 2. backend 구현    /task-autopilot → docs/tasks/backend.md 기준으로 구현  ┐ 인자 없이 /task-autopilot 한 번이면
                      (./gradlew build → integration_guard.py run)
@@ -56,7 +56,7 @@ plan 계열 명령과 `/task-*` 명령으로 시작한 세션은 응답 **맨 �
 
 | 세션 | 결과 | 다음 명령 |
 |---|---|---|
-| plan 계열 | `docs/tasks` 문서 작성 완료 | `/task-autopilot` (덩어리면 `/task-autopilot {slug}`) |
+| plan 계열(`/task-plan` 포함) | `docs/tasks` 문서 작성 완료 | `/task-autopilot` (덩어리면 `/task-autopilot {slug}`) |
 | `/task-autopilot` (스펙) | 구현·빌드·통합 테스트 성공(대상 없음 포함), **리뷰 대상 경로 변경 있음** | `/task-review-loop` (덩어리면 기준 스펙 경로를 붙임). `*.sql`이 있으면 블록 위에 "DB 적용 후 실행" |
 | `/task-autopilot` (스펙) | 구현·빌드·통합 테스트 성공(대상 없음 포함), 리뷰 대상 경로 변경 없음 | `/task-verify` (덩어리면 `/task-verify {slug}`). `*.sql`이 있으면 블록 위에 "DB 적용 후 실행" |
 | `/task-autopilot` (스펙) | 구현·빌드·통합 테스트 성공(대상 없음 포함), 리뷰 대상 경로 변경 없음, **검증 문서 둘 다 없음** | `다음 명령 없음: 검증 문서 없음(의도된 생략), 커밋 가능` |
@@ -109,12 +109,31 @@ plan 계열 명령과 `/task-*` 명령으로 시작한 세션은 응답 **맨 �
 
 ## 1. 플랜 작성
 
-요구사항 문서(PDF·이미지·명세 등)를 분석해 구현 스펙 문서를 만듭니다.
+요구사항 문서(PDF·이미지·명세 등)나 설계 질문을 받아 구현 스펙 문서를 만듭니다.
 
 ```
-/oh-my-claudecode:omc-plan
-docs/tasks/request.pdf 문서를 분석하고 플랜 작성
+/task-plan docs/tasks/request.pdf 문서를 분석하고 플랜 작성
 ```
+
+이 명령은 `.claude/commands/task-plan.md`에 있으며, `/oh-my-claudecode:plan`을 호출하면서 플랜 세션 규칙(승인 뒤 `docs/tasks` 작성에서 멈춤)과 작성 체크리스트를 함께 넘깁니다. 규칙 본문은 루트 `CLAUDE.md`의 "플랜 작성 규칙" 절이 소유합니다.
+
+| 인자 | 동작 |
+|---|---|
+| 없음 | 무엇을 계획할지 선택지로 묻습니다(`docs/tasks/` 아래 요구사항 파일 후보 제시) |
+| 파일 경로(`docs/…`, 확장자 있는 값) | 그 파일을 요구사항 원문으로 읽습니다 |
+| 문장 | 요구사항 또는 설계 질문으로 씁니다 |
+| `{덩어리-slug}:` 접두사 | 산출물을 `docs/tasks/{덩어리-slug}/`에 씁니다 |
+| `합의` 포함 | `/oh-my-claudecode:ralplan`으로 진행합니다. 방식 A/B를 비교해 고르는 결정형 플랜에 권장합니다 |
+
+```
+/task-plan 합의 같은 결제를 동시에 취소하면 PG 취소가 1~2회 호출되는 현재 설계를 재검토해줘
+```
+
+**플랜 세션이 먼저 확인하는 것**
+
+- 쓰려는 위치에 산출물이 이미 있으면 `백업 후 덮어쓰기`(`docs/tasks/_backup-{YYYYMMDD-HHMM}/`) · `하위 폴더로 분리` · `그대로 덮어쓰기` 중 하나를 고르게 합니다.
+- 대상 앱·모듈이 불분명하면 선택지로 묻습니다.
+- 플랜 유형을 기능형 / 결정형 / 리팩터링·인프라형 중 하나로 정하고, 유형에 따라 만들 문서를 고릅니다. 결정형은 `backend.md` 앞부분에 선택지 비교표(현행 유지 포함)와 권장안·기각 사유를 담습니다.
 
 **산출물** — `docs/tasks/` 아래에 고정된 파일명으로 생성됩니다.
 
@@ -141,28 +160,21 @@ docs/tasks/
     backend.md  frontend.md  playwright.md  schema.sql
 ```
 
-이때 **2~5단계 명령에 폴더 경로를 함께 넣고, 덩어리 하나씩 순서대로 진행합니다.**
+이때 **2~5단계 명령에 덩어리 slug를 붙이고, 덩어리 하나씩 순서대로 진행합니다.**
 
 ```
-/oh-my-claudecode:autopilot
-docs/tasks/{덩어리-slug}/backend.md backend 구현
-```
-
-```
-/oh-my-claudecode:autopilot
-docs/tasks/{덩어리-slug}/frontend.md frontend 구현
+/task-autopilot {덩어리-slug}
 ```
 
 ```
-docs/tasks/{덩어리-slug}/playwright.md 검증해줘.
-이슈 있으면 자동 루프로 수정까지 진행해줘.
+/task-verify {덩어리-slug}
 ```
 
 **진행 순서는 `docs/tasks/README.md`가 정합니다.** 뒤 덩어리가 앞 덩어리의 화면 위에 얹히거나, 주문 경로처럼 파급이 큰 변경이 뒤에 배치돼 있어 임의 순서로 착수하면 막힙니다.
 
 검증에서 이슈가 나오면 이슈 파일도 그 덩어리 폴더 안에 만듭니다(`docs/tasks/{덩어리-slug}/playwright-issue-v1.md`).
 
-> **파일명이 고정이라 새 플랜을 쓰면 기존 문서를 덮어씁니다.** `docs/tasks/*`는 `.gitignore` 대상이라 git 히스토리에도 없으니, 이전 작업 문서가 필요하면 미리 백업합니다.
+> **파일명이 고정이라 새 플랜을 쓰면 기존 문서를 덮어씁니다.** `docs/tasks/*`는 `.gitignore` 대상이라 git 히스토리에도 없습니다. `/task-plan`은 덮어쓰기 전에 백업 여부를 묻지만, OMC plan 명령을 직접 쓰면 묻지 않으므로 미리 백업합니다.
 
 ---
 
@@ -798,3 +810,46 @@ backend와 frontend 구현을 각각 새 탭에서 `/task-autopilot backend`, `/
 
 - 진행 중인 턴에도 `다음 명령 없음: 진행 중(…)` 한 줄은 계속 보입니다.
 - 훅 안내문 변경은 새로 연 세션부터 반영됩니다.
+
+<a id="decision-0094"></a>
+
+### 0094. 플랜 진입점을 `/task-plan` 명령으로 통일한다
+
+- 상태: 채택
+- 결정 커밋: 커밋 전
+- 대체한 결정: —
+
+#### 맥락
+
+구현·리뷰·검증 단계는 모두 `/task-*` 명령으로 시작하는데, 플랜만 `/oh-my-claudecode:omc-plan`에 산문 지시를 덧붙여 시작했습니다. OMC plan 스킬은 승인 뒤 `ralph`·`team` 실행을 안내하고 승인 응답에 "You can now start coding"이 붙어, 플랜 세션이 구현까지 한 사고가 있었습니다([결정 0069](#decision-0069)). 그 뒤로도 이 충돌은 루트 `CLAUDE.md`의 산문이 매번 이겨 주기를 기대하는 구조였습니다. 매번 "초보자도 이해하기 쉽게" 같은 지시를 손으로 덧붙여야 했고, 기존 `docs/tasks` 문서를 덮어쓰기 전에 확인하는 절차도 없었습니다.
+
+#### 이전 규칙
+
+| 항목 | before |
+|---|---|
+| 플랜 시작 명령 | `/oh-my-claudecode:omc-plan` + 산문 지시 |
+| 작성 체크리스트 | 루트 `CLAUDE.md` 산문뿐, 매 요청에 손으로 덧붙임 |
+| 기존 산출물 덮어쓰기 | 확인 절차 없음(사람이 미리 백업) |
+| 덩어리 작업 예시 명령 | `/oh-my-claudecode:autopilot docs/tasks/{slug}/backend.md …` |
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| 플랜 시작 명령 | `/oh-my-claudecode:omc-plan` | `/task-plan`(`합의`면 `ralplan`), OMC 명령 직접 호출도 허용 |
+| 규칙 소유 | 루트 `CLAUDE.md` | 변경 없음. 명령 파일은 작성 체크리스트만 소유 |
+| 기존 산출물 덮어쓰기 | 확인 없음 | 백업 / 하위 폴더 분리 / 덮어쓰기 중 선택 |
+| 플랜 유형 | 구분 없음 | 기능형 / 결정형 / 리팩터링·인프라형 판정, 결정형은 선택지 비교표·권장안·기각 사유 |
+| 플랜 세션이 쓸 수 있는 파일 | `api-verify.md` 누락 | `api-verify.md`와 백업 복사본 포함 |
+| 덩어리 작업 예시 명령 | `/oh-my-claudecode:autopilot …` | `/task-autopilot {slug}`·`/task-verify {slug}` |
+
+#### 근거
+
+- 명령 첫머리에 "승인 = `docs/tasks` 작성 후 종료"를 박아 두면, OMC 스킬의 실행 안내와 부딪힐 때 `CLAUDE.md`와 함께 방어선이 둘이 됩니다.
+- 규칙 본문을 명령 파일로 옮기지 않은 것은, OMC 명령을 직접 부르는 세션에도 같은 규칙이 적용돼야 하기 때문입니다. 두 곳에 같은 내용을 두면 한쪽만 고쳐져 갈라집니다.
+- Stop 훅(`next-command-guard.py`)은 `task-*` 이름을 이미 검사하므로 훅을 고치지 않아도 됩니다.
+
+#### 결과·감수한 손실
+
+- 플랜 진입점이 `/task-plan`과 OMC 직접 호출 두 갈래로 남습니다. 직접 호출하면 덮어쓰기 확인과 작성 체크리스트가 빠집니다.
+- 명령 파일은 OMC plan 스킬의 인터뷰 절차를 다시 적지 않으므로, 스킬이 바뀌어도 고칠 곳은 스킬 인자에 덧붙이는 확인 사항뿐입니다.

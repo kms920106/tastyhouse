@@ -51,10 +51,12 @@ NO_COMMIT_OR_ROLLBACK
 
 ### 플랜 세션은 `docs/tasks` 문서 작성에서 끝납니다 (구현 금지)
 
-**plan 계열 명령(`/plan`, `/oh-my-claudecode:plan`, `/oh-my-claudecode:omc-plan`, `ralplan`)으로 시작한 세션은 플랜이 승인되면 `docs/tasks/` 산출물 문서를 쓰고 멈춥니다.** 구현은 사용자가 **다른 탭에 새 세션을 열어** `/oh-my-claudecode:autopilot`(또는 `/task-autopilot`)에 그 문서를 넘겨 수행합니다. 플랜 세션이 구현까지 하면 플랜을 쓴 컨텍스트가 구현을 검토 없이 그대로 밀어붙이고, 사용자가 의도한 "문서 → 별도 구현 세션" 분리가 깨집니다.
+**플랜은 `/task-plan`으로 시작합니다.** 이 명령(`.claude/commands/task-plan.md`)은 `oh-my-claudecode:plan`(인자 `합의`면 `ralplan`)을 감싸, 이 절과 아래 두 절의 규칙을 스킬 인자로 넘기고 착수 전 확인(기존 산출물 백업·범위 질문)·플랜 유형 판정·결정형 선택지 비교·테스트 계획·완료 기준 같은 작성 체크리스트를 함께 전달합니다. 규칙 본문은 이 문서가 소유하고, 명령 파일은 체크리스트만 소유합니다. OMC plan 계열 명령을 직접 불러도 이 절의 규칙은 그대로 적용됩니다([결정 0094](docs/workflow/README.md#decision-0094)).
+
+**plan 계열 명령(`/task-plan`, `/plan`, `/oh-my-claudecode:plan`, `/oh-my-claudecode:omc-plan`, `ralplan`)으로 시작한 세션은 플랜이 승인되면 `docs/tasks/` 산출물 문서를 쓰고 멈춥니다.** 구현은 사용자가 **다른 탭에 새 세션을 열어** `/oh-my-claudecode:autopilot`(또는 `/task-autopilot`)에 그 문서를 넘겨 수행합니다. 플랜 세션이 구현까지 하면 플랜을 쓴 컨텍스트가 구현을 검토 없이 그대로 밀어붙이고, 사용자가 의도한 "문서 → 별도 구현 세션" 분리가 깨집니다.
 
 - **승인 창(`ExitPlanMode`)의 승인은 플랜 승인이지 구현 승인이 아닙니다.** 승인 응답에 "You can now start coding" 같은 문구가 붙어 와도 구현 지시로 해석하지 않습니다. 승인 뒤 할 일은 `docs/tasks/` 문서 작성뿐입니다.
-- **플랜 세션이 쓸 수 있는 파일**: 플랜 파일, `docs/tasks/` 아래 산출물(`backend.md`·`frontend.md`·`playwright.md`·`README.md`·`*.sql`)뿐입니다.
+- **플랜 세션이 쓸 수 있는 파일**: 플랜 파일, `docs/tasks/` 아래 산출물(`backend.md`·`frontend.md`·`api-verify.md`·`playwright.md`·`README.md`·`*.sql`)뿐입니다. 기존 산출물을 덮어쓰기 전에 백업한 복사본(`docs/tasks/_backup-{YYYYMMDD-HHMM}/`)도 여기에 포함됩니다.
 - **플랜 세션이 하지 않는 것**:
   - 소스·테스트 코드 수정, 파일 생성·삭제
   - `CLAUDE.md`·`AGENTS.md`·`docs/domain`·`docs/workflow` 같은 규칙 문서 갱신. 갱신이 필요하면 `docs/tasks` 문서의 "문서 갱신" 항목에 적어 구현 세션에 넘깁니다.
@@ -66,7 +68,7 @@ NO_COMMIT_OR_ROLLBACK
 
 ### 플랜 재검토 루프 (ExitPlanMode 호출 전)
 
-플랜 초안을 쓴 뒤 **승인 창(`ExitPlanMode`)을 열기 전에** 재검토를 **최대 3회** 수행합니다. plan 계열 명령(`/plan`, `/oh-my-claudecode:plan`, `/oh-my-claudecode:omc-plan`, `ralplan`)에 공통 적용됩니다. 사용자가 승인 창을 보기 전에 플랜의 명백한 결함을 걸러내기 위한 절차입니다.
+플랜 초안을 쓴 뒤 **승인 창(`ExitPlanMode`)을 열기 전에** 재검토를 **최대 3회** 수행합니다. plan 계열 명령(`/task-plan`, `/plan`, `/oh-my-claudecode:plan`, `/oh-my-claudecode:omc-plan`, `ralplan`)에 공통 적용됩니다. 사용자가 승인 창을 보기 전에 플랜의 명백한 결함을 걸러내기 위한 절차입니다.
 
 1. 회차마다 `critic` 에이전트(`oh-my-claudecode:critic`)로 플랜을 검토합니다. 검토 기준은 다음과 같습니다.
    - 플랜이 인용한 파일·클래스·메서드·설정 키가 실제로 존재하는가
@@ -79,7 +81,7 @@ NO_COMMIT_OR_ROLLBACK
 
 ### 플랜 산출물 문서 (docs/tasks)
 
-`/plan`, `/oh-my-claudecode:plan`, `/oh-my-claudecode:omc-plan` 등 **plan 계열 명령으로 작업 플랜을 작성할 때는 아래 문서를 `docs/tasks/`에 작성**합니다. 파일명은 접두사 없이 고정입니다.
+`/task-plan`, `/plan`, `/oh-my-claudecode:plan`, `/oh-my-claudecode:omc-plan` 등 **plan 계열 명령으로 작업 플랜을 작성할 때는 아래 문서를 `docs/tasks/`에 작성**합니다. 파일명은 접두사 없이 고정입니다.
 
 **이 파일명 규칙에는 예외가 없습니다.** plan 계열 명령을 받았으면 사용자가 파일명을 지정하지 않아도 아래 표의 이름으로 작성하며, `{주제}-분석.md`처럼 임의로 지은 파일명을 쓰지 않습니다. 특히 **입력이 요구사항 명세가 아니라 외부 레퍼런스 자료(타사 정책 안내 PDF·경쟁 서비스 화면 캡처·기사 등)여서 "구현 범위가 확정되지 않았다"고 판단되는 경우에도 이 규칙이 그대로 적용됩니다.** 그 자료를 이 저장소에 도입하는 것을 전제로 API·화면 스펙을 작성하는 것이 plan 세션의 일이며, 원문 분석은 별도 파일로 분리하지 않고 각 문서의 근거·배경 절에 녹입니다.
 
