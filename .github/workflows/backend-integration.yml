@@ -3,13 +3,7 @@ name: backend-integration
 on:
   push:
     branches: [main]
-    paths:
-      - 'backend/**'
-      - '.github/workflows/backend-integration.yml'
   pull_request:
-    paths:
-      - 'backend/**'
-      - '.github/workflows/backend-integration.yml'
   workflow_dispatch:
 
 permissions:
@@ -25,27 +19,66 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: 결정 PR 자리표시자 검사
+        run: |
+          if git grep -nE '^- 결정 PR: \[?#(미정|\{)' -- '*.md'; then
+            echo "결정 경위 항목의 '결정 PR' 자리표시자를 실제 PR 번호로 바꾼 뒤 push하세요." >&2
+            exit 1
+          fi
+
+      - name: backend 변경 감지
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          case "$EVENT" in
+            pull_request) base="$PR_BASE" ;;
+            push) base="$PUSH_BEFORE" ;;
+            *) base="" ;;
+          esac
+          if [ -z "$base" ] || [ -z "${base//0/}" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "기준 커밋을 알 수 없어 전체 실행합니다."
+            exit 0
+          fi
+          files=$(git diff --name-only "$base...$GITHUB_SHA")
+          if printf '%s\n' "$files" | grep -qE '^(backend/|\.github/workflows/backend-integration\.yml$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "backend 변경이 없어 빌드·통합 테스트를 건너뜁니다."
+          fi
 
       - uses: actions/setup-java@v6
+        if: steps.changes.outputs.run == 'true'
         with:
           distribution: temurin
           java-version: '21'
 
       - uses: actions/setup-python@v7
+        if: steps.changes.outputs.run == 'true'
         with:
           python-version: '3.x'
 
       - name: integration_guard 단위 테스트
+        if: steps.changes.outputs.run == 'true'
         run: python3 -m unittest backend/scripts/test_integration_guard.py
 
       - uses: gradle/actions/setup-gradle@v6
+        if: steps.changes.outputs.run == 'true'
 
       - name: build + 통합 테스트 전체
+        if: steps.changes.outputs.run == 'true'
         working-directory: backend
         run: ./gradlew build :infrastructure:jpa:integrationTest :web-api:integrationTest :admin-api:integrationTest :ceo-api:integrationTest :batch-module:integrationTest :cross-app-integration-test:integrationTest
 
       - name: 테스트 리포트 업로드
-        if: failure()
+        if: failure() && steps.changes.outputs.run == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: test-reports

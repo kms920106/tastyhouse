@@ -4,6 +4,11 @@ description: docs/tasks 의 api-verify.md(curl) → playwright.md(MCP Playwright
 
 `docs/tasks`의 검증 문서를 기준으로 **backend API → frontend 화면 순서로 한 세션에서** 검증해줘. 빌드·기동·curl·Playwright 조작은 **이 대화형 세션이 직접** 하고, **기본 동작은 이슈 문서 작성 후 종료**야. 수정은 사람이 다른 탭에서 `/task-autopilot`으로 시작해. 규칙의 원문은 루트 `CLAUDE.md`의 "E2E 테스트 (MCP Playwright)"·"검증→수정 자동 루프"·"API 검증→수정 자동 루프" 절이 소유하니, 여기 없는 세부는 그 절을 따라.
 
+## 브랜치와 변경 범위
+- 브랜치를 만들거나 바꾸지 마(`git switch`·`git checkout {브랜치}` 금지). 같은 폴더를 다른 탭 세션이 함께 쓰므로 브랜치 전환은 `/task-autopilot` 묶음 실행의 0단계만 해(루트 `CLAUDE.md`의 "GIT 규칙").
+- 시작할 때 `git branch --show-current`로 현재 브랜치를 확인해 보고 첫 줄에 `브랜치: {이름}`으로 적어. `main`이면 "main에서 작업 중 — 커밋 전에 브랜치 필요" 경고를 함께 적어.
+- 추천 커밋 메시지가 요약할 대상 변경은 **브랜치 전체 변경**이야: `git diff $(git merge-base origin/main HEAD 2>/dev/null || echo HEAD)` + 미추적 파일(`git ls-files --others --exclude-standard`). 사용자가 중간에 일부를 커밋했어도 PR 전체를 대상으로 하기 위해서야. 현재 브랜치가 `main`이면 기존 기준(`git diff HEAD` + 미추적 파일)을 써.
+
 ## 인자 해석
 - 인자 없음 → `docs/tasks/`
 - `{덩어리-slug}` → `docs/tasks/{덩어리-slug}/`
@@ -15,7 +20,7 @@ description: docs/tasks 의 api-verify.md(curl) → playwright.md(MCP Playwright
 
 ## 0. 대상 탐지
 1. 대상 폴더에서 `api-verify.md`와 `playwright.md`가 있는지 확인해. **있는 단계만 실행**하고, 없는 단계는 생략 사유를 보고에 적어(예: 프론트 전용 작업이면 API 단계 생략).
-2. 둘 다 없으면 검증을 시작하지 말고, 먼저 **의도된 생략인지** 확인해. `docs/tasks/README.md`의 "생략한 문서" 절이나 대상 폴더 문서(`backend.md` 등)에 `api-verify.md`·`playwright.md` 생략 사유가 적혀 있으면 질문하지 말고 그 사유를 인용해 보고한 뒤 `다음 명령 없음: 검증 대상 문서 없음(의도된 생략), 커밋 가능`으로 끝내(빌드·기동도 하지 마). 생략 사유가 없을 때만 경로 착오로 보고, `docs/tasks` 아래에서 찾은 후보를 AskUserQuestion 선택지 체크리스트로 보여주고 끝내.
+2. 둘 다 없으면 검증을 시작하지 말고, 먼저 **의도된 생략인지** 확인해. `docs/tasks/README.md`의 "생략한 문서" 절이나 대상 폴더 문서(`backend.md` 등)에 `api-verify.md`·`playwright.md` 생략 사유가 적혀 있으면 질문하지 말고 그 사유를 인용해 보고한 뒤 `다음 명령 없음: 검증 대상 문서 없음(의도된 생략), 커밋·PR 가능`으로 끝내(빌드·기동도 하지 마). 생략 사유가 없을 때만 경로 착오로 보고, `docs/tasks` 아래에서 찾은 후보를 AskUserQuestion 선택지 체크리스트로 보여주고 끝내.
 3. UI 단계가 대상이면 `mcp__playwright__*` 도구가 보이는지 확인해. 안 보이면 UI 단계는 건너뛰고 `claude mcp list`로 `playwright` 상태를 확인해 원인(`Pending approval` 등)을 보고해. API 단계는 그대로 진행해. 이 경우 UI 이슈 파일은 만들지 마.
 
 ## 1. 공통 준비 (한 번만)
@@ -52,7 +57,7 @@ description: docs/tasks 의 api-verify.md(curl) → playwright.md(MCP Playwright
 4. `playwright-issue-v{N-1}.md`와 같은 이슈가 재현되면 "근본 원인 의심"으로 보고해.
 
 ## 4. 종료 (기본 동작)
-이슈가 없으면 "라운드 N 검증 완료, 이슈 없음"을 보고하고 이슈 파일은 만들지 마. 이때 커밋 대기 변경(`git status`·`git diff`)을 요약해 **추천 커밋 메시지**를 제시해(최근 `git log` 컨벤션 `{type}({scope}): {한글 요약}`). 리뷰는 필요한 경우 검증 전에 이미 했으므로 다시 권하지 마. 이슈가 있으면 여기서 멈춰.
+이슈가 없으면 "라운드 N 검증 완료, 이슈 없음"을 보고하고 이슈 파일은 만들지 마. 이때 브랜치 전체 변경(위 "브랜치와 변경 범위")을 요약해 **추천 커밋 메시지**와 루트 `CLAUDE.md` "GIT 규칙" 형식의 PR 절차 블록을 제시해(최근 `git log` 컨벤션 `{type}({scope}): {한글 요약}`). 리뷰는 필요한 경우 검증 전에 이미 했으므로 다시 권하지 마. 이슈가 있으면 여기서 멈춰.
 
 **반복 중단 판정** — 이슈가 있을 때, 이번 라운드 `N`이 3을 초과했거나 2.4·3.4에서 직전 라운드와 같은 이슈가 재현됐으면 이슈 파일은 그대로 쓰되 수정 명령을 내지 마. 보고에 반복된 이슈와 관련 라운드 파일 경로를 적고 "플랜 재검토 필요"라고 밝혀. 어느 쪽이든 아래 "다른 탭에서 실행할 명령" 절대로 응답을 끝내.
 
@@ -72,7 +77,7 @@ description: docs/tasks 의 api-verify.md(curl) → playwright.md(MCP Playwright
 
 ## 지킬 규칙
 - 기본 동작에서는 수정 세션을 띄우지 않고, 소스도 고치지 마. 소스 수정은 `자동수정`의 수정 토스나 별도 세션으로만 해.
-- 커밋은 하지 말고, 이슈 없음으로 끝났거나 수정 세션이 코드를 바꿨다면 추천 커밋 메시지를 제시해.
+- 커밋·push·PR은 하지 말고, 이슈 없음으로 끝났거나 수정 세션이 코드를 바꿨다면 추천 커밋 메시지와 루트 `CLAUDE.md` "GIT 규칙" 형식의 PR 절차 블록을 제시해.
 - 내가 띄운 jar·개발 서버만 내가 종료해.
 - 응답은 한국어로 작성해.
 
@@ -83,9 +88,9 @@ description: docs/tasks 의 api-verify.md(curl) → playwright.md(MCP Playwright
 보고 **맨 끝**에 `**다른 탭에서 실행할 명령**` 줄을 두고, 그 아래 코드 블록에 다음 명령을 한 줄에 하나씩 적어. 형식과 전체 대응표는 `docs/workflow/README.md`의 "세션 종료 시 다음 명령" 절이 소유해.
 - 이슈 있음 → 이슈 파일마다 한 줄(API 먼저): `/task-autopilot docs/tasks/api-issue-v{N}.md`, `/task-autopilot docs/tasks/playwright-issue-v{N}.md`(덩어리 폴더면 그 폴더 경로)
 - 이슈 있음 + 반복 중단 판정(같은 이슈 재현 또는 `N` > 3) → 코드 블록 대신 `다음 명령 없음: {같은 이슈 재현 | 3라운드 초과}, 플랜 재검토 필요` 한 줄
-- 이슈 없음 → 코드 블록 대신 `다음 명령 없음: 검증 완료, 커밋 가능` 한 줄(그 위에 추천 커밋 메시지)
+- 이슈 없음 → 코드 블록 대신 `다음 명령 없음: 검증 완료, 커밋·PR 가능` 한 줄(그 위에 추천 커밋 메시지)
 - 스키마 미적용·비로컬 DB·빌드 실패로 검증을 못 하고 멈춤 → 코드 블록 대신 `다음 명령 없음: {사유}` 한 줄
-- 검증 문서 둘 다 없음 + 생략 사유 기록됨(0.2) → 코드 블록 대신 `다음 명령 없음: 검증 대상 문서 없음(의도된 생략), 커밋 가능` 한 줄
+- 검증 문서 둘 다 없음 + 생략 사유 기록됨(0.2) → 코드 블록 대신 `다음 명령 없음: 검증 대상 문서 없음(의도된 생략), 커밋·PR 가능` 한 줄
 - 검증 문서 둘 다 없음 + 사유 없음(후보 질문으로 끝냄) → 코드 블록 대신 `다음 명령 없음: 검증 문서 경로 확인 필요` 한 줄
 
 ## 추가 지시
