@@ -97,6 +97,8 @@ NO_COMMIT_OR_ROLLBACK
 | `docs/tasks/api-issue-v{N}.md` | API 검증 중 발견된 오류 (라운드별) | **API 검증 세션** |
 | `docs/tasks/review-decisions.md` (하위 폴더 작업이어도 이 한 곳, 덩어리는 표의 칸으로 구분) | 코드 리뷰 지적별 판정(수정함/수정 안 함)·근거·재지적 허용 조건. 같은 지적의 재등장을 막는 기록 | **리뷰 수정 세션**(`/task-fix-review`가 갱신, `/task-review`가 참조) |
 
+**`docs/review/{backend,frontend}.md`는 프로젝트 리뷰 원문을 두는 휘발성 폴더입니다.** `docs/tasks/`와 같이 커밋 대상이 아니므로(`.gitignore`) 루트에 `REVIEW-*.md`를 만들지 않습니다. 지적별 판정 기록은 위 표의 `docs/tasks/review-decisions.md`가 소유합니다.
+
 위 문서들을 **어떤 명령으로 만들고 소비하는지**는 `docs/workflow/README.md`에 있습니다. 팀에 공유하는 상시 문서이므로 `docs/tasks/`의 휘발성 산출물과 달리 커밋되며, plan 세션이 덮어쓰지 않습니다. 명령문이나 단계 흐름이 바뀌면 그 파일을 갱신합니다.
 
 **모든 plan 산출물 문서(`backend.md`·`frontend.md`·`playwright.md`·`README.md`)는 다음 두 원칙으로 작성합니다.**
