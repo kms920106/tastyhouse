@@ -5,7 +5,7 @@
 
 ## 모듈 지도 (모듈 재편 완료 + application 모듈 통합 + external 분리 + 앱 모듈 재분리)
 
-**모듈은 39개이고(`settings.gradle` include 38줄 + 암묵 `infrastructure` 컨테이너), 경계는 "계층 × 앱" 2차원이다.** 어느 파일을 어디에 둘지 헷갈리면 여기서 시작한다(배치 기준의 근거는 아래 [모듈 경계 규칙](#모듈-경계-규칙-계층--앱-2차원--기술별-infrastructure)).
+**모듈은 40개이고(`settings.gradle` include 39줄 + 암묵 `infrastructure` 컨테이너), 경계는 "계층 × 앱" 2차원이다.** 어느 파일을 어디에 둘지 헷갈리면 여기서 시작한다(배치 기준의 근거는 아래 [모듈 경계 규칙](#모듈-경계-규칙-계층--앱-2차원--기술별-infrastructure)).
 
 > **`infrastructure:jpa`와 `infrastructure:persistence`는 다르다.** JPA·QueryDSL 코드 전부(엔티티·쓰기 어댑터·조회 DAO·`LayerRulesTest` 등 가드 테스트)는 **`infrastructure:jpa`**(디렉터리 `infrastructure/jpa/`, 자바 패키지 `com.tastyhouse.infrastructure.jpa..`, 진입 설정 `JpaModuleConfig`)에 있다. `infrastructure:persistence`는 **자바 코드 없는 조립 모듈**로, `runtimeOnly project(':infrastructure:jpa')` + `runtimeOnly project(':infrastructure:mysql')`을 묶고 `application-persistence.yml`(`application-mysql.yml`·`application-jpa.yml` import만)을 갖는다. 4앱은 `runtimeOnly ':infrastructure:persistence'` 한 줄로 둘을 받는다. 상세는 `infrastructure/jpa/AGENTS.md`·`infrastructure/persistence/AGENTS.md` ([결정 0047](../../infrastructure/jpa/AGENTS.md#decision-0047)).
 
@@ -58,6 +58,7 @@ application 5            application-core  ← 2개 앱 이상이 쓰는 것 + �
                            ├ :mail         메일 — javamail 조립                           (web)
                            └ :sms          SMS — solapi 조립                              (web)
 공유                     security-core  security-module  api-common-module  logging-module
+테스트 전용               cross-app-integration-test   두 앱 bootJar(web·admin)를 자식 프로세스로 띄워 교차 앱 경합을 HTTP로 검증. 프로젝트 의존 0
 ```
 
 - **`infrastructure:jpa`는 `domain`을 `implementation`으로 의존한다 — 쓰기 어댑터는 도메인 모델을 직접 다루고, 조회 DAO는 domain-free다.** `infrastructure/jpa/build.gradle`의 프로젝트 의존은 `implementation project(':domain')` + `implementation project(':application-core')`이다. `api`가 아니라 `implementation`이므로 domain이 jpa를 거쳐 앱 컴파일 클래스패스로 새어 나가지 않는다(presentation이 domain을 모르게 하는 절단 유지). 쓰기 경로는 `application/<ctx>/port/out/write/XxxLoadPort`·`XxxSavePort`(도메인 타입 시그니처)를 jpa `XxxPersistenceAdapter`가 직접 구현하고, JpaEntity ↔ Domain 변환은 jpa `XxxMapper`가 맡는다. 도메인 ↔ 엔티티 사이에 State record·StatePort·Store 같은 중간 계층을 두지 않는다 — 애그리거트 하나를 저장하려고 파일 5개(State·StatePort·Store·StateMapper·StatePortImpl)를 거치는 비용이 얻는 격리보다 크기 때문이다([결정 0031](../../infrastructure/jpa/AGENTS.md#decision-0031)). 조회 DAO(`..query..`)와 봉인 조회 어댑터 3개의 domain 의존은 `backend/infrastructure/jpa/src/test/java/com/tastyhouse/infrastructure/jpa/architecture/LayerRulesTest.java`의 `queryShouldNotDependOnDomain`이 막는다. 규칙 전문은 아래 [도메인 모델 / JPA 엔티티 분리 규칙](persistence.md#도메인-모델--jpa-엔티티-분리-규칙-선별-적용-persistence는-infrastructure-module로)의 "persistence domain 재허용" 항목.

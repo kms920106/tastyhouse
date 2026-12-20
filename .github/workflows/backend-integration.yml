@@ -42,11 +42,13 @@ jobs:
 
       - name: build + 통합 테스트 전체
         working-directory: backend
-        run: ./gradlew build :infrastructure:jpa:integrationTest :web-api:integrationTest :admin-api:integrationTest :ceo-api:integrationTest :batch-module:integrationTest
+        run: ./gradlew build :infrastructure:jpa:integrationTest :web-api:integrationTest :admin-api:integrationTest :ceo-api:integrationTest :batch-module:integrationTest :cross-app-integration-test:integrationTest
 
       - name: 테스트 리포트 업로드
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: test-reports
-          path: backend/**/build/reports/tests/
+          path: |
+            backend/**/build/reports/tests/
+            backend/cross-app-integration-test/build/cross-app/*.log

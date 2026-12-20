@@ -35,6 +35,7 @@ class ImportOrderConventionTest {
         Map.entry("adminapi", 5),
         Map.entry("batch", 5),
         Map.entry("ceoapi", 5),
+        Map.entry("crossapp", 5),
         Map.entry("webapi", 5)
     );
 

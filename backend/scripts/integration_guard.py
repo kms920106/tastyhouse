@@ -18,8 +18,9 @@ ADMIN = ":admin-api:integrationTest"
 CEO = ":ceo-api:integrationTest"
 BATCH = ":batch-module:integrationTest"
 JPA = ":infrastructure:jpa:integrationTest"
+CROSS = ":cross-app-integration-test:integrationTest"
 ALL_APPS = frozenset({WEB, ADMIN, CEO})
-TASK_ORDER = [JPA, WEB, ADMIN, CEO, BATCH]
+TASK_ORDER = [JPA, WEB, ADMIN, CEO, BATCH, CROSS]
 
 DELETED = "DELETED"
 STAMP_FILE = "integration-stamps"
@@ -29,12 +30,15 @@ PACKAGE_KEYWORD = re.compile(
     r"|security|emailverification|phoneverification)/"
 )
 OWNERSHIP_TOKEN = re.compile(r"ACCESS_DENIED|OwnershipValidator")
+CROSS_APP_KEYWORD = re.compile(r"/(payment|pg|tosspayments|coupon|point|order)/")
+CROSS_APP_TRIGGER_TASKS = frozenset({WEB, ADMIN})
 INTEGRATION_TEST_DIR = re.compile(r"(^|/)src/test/java/(.+/)?integration/")
 
 WHOLE_MODULE_PREFIXES = (
     "backend/security-core/",
     "backend/security-module/",
     "backend/infrastructure/tosspayments/",
+    "backend/cross-app-integration-test/",
 )
 PREREQUISITE_PATHS = frozenset({
     "backend/schema.sql",
@@ -43,9 +47,11 @@ PREREQUISITE_PATHS = frozenset({
     "backend/ceo-api/build.gradle",
     "backend/batch-module/build.gradle",
     "backend/infrastructure/jpa/build.gradle",
+    "backend/cross-app-integration-test/build.gradle",
 })
 
 TASK_MAPPING = (
+    (("backend/cross-app-integration-test/",), frozenset({CROSS})),
     (("backend/web-api/", "backend/web-application/"), frozenset({WEB})),
     (("backend/admin-api/", "backend/admin-application/"), frozenset({ADMIN})),
     (("backend/ceo-api/", "backend/ceo-application/"), frozenset({CEO})),
@@ -86,8 +92,14 @@ def mapped_tasks(path):
         return ALL_APPS | {BATCH}
     for prefixes, tasks in TASK_MAPPING:
         if path.startswith(prefixes):
-            return tasks
+            return with_cross_app(path, tasks)
     return frozenset()
+
+
+def with_cross_app(path, tasks):
+    if tasks & CROSS_APP_TRIGGER_TASKS and CROSS_APP_KEYWORD.search(path):
+        return tasks | {CROSS}
+    return tasks
 
 
 def tasks_for(path, before, after):

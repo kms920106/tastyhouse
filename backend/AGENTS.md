@@ -14,7 +14,7 @@
 ## Key Files
 | File | Description |
 |------|-------------|
-| `settings.gradle` | 멀티모듈 정의(include 38줄 + 암묵 `infrastructure` 컨테이너 = 39개) — 실행 앱 4개(`web-api`, `admin-api`, `ceo-api`, `batch-module`) + application 5개(코어 `application-core` + 앱 모듈 `web-application`·`admin-application`·`ceo-application`·`batch-application`) + 공유 모듈(`domain`, `infrastructure:{persistence,mysql,jpa,mybatis,redis,restclient,file-storage,firebase,aws-s3,aws-ses,aws-sns,oauth,kakao-oauth,naver-oauth,apple-oauth,facebook-oauth,pg,tosspayments,mail,javamail,sms,solapi,bbq,admdongkor}`, `security-core`, `security-module`, `api-common-module`, `logging-module`) |
+| `settings.gradle` | 멀티모듈 정의(include 39줄 + 암묵 `infrastructure` 컨테이너 = 40개) — 실행 앱 4개(`web-api`, `admin-api`, `ceo-api`, `batch-module`) + application 5개(코어 `application-core` + 앱 모듈 `web-application`·`admin-application`·`ceo-application`·`batch-application`) + 공유 모듈(`domain`, `infrastructure:{persistence,mysql,jpa,mybatis,redis,restclient,file-storage,firebase,aws-s3,aws-ses,aws-sns,oauth,kakao-oauth,naver-oauth,apple-oauth,facebook-oauth,pg,tosspayments,mail,javamail,sms,solapi,bbq,admdongkor}`, `security-core`, `security-module`, `api-common-module`, `logging-module`) + 테스트 전용 `cross-app-integration-test`(프로젝트 의존 0, 두 앱 jar를 프로세스로 실행) |
 | `build.gradle` | 루트 빌드 — 전 모듈 공통 설정 (Java 21, Spring Boot 플러그인). **spring-cloud-aws BOM은 `infrastructure/aws-s3/build.gradle`로 이관**됐다 — spring-cloud-aws SDK를 쓰는 모듈이 `aws-s3` 하나뿐이라 전 모듈 일괄 imports가 필요 없다(ses·sns는 awssdk BOM을 각자 갖는다). **라이브러리 모듈의 BOM은 `dependencyManagement { mavenBom }`이 아니라 `implementation platform(…)`으로 선언한다** — 블록 방식은 소비 앱으로 전파되지 않아 버전 없는 의존이 앱에서 FAILED가 된다(`infrastructure/aws-s3/AGENTS.md` §Dependencies) |
 | `gradlew` | Gradle Wrapper 실행 스크립트 |
 | `CLAUDE.md` | backend 고유 코딩 컨벤션 (네이밍·DTO·레이어 경계 등). AI 작업 규칙(한국어 응답, 빌드 테스트 생략, 커밋/롤백 금지)은 리포 루트 `../CLAUDE.md` |
@@ -428,7 +428,7 @@ cd backend && ./gradlew dependencies --configuration runtimeClasspath
    - **막는 사고**: 이 테스트가 없으면 어떤 잘못이 운영에 나가는가
    - **사용자 피해**: 그 잘못이 고객·점주·운영자에게 무엇을 잃게 하는가
    - **피해 등급**: 돈 > 권한·개인정보 > 데이터 손상 > 개발 생산성 순
-2. **돈·권한·개인정보 경로를 바꾸면 앱 수준 통합 테스트를 함께 추가하거나 갱신합니다.** 대상 경로는 주문 금액 계산·결제 승인·취소·환불·쿠폰·포인트·예약 정원·소유권 검증입니다. 통합 테스트 작성 규칙은 각 앱(web-api·admin-api·ceo-api·batch-module) `AGENTS.md`의 "앱 수준 통합 테스트" 절에 있습니다. batch 잡과 web 결제 승인처럼 서로 다른 앱의 경합은 한 컨텍스트에 함께 띄울 수 없으므로, 각 앱 테스트가 상대 앱의 DB 동작을 JDBC 대역으로 흉내 내 나눠 검증합니다([결정 0099](#decision-0099)). 이 경로의 변경은 `python3 backend/scripts/integration_guard.py run`으로 해당 앱 통합 테스트를 통과시켜야 커밋됩니다(pre-commit 스탬프 검사, push 시 CI 전체 실행). 판정 규칙은 그 스크립트가 소유합니다([결정 0091](#decision-0091)).
+2. **돈·권한·개인정보 경로를 바꾸면 앱 수준 통합 테스트를 함께 추가하거나 갱신합니다.** 대상 경로는 주문 금액 계산·결제 승인·취소·환불·쿠폰·포인트·예약 정원·소유권 검증입니다. 통합 테스트 작성 규칙은 각 앱(web-api·admin-api·ceo-api·batch-module) `AGENTS.md`의 "앱 수준 통합 테스트" 절에 있습니다. 같은 코어 경로를 두 앱이 함께 쓰는 경합(예: 회원·관리자 동시 취소)은 `cross-app-integration-test`가 두 앱 jar를 띄워 검증하고([결정 0100](#decision-0100)), 실행 코드가 서로 다른 경합(batch 잡 × web 승인)은 각 앱 테스트가 상대 앱의 DB 동작을 JDBC 대역으로 흉내 내 나눠 검증합니다([결정 0099](#decision-0099)). 이 경로의 변경은 `python3 backend/scripts/integration_guard.py run`으로 해당 앱 통합 테스트를 통과시켜야 커밋됩니다(pre-commit 스탬프 검사, push 시 CI 전체 실행). 판정 규칙은 그 스크립트가 소유합니다([결정 0091](#decision-0091)).
 3. **거절(403·400·409) 테스트에는 허용 대조 케이스를 짝으로 둡니다.** 예: 타인은 403, 소유자는 200. 테스트가 엉뚱한 이유(토큰 오류·시드 누락)로 거절돼도 통과하는 거짓 통과를 막기 위해서입니다. 대조 케이스는 같은 클래스에 두거나, 같은 시드를 쓰는 다른 테스트가 맡고 있으면 그 테스트 ID를 `@DisplayName`이나 문서에 밝힙니다.
 4. **실패 상황은 내부 빈을 mock하지 않고 만듭니다.** 쓸 수 있는 수단은 두 가지입니다.
    - 실제 DB 제약(컬럼 길이·UNIQUE). 예: `PaymentApplyFailureIntegrationTest`는 PG mock이 101자 `paymentKey`를 돌려줘 `PAYMENT.pg_tid VARCHAR(100)` 저장을 실패시킵니다(MySQL strict 모드 전제라 테스트가 `@@sql_mode`를 먼저 단언합니다).
@@ -2188,3 +2188,60 @@ backend 고유 컨벤션의 상세판은 전부 `backend/CLAUDE.md` 한 파일�
 - `ContextBootIntegrationTest`는 `integrationTest`에서만 돌아 `./gradlew build`에는 여전히 batch 컨텍스트 기동 검사가 없습니다.
 - 고정 cron 잡(랭킹·등급·검색어·리뷰 블라인드·행정동)의 UseCase를 기반 클래스에서 `@MockBean`으로 바꿨으므로, 그 잡의 통합 테스트를 쓰려면 기반 클래스 방침을 다시 정해야 합니다.
 - batch 결제·주문 경로 변경은 이제 커밋 전에 batch 통합 테스트 통과(스탬프)가 필요하고, domain·application-core·jpa·schema.sql 변경은 통합 테스트 태스크가 하나 더 돕니다.
+
+<a id="decision-0100"></a>
+
+### 0100. 같은 코어 경로의 교차 앱 경합은 두 앱 jar를 함께 띄워 HTTP로 검증한다
+
+- 상태: 채택
+- 결정 커밋: (커밋 후 해시 9자리와 날짜 기입)
+- 대체한 결정: —
+
+#### 맥락
+
+회원(web-api `POST /api/payments/v1/{id}/cancel`)과 관리자(admin-api `PATCH /api/orders/v1/{id}/status`)의 결제 취소는 앱 래퍼만 다르고 같은 코어 코드 `PaymentCancellationProcessor`(사전 판정 → 취소 리스 선점 `claimInNewTx` → PG 취소 → `applyInNewTx` → 커밋 뒤 `PaymentEventListener`)를 지납니다. 두 앱 사이의 경합을 막는 수단은 전부 DB(조건부 UPDATE 리스·행 잠금·주문 상태 재판정)에 있습니다([결정 0095](../docs/domain/payment.md#decision-0095)).
+
+그런데 기존 테스트는 회원 × 회원(web D1)과 관리자 단독(admin X5~X8)뿐이었고, 둘 다 `@MockBean PgPaymentGatewayPort`라 실제 토스 어댑터가 몇 번 HTTP를 보냈는지 보지 못했습니다. 시드의 `earned_point`가 0이라 적립 회수가 두 번 일어나도 몰랐습니다. 관리자 경로에만 리스를 건너뛰는 지름길이 생기는 식의 회귀가 나가면 토스 취소 2회나 쿠폰·포인트 2회 반환이 운영에 나갑니다.
+
+#### 이전 규칙
+
+| 항목 | 이전 |
+|---|---|
+| 교차 앱 경합 검증 | [결정 0099](#decision-0099)의 JDBC 대역 분담만 있음(한쪽은 항상 대역) |
+| 교차 앱 테스트 모듈 | 없음(0099가 "두 앱을 함께 올리는 교차 앱 테스트 모듈"을 기각) |
+| 토스 경계 대역 | 앱 내부 포트 `@MockBean PgPaymentGatewayPort` |
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| Gradle 모듈 | include 38줄 | 테스트 전용 `cross-app-integration-test` 추가(39줄). `project(':...')` 의존 0개 |
+| 교차 앱 동시 취소 테스트 | 없음 | `MemberAdminConcurrentCancelIntegrationTest` C1~C6. `web-api`·`admin-api` bootJar를 `java -jar` 자식 프로세스로 띄우고 같은 Testcontainers DB에 붙여 HTTP로 동시에 구동 |
+| 토스 경계 대역 | 앱 내부 포트 mock | (이 모듈만) JDK `HttpServer` 가짜 토스. 실제 `TossPaymentClient`가 호출되어 요청 횟수·`refundableAmount` 본문까지 단언 |
+| `integration_guard.py` | 태스크 5종 | `:cross-app-integration-test:integrationTest` 추가. 이 모듈 자체 변경과, `WEB`·`ADMIN` 대상 경로 가운데 `payment`·`pg`·`tosspayments`·`coupon`·`point`·`order` 패키지 변경에만 매핑 |
+| CI | 통합 테스트 5종 | 6종, 실패 아티팩트에 두 앱 로그(`build/cross-app/*.log`) |
+| import 순위 표 | `crossapp` 없음 | `crossapp` → 5순위 |
+
+적용 범위는 **같은 코어 경로를 두 앱이 함께 쓰는 경합**입니다. 실행 코드가 서로 다른 경합(batch 잡 × web 승인)은 계속 결정 0099의 분담을 씁니다. 그래서 0099를 대체하지 않습니다.
+
+#### 근거
+
+평가 기준은 두 액터 모두 실제 코드로 동시에 도는가, 입구로 구동하고 출구만 대역으로 바꾸는가(헥사고날 정석), 규칙 충돌, 비용·플레이키 위험입니다.
+
+- **채택(두 앱 jar 동시 기동 + 가짜 토스 HTTP)**: 두 앱이 운영과 같은 jar·같은 조립 루트로 같은 DB에 붙고, 인바운드(HTTP)에서 동시에 구동되며, 대역은 아웃바운드 경계(토스 HTTP)에만 있습니다. 앱 모듈을 클래스패스에 올리지 않고 jar 파일을 프로세스로 실행하므로 0099가 교차 앱 모듈을 기각한 사유("운영에 없는 빈 조합")에 해당하지 않습니다.
+- **기각 — 한 JVM·한 클래스패스에 두 앱 컨텍스트**: `ApplicationModuleClasspathTest`가 다른 앱 application 모듈의 혼입을 막고, 막지 않더라도 `ApplicationLayerScanConfig`가 필터 없이 `com.tastyhouse.application`을 스캔해 두 앱 빈이 한 컨텍스트에 실립니다.
+- **기각 — 한 JVM·격리 클래스로더 두 컨텍스트**: 정석도는 비슷하지만 클래스로더 배관과 두 컨텍스트 사이의 PG 대역 공유가 프로세스 관리보다 복잡하고, 운영 기동 방식(`java -jar`)과도 멉니다.
+- **기각 — application-core 통합 테스트 기반 신설**: core 테스트 클래스패스에 4앱 application 모듈이 이미 있어 스캔이 4앱 빈을 싣고, 두 앱 래퍼가 모두 빠집니다.
+- **기각 — admin-api 테스트에서 package-private 프로세서를 리플렉션으로 호출**: 입구를 우회하고, domain 타입을 쓰려면 표현 계층에 domain 의존이 필요합니다.
+- **기각 — 앱별 UseCase + DB 대역 분담(0099 방식)**: 한 테스트에서 양쪽 실제 코드가 동시에 도는 경우가 없고, 대역이 흉내 낼 리스·행 잠금은 web D1a~D1c가 이미 확인합니다.
+- **기각 — 현행 유지**: 감시 수단이 운영 로그 `PG_DB_MISMATCH`·`PG_CANCEL_UNKNOWN`와 토스 콘솔의 이중 취소 거절 기록뿐이라 사고 뒤에야 압니다.
+
+#### 결과·감수한 손실
+
+- **실행 시간**: 두 앱 병렬 기동이 로컬 실측 약 55초(테스트 전체 61초)입니다. 그래서 가드 대상을 취소 경합에 닿는 패키지로 좁혔습니다.
+- **비결정 경합(C1)**: 한 번의 통과가 "두 순서 모두 안전"을 증명하지 않습니다(로컬 실측 5회 모두 회원 승). 결정론적 증거는 가짜 토스의 `holdCancel`로 두 방향을 고정한 C2·C3입니다.
+- **가짜 토스의 한계**: 실제 토스의 동시 취소 거절(403 `FORBIDDEN_CONSECUTIVE_REQUEST`)은 흉내 내지 않습니다. 이 테스트는 "우리 쪽이 토스에 1회만 보낸다"를 단언하고, 토스 동작은 결정 0095의 API 실호출 검증 몫입니다.
+- **기동 조건 드리프트**: 두 앱의 yml이나 Firebase·Redis 설정에 새 필수 환경변수가 생기면 jar가 뜨지 않는데, 그 변경은 가드 매핑 대상이 아니어서 push 뒤 CI에서 드러납니다. 진단 순서는 `cross-app-integration-test/AGENTS.md`에 있습니다.
+- **파일 저장소 배선**: `file.provider: firebase`로 운영 배선 그대로 띄우려고, 테스트가 생성한 RSA 키로 만든 가짜 서비스 계정 JSON을 `SECRETS_DIR`에 씁니다. `FirebaseStorageConfig`·`FirebaseFileStorage`가 기동 시 네트워크를 쓰게 바뀌면 이 전제가 깨집니다.
+- **적립 회수 픽스처 가정**: C1~C5의 `earned_point=200`은 실제 온라인 결제에서 나오지 않는 값입니다. 회수 분기를 밟기 위한 것임을 `@DisplayName`과 모듈 `AGENTS.md`에 밝혔습니다.
+- **공유 워킹트리**: 이 태스크의 `bootJar`가 다른 세션이 실행 중인 web·admin jar를 덮어쓸 수 있어, 실행 전에 프로세스를 확인합니다.

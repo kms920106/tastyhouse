@@ -16,6 +16,8 @@ NOTICE = "backend/web-api/src/main/java/com/tastyhouse/webapi/notice/X.java"
 WEB_PAYMENT = "backend/web-api/src/main/java/com/tastyhouse/webapi/payment/X.java"
 
 WEB = frozenset({guard.WEB})
+WEB_CROSS = frozenset({guard.WEB, guard.CROSS})
+CROSS = frozenset({guard.CROSS})
 CEO = frozenset({guard.CEO})
 BATCH = frozenset({guard.BATCH})
 ALL_APPS = guard.ALL_APPS
@@ -34,13 +36,14 @@ class TasksForTest(unittest.TestCase):
         self.assertEqual(guard.tasks_for(path, before, after), expected, path)
 
     def test_package_keyword_samples(self):
-        self.assert_tasks(WEB_PAYMENT, WEB)
+        self.assert_tasks(WEB_PAYMENT, WEB_CROSS)
         self.assert_tasks(
-            "backend/application-core/src/main/java/com/tastyhouse/application/coupon/X.java", ALL_BATCH
+            "backend/application-core/src/main/java/com/tastyhouse/application/coupon/X.java",
+            ALL_BATCH | {guard.CROSS},
         )
         self.assert_tasks(
             "backend/infrastructure/jpa/src/main/java/com/tastyhouse/infrastructure/jpa/point/X.java",
-            ALL_WITH_JPA,
+            ALL_WITH_JPA | {guard.CROSS},
         )
         self.assert_tasks(
             "backend/infrastructure/jpa/src/main/java/com/tastyhouse/infrastructure/jpa/emailverification/X.java",
@@ -48,7 +51,7 @@ class TasksForTest(unittest.TestCase):
         )
         self.assert_tasks(
             "backend/infrastructure/tosspayments/src/main/java/com/tastyhouse/infrastructure/tosspayments/X.java",
-            frozenset({guard.WEB, guard.ADMIN, guard.BATCH}),
+            frozenset({guard.WEB, guard.ADMIN, guard.BATCH, guard.CROSS}),
         )
 
     def test_unrelated_package_without_token_is_not_target(self):
@@ -103,7 +106,28 @@ class TasksForTest(unittest.TestCase):
     def test_whole_modules(self):
         self.assert_tasks("backend/security-core/src/main/java/com/tastyhouse/securitycore/Jwt.java", ALL_APPS)
         self.assert_tasks("backend/security-module/build.gradle", ALL_APPS)
-        self.assert_tasks("backend/api-common-module/src/main/java/com/tastyhouse/apicommon/payment/X.java", ALL_APPS)
+        self.assert_tasks(
+            "backend/api-common-module/src/main/java/com/tastyhouse/apicommon/payment/X.java",
+            ALL_APPS | {guard.CROSS},
+        )
+
+    def test_core_payment_change_includes_cross_app(self):
+        self.assert_tasks(
+            "backend/application-core/src/main/java/com/tastyhouse/application/payment/service/X.java",
+            ALL_BATCH | {guard.CROSS},
+        )
+
+    def test_reservation_change_excludes_cross_app(self):
+        self.assert_tasks("backend/web-api/src/main/java/com/tastyhouse/webapi/reservation/X.java", WEB)
+
+    def test_cross_app_module_maps_only_to_cross(self):
+        self.assert_tasks(
+            "backend/cross-app-integration-test/src/test/java/com/tastyhouse/crossapp/support/AppProcess.java", CROSS
+        )
+        self.assert_tasks("backend/cross-app-integration-test/build.gradle", CROSS)
+
+    def test_cross_app_runs_last(self):
+        self.assertEqual(guard.TASK_ORDER[-1], guard.CROSS)
 
     def test_markdown_is_never_target(self):
         self.assert_tasks("docs/x.md", NONE)
@@ -171,7 +195,7 @@ class StampTest(unittest.TestCase):
     def test_stamp_then_check_passes(self):
         self.write(WEB_PAYMENT, "class X { int a; }\n")
         self.assertEqual(self.run_guard(), 0)
-        self.assertEqual(self.gradle_calls, [[guard.WEB]])
+        self.assertEqual(self.gradle_calls, [[guard.WEB, guard.CROSS]])
         self.assertEqual(len(self.stamp_lines()), 1)
         sh(self.root, "add", "-A")
         self.assertEqual(guard.command_check(self.root), 0)

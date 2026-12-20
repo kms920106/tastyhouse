@@ -381,7 +381,7 @@ import는 **5개 그룹**으로 나눕니다. 앞의 4개는 Spring Framework가
 | 2 | **Application** | `application` — `port.in`·`port.out`(`port.out.write` 포함)·`service`·`listener`·`shared` 전부 |
 | 3 | 바깥 원: **driven 어댑터** (Persistence 쪽) | `infrastructure` |
 | 4 | 바깥 원: **공유 횡단 모듈** | `apicommon` · `architecture`(`application-core` testFixtures 전용 — 테스트 코드에서만 나온다) · `logging` · `security` · `testsupport`(`application-core` testFixtures의 공유 테스트 더블 — 테스트 코드에서만 나온다) |
-| 5 | 바깥 원: **driving 어댑터** (Presentation 쪽) | `adminapi` · `batch` · `ceoapi` · `webapi` — 내부는 아래 5-a → 5-b |
+| 5 | 바깥 원: **driving 어댑터** (Presentation 쪽) | `adminapi` · `batch` · `ceoapi` · `crossapp`(`cross-app-integration-test` 전용 — 테스트 코드에서만 나온다) · `webapi` — 내부는 아래 5-a → 5-b |
 
 - **같은 순위 안에서는 ASCII 알파벳 오름차순**으로 정렬합니다. 3순위는 `infrastructure` 하나뿐이다.
 - **계층 사이에도 빈 줄을 넣지 않습니다.** 자사 그룹은 빈 줄 없는 한 블록이며, 순서만 바꿉니다.

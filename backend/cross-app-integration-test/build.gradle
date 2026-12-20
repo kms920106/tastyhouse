@@ -1,0 +1,50 @@
+bootJar {
+    enabled = false
+}
+
+jar {
+    enabled = true
+}
+
+dependencies {
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.testcontainers:junit-jupiter'
+    testImplementation 'org.testcontainers:mysql'
+    testImplementation 'org.springframework:spring-jdbc'
+    testImplementation 'org.springframework.security:spring-security-crypto'
+    testImplementation 'com.fasterxml.jackson.core:jackson-databind'
+    testRuntimeOnly 'com.mysql:mysql-connector-j'
+}
+
+tasks.named('test') {
+    useJUnitPlatform {
+        excludeTags 'integration'
+    }
+}
+
+evaluationDependsOn(':web-api')
+evaluationDependsOn(':admin-api')
+
+def webApiBootJar = project(':web-api').tasks.named('bootJar')
+def adminApiBootJar = project(':admin-api').tasks.named('bootJar')
+def webApiJar = webApiBootJar.flatMap { it.archiveFile }
+def adminApiJar = adminApiBootJar.flatMap { it.archiveFile }
+def crossAppWorkDir = layout.buildDirectory.dir('cross-app')
+
+tasks.register('integrationTest', Test) {
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'integration'
+    }
+    dependsOn webApiBootJar, adminApiBootJar
+    inputs.file(rootProject.file('schema.sql'))
+    inputs.files(webApiJar, adminApiJar)
+    systemProperty 'tastyhouse.schema', rootProject.file('schema.sql').absolutePath
+    doFirst {
+        systemProperty 'tastyhouse.webApiJar', webApiJar.get().asFile.absolutePath
+        systemProperty 'tastyhouse.adminApiJar', adminApiJar.get().asFile.absolutePath
+        systemProperty 'tastyhouse.workDir', crossAppWorkDir.get().asFile.absolutePath
+    }
+    shouldRunAfter tasks.named('test')
+}
