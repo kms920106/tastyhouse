@@ -1658,8 +1658,12 @@ CREATE TABLE RESERVATION
     request          TEXT,                                                         -- 요청사항
     created_at       DATETIME    NOT NULL,                                         -- 생성 일시
     updated_at       DATETIME    NOT NULL,                                         -- 수정 일시
+    blocking_flag    TINYINT GENERATED ALWAYS AS (
+        CASE WHEN status IN ('PENDING', 'CONFIRMED', 'COMPLETED') THEN 1 ELSE NULL END
+    ) VIRTUAL,                                                                     -- 살아 있는 예약이면 1, 취소·거절이면 NULL (엔티티 미매핑)
     INDEX idx_reservation_shop_slot (shop_id, reservation_date, reservation_time), -- 인덱스: 가게·날짜·시간 복합 조회
-    INDEX idx_reservation_member (member_id)                                       -- 인덱스: 회원별 조회
+    INDEX idx_reservation_member (member_id),                                      -- 인덱스: 회원별 조회
+    UNIQUE KEY uk_reservation_member_shop_date_blocking (member_id, shop_id, reservation_date, blocking_flag) -- 유니크: 회원·가게·날짜당 살아 있는 예약 1건
 );
 
 CREATE TABLE ADMIN_DONG

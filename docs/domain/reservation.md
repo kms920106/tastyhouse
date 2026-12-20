@@ -94,6 +94,8 @@
 
 이때 "살아 있는 예약"은 **예약 대기·예약 확정·방문 완료** 세 상태다. 즉 이미 방문을 마친 예약도 같은 날 재예약을 막는다. 반대로 **취소하거나 거절된 예약은 재예약을 막지 않는다** — 취소 후 같은 날 다시 예약하는 것이 가능하다.
 
+거의 동시에 같은 날 다른 시간대로 여러 번 신청해도 **1건만 받아지고 나머지는 같은 안내를 받는다.** 신청 전 확인만으로는 동시에 도착한 신청을 서로 보지 못하므로, 예약을 저장하는 순간 데이터베이스가 같은 회원·가게·날짜의 살아 있는 예약 두 번째 건을 거부하게 해 두었다. 거부된 신청이 차감했던 시간대 자리도 함께 되돌아간다. 취소·거절된 예약은 이 거부 대상이 아니다([결정 0098](#decision-0098)).
+
 **정원이 찬 시간대는 예약할 수 없다**
 잔여 수량이 0인 시간대에 신청하면 "해당 시간대는 예약이 마감되었습니다"라는 안내가 나온다. 동시 신청 경쟁이 심해 재시도가 모두 소진된 경우에도 같은 안내가 나온다.
 
@@ -139,3 +141,57 @@
 
 **관리자**
 예약을 직접 관리하는 별도 화면은 현재 제공되지 않는다.
+
+## 결정 경위
+
+<a id="decision-0098"></a>
+
+### 0098. 같은 회원·가게·날짜의 살아 있는 예약은 생성 컬럼 + UNIQUE로 DB가 최종 차단한다
+
+- 상태: 채택
+- 결정 커밋: 커밋 전 (2026-12-20)
+- 대체한 결정: —
+
+#### 맥락
+
+"같은 가게·같은 날짜에 예약은 한 건만 가능하다"는 규칙이 `ReservationBookingService#book`(`backend/web-application/src/main/java/com/tastyhouse/application/reservation/service/ReservationBookingService.java`)의 순차 검사 `ReservationLoadPort#existsBlockingByMemberShopDate` 하나로만 지켜졌다. 같은 회원이 같은 가게·같은 날 **다른 시각**으로 동시에 신청하면 두 요청이 모두 검사를 통과하고, 서로 다른 슬롯 행을 갱신하므로 슬롯 낙관적 락도 충돌하지 않아 살아 있는 예약 2건이 생기고 슬롯 자리가 이중으로 빠졌다. 같은 시각끼리는 같은 슬롯 행의 버전 충돌 → 재시도 → 순차 검사로 이미 409가 됐다.
+
+#### 이전 규칙
+
+| 항목 | before |
+|---|---|
+| 중복 차단 수단 | 앱 순차 검사만 |
+| `RESERVATION` 제약 | 일반 인덱스 2개(`idx_reservation_shop_slot`, `idx_reservation_member`) |
+| 다른 시각 동시 신청 결과 | 모두 201 |
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| DB 제약 | 없음 | 생성 컬럼 `blocking_flag`(`PENDING`·`CONFIRMED`·`COMPLETED`면 1, 아니면 NULL) + `UNIQUE (member_id, shop_id, reservation_date, blocking_flag)` (`backend/schema.sql`) |
+| 어댑터 | 번역 없음 | `ReservationPersistenceAdapter#save` 신규 분기가 `DataIntegrityViolationException`을 `UniqueConstraintConflictException`으로 번역. UPDATE 분기는 번역하지 않음 |
+| 서비스 | — | `ReservationBookingService#book`이 `reservationSavePort.save` 한 줄만 감싸 재시도 없이 409 `DUPLICATE_RESERVATION`(`WebErrorCode`)으로 번역 |
+| 다른 시각 동시 신청 결과 | 모두 201 | 1건 201, 나머지 409 `DUPLICATE_RESERVATION`, 패자의 슬롯 차감은 롤백 |
+
+선택지 비교:
+
+| 기준 | A. 현행 유지 | **B. 생성 컬럼 + UNIQUE (채택)** | C. 회원·날짜 가드 테이블 | D. 회원 행 비관적 락 |
+|---|---|---|---|---|
+| 정합성 | 다른 시각 동시 신청에서 중복 발생 | DB가 최종 차단. 다른 쓰기 경로·직접 INSERT도 차단 | 차단되지만 취소·거절 경로에서 가드 행 삭제를 빠뜨리면 그 회원은 그날 영영 예약 불가 | 이 서비스 경로만 줄 세움 |
+| 장애 시 동작 | — | 늦은 tx는 앞 tx 커밋까지 대기 후 duplicate key → 409, tx 전체 롤백 | B와 같음 + 삭제 누락 시 정합성 붕괴 | `MEMBER` 행 락이 포인트·등급 갱신과 경합 |
+| 구현 비용 | 0 | DDL 1건, catch 2곳, 포트 시그니처 불변 | 테이블·엔티티·포트 신설, 취소·거절 배선 | 락 조회 포트 신설, 테스트 스텁 수정 |
+| 되돌리기 | — | `DROP INDEX` + `DROP COLUMN` | 테이블 삭제 + 코드 원복 | 코드 원복 |
+
+#### 근거
+
+- MySQL에는 조건부(부분) UNIQUE가 없어 상태를 직접 UNIQUE에 넣으면 `CANCELED` 행끼리도 충돌한다. MySQL UNIQUE는 NULL끼리 같은 값으로 보지 않으므로, "살아 있으면 1, 아니면 NULL" 생성 컬럼을 넣으면 살아 있는 예약끼리만 충돌하고 취소·거절 예약은 몇 개든 공존한다.
+- 상태가 취소·거절로 바뀌면 생성 컬럼이 자동으로 NULL이 되므로 가드 행을 지우는 코드가 필요 없다(C 기각). 상태 전이에 NULL → 1 방향이 없으므로 UPDATE가 UNIQUE를 새로 위반하지 않는다.
+- D는 예약 컨텍스트가 회원 컨텍스트의 행을 잠가 컨텍스트 경계를 넘고, DB 차원의 보장이 아니다.
+- 예약 행 충돌은 재시도해도 결과가 같은 사유라 슬롯 경합용 재시도 루프(`ReservationCreateService`)에 맡기지 않고 서비스에서 바로 도메인 에러로 바꾼다.
+
+#### 결과·감수한 손실
+
+- 생성 컬럼의 CASE 상태 목록과 `ReservationStatus.blockingStatuses()`가 이중 원천이 됐다. `backend/infrastructure/jpa/AGENTS.md`의 봉인 항목과 web-api `ReservationCapacityConcurrencyIntegrationTest` B7이 지킨다.
+- 어댑터 catch가 `DataIntegrityViolationException` 전체를 잡아 NOT NULL 위반 같은 다른 무결성 오류도 중복 예약으로 보일 수 있다. `RESERVATION`에는 FK가 없고 매퍼가 필수 값을 채우므로 위험이 낮다고 보고 감수한다.
+- 3건 이상 경합 중 먼저 INSERT한 tx가 커밋 전에 롤백하면 대기하던 tx끼리 InnoDB 데드락이 날 수 있고 이것은 500이 된다. 앞 tx는 INSERT가 마지막 단계라 감수한다.
+- 마이그레이션 도구가 없어 로컬·운영 DB에는 DDL을 사람이 적용해야 하고, 기존 중복 데이터가 있으면 DDL이 실패한다. 미적용 DB에서도 부팅은 되지만(엔티티 미매핑) 동시 중복은 막히지 않는다.

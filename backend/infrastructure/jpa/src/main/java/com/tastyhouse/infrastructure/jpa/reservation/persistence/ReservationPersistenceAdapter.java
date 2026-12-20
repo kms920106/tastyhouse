@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.member.vo.MemberId;
@@ -14,6 +15,7 @@ import com.tastyhouse.domain.reservation.vo.ReservationId;
 import com.tastyhouse.domain.shop.vo.ShopId;
 import com.tastyhouse.application.reservation.port.out.write.ReservationLoadPort;
 import com.tastyhouse.application.reservation.port.out.write.ReservationSavePort;
+import com.tastyhouse.application.shared.port.out.UniqueConstraintConflictException;
 
 import static com.tastyhouse.infrastructure.jpa.reservation.persistence.QReservationJpaEntity.reservationJpaEntity;
 
@@ -52,8 +54,12 @@ class ReservationPersistenceAdapter implements ReservationLoadPort, ReservationS
     @Override
     public Reservation save(Reservation reservation) {
         if (reservation.getId() == null) {
-            ReservationJpaEntity saved = reservationJpaRepository.save(ReservationMapper.toEntity(reservation));
-            return ReservationMapper.toDomain(saved);
+            try {
+                ReservationJpaEntity saved = reservationJpaRepository.save(ReservationMapper.toEntity(reservation));
+                return ReservationMapper.toDomain(saved);
+            } catch (DataIntegrityViolationException e) {
+                throw new UniqueConstraintConflictException("예약 회원·가게·날짜 유니크 제약 충돌", e);
+            }
         }
 
         ReservationJpaEntity entity = reservationJpaRepository.findById(reservation.getId())

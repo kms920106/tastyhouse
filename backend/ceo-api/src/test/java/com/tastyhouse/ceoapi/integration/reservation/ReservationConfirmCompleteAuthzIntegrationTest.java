@@ -39,14 +39,15 @@ class ReservationConfirmCompleteAuthzIntegrationTest extends IntegrationTestSupp
         ownerCeoId = fixtures.insertCeo("authz-ceo-p");
         otherCeoId = fixtures.insertCeo("authz-ceo-q");
         long memberId = fixtures.insertMember("authz-member-a");
+        long confirmedMemberId = fixtures.insertMember("authz-member-b");
         shopId = fixtures.insertShop(ownerCeoId, "예약 인가 통합 테스트 가게 1");
         long otherShopId = fixtures.insertShop(otherCeoId, "예약 인가 통합 테스트 가게 2");
         slotId = fixtures.insertReservationSlot(shopId, reservationDate, RESERVATION_TIME, SLOT_CAPACITY, 1);
         fixtures.insertReservationSlot(otherShopId, reservationDate, RESERVATION_TIME, SLOT_CAPACITY, 1);
         pendingReservationId = fixtures.insertReservation(memberId, shopId, reservationDate, RESERVATION_TIME, "PENDING");
         otherShopPendingReservationId = fixtures.insertReservation(memberId, otherShopId, reservationDate, RESERVATION_TIME, "PENDING");
-        confirmedReservationId = fixtures.insertReservation(memberId, shopId, reservationDate, RESERVATION_TIME, "CONFIRMED");
-        otherShopConfirmedReservationId = fixtures.insertReservation(memberId, otherShopId, reservationDate, RESERVATION_TIME, "CONFIRMED");
+        confirmedReservationId = fixtures.insertReservation(confirmedMemberId, shopId, reservationDate, RESERVATION_TIME, "CONFIRMED");
+        otherShopConfirmedReservationId = fixtures.insertReservation(confirmedMemberId, otherShopId, reservationDate, RESERVATION_TIME, "CONFIRMED");
     }
 
     @Test

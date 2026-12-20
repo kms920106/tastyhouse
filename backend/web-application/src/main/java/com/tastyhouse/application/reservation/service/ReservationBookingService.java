@@ -24,6 +24,7 @@ import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shared.exception.WebErrorCode;
+import com.tastyhouse.application.shared.port.out.UniqueConstraintConflictException;
 import com.tastyhouse.application.shop.port.out.write.ShopLoadPort;
 import com.tastyhouse.application.shop.service.ShopOrderAvailabilityService;
 
@@ -101,7 +102,12 @@ class ReservationBookingService {
         slotSavePort.saveImmediately(slot);
 
         Reservation reservation = Reservation.of(memberId, shopId, date, time, partySize, request);
-        Reservation saved = reservationSavePort.save(reservation);
+        Reservation saved;
+        try {
+            saved = reservationSavePort.save(reservation);
+        } catch (UniqueConstraintConflictException e) {
+            throw new ApplicationException(WebErrorCode.DUPLICATE_RESERVATION);
+        }
 
         return saved.getReservationId();
     }

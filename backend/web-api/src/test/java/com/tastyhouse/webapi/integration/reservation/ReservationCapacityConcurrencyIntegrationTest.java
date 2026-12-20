@@ -16,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 
 import com.tastyhouse.application.reservation.port.in.ReservationCreateCommand;
 import com.tastyhouse.application.reservation.port.in.ReservationCreateUseCase;
@@ -23,6 +24,7 @@ import com.tastyhouse.application.shared.error.ErrorResponses;
 import com.tastyhouse.webapi.integration.support.IntegrationTestSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 class ReservationCapacityConcurrencyIntegrationTest extends IntegrationTestSupport {
@@ -30,6 +32,10 @@ class ReservationCapacityConcurrencyIntegrationTest extends IntegrationTestSuppo
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
     private static final LocalTime SLOT_TIME = LocalTime.of(13, 0);
     private static final LocalTime OTHER_SLOT_TIME = LocalTime.of(14, 0);
+    private static final List<LocalTime> SAME_DAY_SLOT_TIMES = List.of(
+        LocalTime.of(13, 0), LocalTime.of(13, 30), LocalTime.of(14, 0), LocalTime.of(14, 30), LocalTime.of(15, 0));
+    private static final List<String> BLOCKING_STATUSES = List.of("PENDING", "CONFIRMED", "COMPLETED");
+    private static final List<String> NON_BLOCKING_STATUSES = List.of("CANCELED", "REJECTED");
     private static final int SLOT_CAPACITY = 10;
     private static final int PARTY_SIZE = 2;
     private static final long TIMEOUT_SECONDS = 20;
@@ -105,6 +111,85 @@ class ReservationCapacityConcurrencyIntegrationTest extends IntegrationTestSuppo
         assertThat(secondId).isNotNull().isNotEqualTo(firstId);
         assertThat(memberReservationCount(memberId, reservationDate)).isEqualTo(1);
         assertThat(memberReservationCount(memberId, nextDate)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("B4 같은 회원이 같은 가게·같은 날 서로 다른 시각 5개에 동시에 예약하면 1건만 성공하고 나머지 4건은 409 DUPLICATE_RESERVATION이며 패자의 슬롯 차감은 롤백된다")
+    void concurrentSameDayDifferentTimesAreDeduplicated() throws Exception {
+        long memberId = fixtures.insertMember("b4-member");
+        List<Long> slotIds = new ArrayList<>();
+        List<ReservationCreateCommand> commands = new ArrayList<>();
+        for (LocalTime time : SAME_DAY_SLOT_TIMES) {
+            slotIds.add(fixtures.insertReservationSlot(shopId, reservationDate, time, SLOT_CAPACITY, 0));
+            commands.add(command(memberId, reservationDate, time));
+        }
+
+        List<Outcome> outcomes = reserveConcurrently(commands);
+
+        assertThat(outcomes).hasSize(5);
+        assertThat(successIds(outcomes)).hasSize(1);
+        assertFailuresAre(outcomes, 4, "DUPLICATE_RESERVATION", 409);
+        assertThat(memberReservationCount(memberId, reservationDate)).isEqualTo(1);
+        assertThat(slotIds.stream().mapToInt(this::reservedCount).sum()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("B5 같은 회원이 같은 시각으로 3번 동시에 예약하면 1건만 성공하고 나머지 2건은 409 DUPLICATE_RESERVATION이며 슬롯은 1자리만 줄어든다")
+    void concurrentSameTimeRequestsAreDeduplicated() throws Exception {
+        long memberId = fixtures.insertMember("b5-member");
+        long slotId = fixtures.insertReservationSlot(shopId, reservationDate, SLOT_TIME, SLOT_CAPACITY, 0);
+        List<ReservationCreateCommand> commands = List.of(
+            command(memberId, reservationDate, SLOT_TIME),
+            command(memberId, reservationDate, SLOT_TIME),
+            command(memberId, reservationDate, SLOT_TIME));
+
+        List<Outcome> outcomes = reserveConcurrently(commands);
+
+        assertThat(successIds(outcomes)).hasSize(1);
+        assertFailuresAre(outcomes, 2, "DUPLICATE_RESERVATION", 409);
+        assertThat(memberReservationCount(memberId, reservationDate)).isEqualTo(1);
+        assertThat(reservedCount(slotId)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("B6 같은 날 취소·거절된 예약이 있어도 같은 회원은 그 날 새로 예약할 수 있고 살아 있는 예약은 1행이다")
+    void canceledAndRejectedReservationsDoNotBlock() {
+        long memberId = fixtures.insertMember("b6-member");
+        fixtures.insertReservation(memberId, shopId, reservationDate, SLOT_TIME, "CANCELED");
+        fixtures.insertReservation(memberId, shopId, reservationDate, OTHER_SLOT_TIME, "REJECTED");
+
+        Long reservationId = reservationCreateUseCase.createReservation(
+            command(memberId, reservationDate, LocalTime.of(15, 0)));
+
+        assertThat(reservationId).isNotNull();
+        assertThat(memberReservationCount(memberId, reservationDate)).isEqualTo(3);
+        assertThat(memberBlockingReservationCount(memberId, reservationDate)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("B7 DB UNIQUE는 같은 회원·가게·날짜에 살아 있는 예약 두 번째 행만 거부하고 취소·거절 행은 몇 개든 허용한다")
+    void uniqueConstraintBlocksOnlyBlockingStatuses() {
+        long memberId = fixtures.insertMember("b7-member");
+        fixtures.insertReservation(memberId, shopId, reservationDate, SLOT_TIME, "PENDING");
+
+        for (String status : BLOCKING_STATUSES) {
+            assertThatThrownBy(() ->
+                fixtures.insertReservation(memberId, shopId, reservationDate, OTHER_SLOT_TIME, status))
+                .as("살아 있는 상태 %s의 두 번째 행은 거부돼야 한다", status)
+                .isInstanceOf(DuplicateKeyException.class);
+        }
+        for (String status : NON_BLOCKING_STATUSES) {
+            assertThat(fixtures.insertReservation(memberId, shopId, reservationDate, OTHER_SLOT_TIME, status))
+                .as("살아 있지 않은 상태 %s의 행은 허용돼야 한다", status)
+                .isPositive();
+        }
+
+        long canceledOnlyMemberId = fixtures.insertMember("b7-canceled-member");
+        fixtures.insertReservation(canceledOnlyMemberId, shopId, reservationDate, SLOT_TIME, "CANCELED");
+        fixtures.insertReservation(canceledOnlyMemberId, shopId, reservationDate, OTHER_SLOT_TIME, "CANCELED");
+
+        assertThat(memberReservationCount(memberId, reservationDate)).isEqualTo(3);
+        assertThat(memberReservationCount(canceledOnlyMemberId, reservationDate)).isEqualTo(2);
     }
 
     private List<ReservationCreateCommand> commandsForNewMembers(int count, String usernamePrefix) {
@@ -187,6 +272,14 @@ class ReservationCapacityConcurrencyIntegrationTest extends IntegrationTestSuppo
     private int memberReservationCount(long memberId, LocalDate date) {
         Integer count = jdbc.queryForObject(
             "SELECT COUNT(*) FROM RESERVATION WHERE member_id = ? AND shop_id = ? AND reservation_date = ?",
+            Integer.class, memberId, shopId, date);
+        return count;
+    }
+
+    private int memberBlockingReservationCount(long memberId, LocalDate date) {
+        Integer count = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM RESERVATION WHERE member_id = ? AND shop_id = ? AND reservation_date = ? "
+                + "AND status IN ('PENDING', 'CONFIRMED', 'COMPLETED')",
             Integer.class, memberId, shopId, date);
         return count;
     }

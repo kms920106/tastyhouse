@@ -241,11 +241,15 @@ public final class IntegrationFixtures {
     }
 
     public long insertPendingReservation(long memberId, long shopId, LocalDate date, LocalTime time) {
+        return insertReservation(memberId, shopId, date, time, "PENDING");
+    }
+
+    public long insertReservation(long memberId, long shopId, LocalDate date, LocalTime time, String status) {
         LocalDateTime now = LocalDateTime.now();
         return insert(
             "INSERT INTO RESERVATION (member_id, shop_id, reservation_date, reservation_time, party_size, status, "
                 + "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            memberId, shopId, date, time, 2, "PENDING", now, now
+            memberId, shopId, date, time, 2, status, now, now
         );
     }
 
