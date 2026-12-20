@@ -911,7 +911,7 @@ backend와 frontend 구현을 각각 새 탭에서 `/task-autopilot backend`, `/
 ### 0101. main 직접 커밋을 없애고 작업 브랜치 → PR → 필수 체크 → squash merge로 바꾸며, 관리자도 보호 규칙을 받는다
 
 - 상태: 채택
-- 결정 PR: #미정
+- 결정 PR: [#1](https://github.com/kms920106/tastyhouse/pull/1) (2026-12-20)
 - 대체한 결정: —
 
 #### 맥락
