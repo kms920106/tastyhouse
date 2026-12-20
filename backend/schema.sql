@@ -1366,6 +1366,7 @@ CREATE TABLE PAYMENT
     reconcile_attempt_count INT      NOT NULL DEFAULT 0,         -- 마지막 PG 승인 시도 이후 batch 대사 시도 횟수
     reconcile_next_at    DATETIME,                               -- 다음 batch 대사 가능 일시 (NULL: 즉시 대상)
     pg_attempt_token     VARCHAR(36),                            -- PG 승인 시도 토큰 (멱등키 생성용, NULL: 다음 시도에서 새로 발급)
+    cancel_claimed_until DATETIME,                               -- PG 취소 차례 리스 만료 일시 (NULL: 선점 없음)
     created_at           DATETIME    NOT NULL,                   -- 생성 일시
     updated_at           DATETIME    NOT NULL,                   -- 수정 일시
     INDEX idx_payment_order_id (order_id),                       -- 인덱스: 주문별 조회

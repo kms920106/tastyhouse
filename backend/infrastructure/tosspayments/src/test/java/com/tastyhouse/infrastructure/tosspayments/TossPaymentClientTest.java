@@ -193,7 +193,7 @@ class TossPaymentClientTest {
             .andRespond(withSuccess("{\"status\":\"CANCELED\"}", MediaType.APPLICATION_JSON));
 
         assertThat(client.lookupPaymentByOrderId("order-1").getStatus()).isEqualTo("DONE");
-        assertThat(client.cancelPayment("pk-9", "고객 요청").getStatus()).isEqualTo("CANCELED");
+        assertThat(client.cancelPayment("pk-9", "고객 요청", 10000).getStatus()).isEqualTo("CANCELED");
         server.verify();
     }
 
@@ -250,6 +250,20 @@ class TossPaymentClientTest {
     }
 
     @Test
+    @DisplayName("취소 요청 본문에 취소 사유와 함께 refundableAmount를 싣고 Idempotency-Key 헤더는 붙이지 않는다")
+    void cancelPaymentSendsRefundableAmount() {
+        server.expect(requestTo(CANCEL_URL))
+            .andExpect(method(HttpMethod.POST))
+            .andExpect(headerDoesNotExist("Idempotency-Key"))
+            .andExpect(jsonPath("$.cancelReason").value("고객 요청"))
+            .andExpect(jsonPath("$.refundableAmount").value(10000))
+            .andRespond(withSuccess("{\"status\":\"CANCELED\"}", MediaType.APPLICATION_JSON));
+
+        assertThat(client.cancelPayment("pk-9", "고객 요청", 10000).getStatus()).isEqualTo("CANCELED");
+        server.verify();
+    }
+
+    @Test
     @DisplayName("취소 요청은 cancelPath의 paymentKey를 치환한 경로로 보내고 5xx는 PG_SERVER_ERROR로 변환한다")
     void cancelPaymentServerError() {
         server.expect(requestTo(CANCEL_URL))
@@ -257,7 +271,7 @@ class TossPaymentClientTest {
             .andExpect(jsonPath("$.cancelReason").value("고객 요청"))
             .andRespond(withServerError());
 
-        TossPaymentConfirmResponse response = client.cancelPayment("pk-9", "고객 요청");
+        TossPaymentConfirmResponse response = client.cancelPayment("pk-9", "고객 요청", 10000);
 
         assertThat(response.getCode()).isEqualTo("PG_SERVER_ERROR");
         server.verify();
@@ -271,7 +285,7 @@ class TossPaymentClientTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"code\":\"ALREADY_CANCELED_PAYMENT\",\"message\":\"이미 취소된 결제 입니다.\"}"));
 
-        TossPaymentConfirmResponse response = client.cancelPayment("pk-9", "고객 요청");
+        TossPaymentConfirmResponse response = client.cancelPayment("pk-9", "고객 요청", 10000);
 
         assertThat(response.getCode()).isEqualTo("ALREADY_CANCELED_PAYMENT");
         assertThat(response.getMessage()).isEqualTo("이미 취소된 결제 입니다.");
@@ -286,7 +300,7 @@ class TossPaymentClientTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"code\":\"NOT_FOUND_PAYMENT\",\"message\":\"존재하지 않는 결제 정보 입니다.\"}"));
 
-        TossPaymentConfirmResponse response = client.cancelPayment("pk-9", "고객 요청");
+        TossPaymentConfirmResponse response = client.cancelPayment("pk-9", "고객 요청", 10000);
 
         assertThat(response.getCode()).isEqualTo("NOT_FOUND_PAYMENT");
         server.verify();
@@ -300,7 +314,7 @@ class TossPaymentClientTest {
                 .contentType(MediaType.TEXT_HTML)
                 .body("<html><body>408 Request Time-out</body></html>"));
 
-        TossPaymentConfirmResponse response = client.cancelPayment("pk-9", "고객 요청");
+        TossPaymentConfirmResponse response = client.cancelPayment("pk-9", "고객 요청", 10000);
 
         assertThat(response.getCode()).isEqualTo("PG_UNREADABLE_RESPONSE");
         server.verify();
@@ -314,7 +328,7 @@ class TossPaymentClientTest {
                 throw new SocketTimeoutException("Read timed out");
             });
 
-        TossPaymentConfirmResponse response = client.cancelPayment("pk-9", "고객 요청");
+        TossPaymentConfirmResponse response = client.cancelPayment("pk-9", "고객 요청", 10000);
 
         assertThat(response.getCode()).isEqualTo("SYSTEM_ERROR");
         server.verify();

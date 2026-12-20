@@ -913,6 +913,16 @@ class PaymentConfirmationServiceTest {
         }
 
         @Override
+        public boolean saveCancelClaimIfFree(PaymentId paymentId, LocalDateTime now, LocalDateTime claimedUntil) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void expireCancelClaimIfMatches(PaymentId paymentId, LocalDateTime claimedUntil) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public Payment save(Payment payment) {
             this.lastSaved = payment;
             return payment;

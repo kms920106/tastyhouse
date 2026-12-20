@@ -41,7 +41,7 @@ class PgPaymentGatewayRouterTest {
         GatewayStub toss = new GatewayStub(PgProviderCode.TOSS);
         PgPaymentGatewayRouter router = new PgPaymentGatewayRouter(List.of(toss));
 
-        router.cancelPayment("TOSS", "tid-1", "고객 변심");
+        router.cancelPayment("TOSS", "tid-1", "고객 변심", 10000);
 
         assertThat(toss.cancelCalls).containsExactly("tid-1");
     }
@@ -92,7 +92,7 @@ class PgPaymentGatewayRouterTest {
         assertThatThrownBy(() -> router.confirmPayment("KAKAO", 1L, "payment-key", "pg-order-1", 21000, "idempotency-key"))
             .isInstanceOf(BusinessException.class)
             .satisfies(e -> assertThat(((BusinessException) e).getErrorCode()).isEqualTo(ApplicationErrorCode.PG_PROVIDER_UNSUPPORTED));
-        assertThatThrownBy(() -> router.cancelPayment(null, "tid-1", "고객 변심"))
+        assertThatThrownBy(() -> router.cancelPayment(null, "tid-1", "고객 변심", 10000))
             .isInstanceOf(BusinessException.class)
             .satisfies(e -> assertThat(((BusinessException) e).getErrorCode()).isEqualTo(ApplicationErrorCode.PG_PROVIDER_UNSUPPORTED));
     }
@@ -151,7 +151,7 @@ class PgPaymentGatewayRouterTest {
         }
 
         @Override
-        public PgCancelResult cancelPayment(String pgTid, String cancelReason) {
+        public PgCancelResult cancelPayment(String pgTid, String cancelReason, int refundableAmount) {
             cancelCalls.add(pgTid);
             return new PgCancelResult(true, null, null, null);
         }

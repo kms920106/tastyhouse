@@ -6,5 +6,6 @@ public enum PgCancelFailure {
     NOT_FOUND,
     REJECTED,
     CONCURRENT_REQUEST,
+    BALANCE_MISMATCH,
     UNKNOWN
 }

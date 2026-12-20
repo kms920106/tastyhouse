@@ -1,6 +1,7 @@
 package com.tastyhouse.infrastructure.tosspayments;
 
 record TossPaymentCancelRequest(
-    String cancelReason
+    String cancelReason,
+    Integer refundableAmount
 ) {
 }

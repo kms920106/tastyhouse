@@ -15,6 +15,7 @@ import com.tastyhouse.webapi.integration.support.IntegrationTestSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
@@ -152,7 +153,7 @@ class PaymentCancelIntegrationTest extends IntegrationTestSupport {
     }
 
     private void stubPgCancelled() {
-        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any()))
+        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any(), anyInt()))
             .willReturn(new PgCancelResult(true, null, null, null));
     }
 
@@ -181,12 +182,12 @@ class PaymentCancelIntegrationTest extends IntegrationTestSupport {
     }
 
     private void verifyPgCancelRequestedOnce() {
-        verify(pgPaymentGatewayPort, times(1)).cancelPayment(any(), any(), any());
-        verify(pgPaymentGatewayPort).cancelPayment(eq("TOSS"), eq(PG_TID), eq(CANCEL_REASON));
+        verify(pgPaymentGatewayPort, times(1)).cancelPayment(any(), any(), any(), anyInt());
+        verify(pgPaymentGatewayPort).cancelPayment(eq("TOSS"), eq(PG_TID), eq(CANCEL_REASON), anyInt());
     }
 
     private void verifyPgCancelNeverCalled() {
-        verify(pgPaymentGatewayPort, never()).cancelPayment(any(), any(), any());
+        verify(pgPaymentGatewayPort, never()).cancelPayment(any(), any(), any(), anyInt());
     }
 
     private void assertPayment(String expectedStatus) {

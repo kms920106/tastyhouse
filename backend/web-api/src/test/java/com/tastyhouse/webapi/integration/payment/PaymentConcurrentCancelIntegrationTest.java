@@ -1,5 +1,6 @@
 package com.tastyhouse.webapi.integration.payment;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -14,8 +15,6 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -25,24 +24,25 @@ import com.tastyhouse.application.payment.port.in.PaymentCancelCommand;
 import com.tastyhouse.application.payment.port.in.PaymentCancelUseCase;
 import com.tastyhouse.application.payment.port.in.PaymentRefundRequestCommand;
 import com.tastyhouse.application.payment.port.in.PaymentRefundRequestUseCase;
-import com.tastyhouse.application.payment.port.out.PgCancelResult;
+import com.tastyhouse.application.payment.port.out.PgCancelFailure;
 import com.tastyhouse.application.shared.error.ErrorResponses;
 import com.tastyhouse.webapi.integration.support.IntegrationTestSupport;
+import com.tastyhouse.webapi.integration.support.PgCancelResults;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class PaymentConcurrentCancelIntegrationTest extends IntegrationTestSupport {
-
-    private static final Logger log = LoggerFactory.getLogger(PaymentConcurrentCancelIntegrationTest.class);
 
     private static final String CANCEL_PATH = "/api/payments/v1/{id}/cancel";
     private static final String CANCEL_REASON = "고객 단순 변심";
@@ -78,7 +78,7 @@ class PaymentConcurrentCancelIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("D1 같은 결제를 동시에 2번 취소하면 SUCCESS 1건·ALREADY_CANCELLED 1건이고 쿠폰 복원·포인트 환급·정산 행이 한 번만 반영된다")
+    @DisplayName("D1 같은 결제를 동시에 2번 취소하면 PG 취소는 1회만 나가고 SUCCESS 1건과 ALREADY_CANCELLED 또는 409 PAYMENT_CANCEL_UNCONFIRMED 1건이며 쿠폰 복원·포인트 환급·정산 행이 한 번만 반영된다")
     void concurrentCancelRestoresBenefitsOnce() throws Exception {
         long memberCouponId = fixtures.insertUsedBenefits(
             ownerId, "동시 취소 복원 쿠폰", COUPON_DISCOUNT, USED_POINT, POINT_BALANCE_AFTER_USE
@@ -90,17 +90,24 @@ class PaymentConcurrentCancelIntegrationTest extends IntegrationTestSupport {
         paymentId = fixtures.insertCompletedTossPayment(
             orderId, PG_TID, PG_ORDER_ID, PRODUCT_AMOUNT - COUPON_DISCOUNT - USED_POINT
         );
-        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any()))
-            .willReturn(new PgCancelResult(true, null, null, null));
+        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any(), anyInt()))
+            .willReturn(PgCancelResults.succeeded());
         PaymentCancelCommand command = new PaymentCancelCommand(ownerId, paymentId, CANCEL_REASON);
 
         List<Outcome<String>> outcomes = runConcurrently(2,
             () -> paymentCancelUseCase.cancelPayment(command).cancelCode());
 
-        log.info("D1 PG cancelPayment 호출 횟수 = {}", pgCancelInvocationCount());
-        assertThat(outcomes)
-            .allSatisfy(outcome -> assertThat(outcome.failure()).as("실패 예외: %s", describe(outcome.failure())).isNull());
-        assertThat(outcomes).extracting(Outcome::value).containsExactlyInAnyOrder("SUCCESS", "ALREADY_CANCELLED");
+        assertThat(pgCancelInvocationCount()).isEqualTo(1);
+        assertThat(outcomes).filteredOn(outcome -> "SUCCESS".equals(outcome.value())).hasSize(1);
+        Outcome<String> loser = outcomes.stream()
+            .filter(outcome -> !"SUCCESS".equals(outcome.value()))
+            .findFirst()
+            .orElseThrow();
+        if (loser.failure() == null) {
+            assertThat(loser.value()).isEqualTo("ALREADY_CANCELLED");
+        } else {
+            assertErrorCode(loser.failure(), "PAYMENT_CANCEL_UNCONFIRMED", 409);
+        }
         assertThat(paymentStatus()).isEqualTo("CANCELLED");
         assertThat(orderStatus()).isEqualTo("CANCELLED");
         assertThat(couponUsed(memberCouponId)).isFalse();
@@ -116,6 +123,90 @@ class PaymentConcurrentCancelIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    @DisplayName("D1a 첫 요청이 PG 취소를 진행하는 동안 같은 결제를 다시 취소하면 409 PAYMENT_CANCEL_UNCONFIRMED이고 PG 취소·조회를 부르지 않으며 첫 요청은 SUCCESS로 끝난다")
+    void cancelWhileWinnerInPgIsRejectedWithoutPgCall() throws Exception {
+        seedCompletedPaymentForCancel("INTEGRATION-D1A-1");
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any(), anyInt())).willAnswer(invocation -> {
+            entered.countDown();
+            release.await(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            return PgCancelResults.succeeded();
+        });
+        PaymentCancelCommand command = new PaymentCancelCommand(ownerId, paymentId, CANCEL_REASON);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<String> winner = executor.submit(() -> paymentCancelUseCase.cancelPayment(command).cancelCode());
+            assertThat(entered.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+
+            Throwable second = catchThrowable(() -> paymentCancelUseCase.cancelPayment(command));
+
+            assertErrorCode(second, "PAYMENT_CANCEL_UNCONFIRMED", 409);
+            assertThat(pgCancelInvocationCount()).isEqualTo(1);
+            verify(pgPaymentGatewayPort, never()).lookupCancellation(any(), any(), any());
+
+            release.countDown();
+            assertThat(winner.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isEqualTo("SUCCESS");
+        } finally {
+            release.countDown();
+            executor.shutdownNow();
+        }
+        assertThat(paymentStatus()).isEqualTo("CANCELLED");
+        assertThat(orderStatus()).isEqualTo("CANCELLED");
+    }
+
+    @Test
+    @DisplayName("D1b 리스가 이미 만료된 완료 결제를 취소하면 다시 선점해 PG 취소 1회로 SUCCESS가 된다")
+    void cancelWithExpiredClaimSucceeds() throws Exception {
+        seedCompletedPaymentForCancel("INTEGRATION-D1B-1");
+        fixtures.setCancelClaimedUntil(paymentId, LocalDateTime.now().minusMinutes(1));
+        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any(), anyInt())).willReturn(PgCancelResults.succeeded());
+
+        cancel()
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.code").value("SUCCESS"));
+
+        verify(pgPaymentGatewayPort, times(1)).cancelPayment(any(), any(), any(), anyInt());
+        assertThat(paymentStatus()).isEqualTo("CANCELLED");
+        assertThat(orderStatus()).isEqualTo("CANCELLED");
+    }
+
+    @Test
+    @DisplayName("D1c 다른 요청의 리스가 유효한 결제를 취소하면 409 PAYMENT_CANCEL_UNCONFIRMED이고 PG 취소 0회·결제와 주문이 그대로다")
+    void cancelWithActiveClaimIsRejected() throws Exception {
+        seedCompletedPaymentForCancel("INTEGRATION-D1C-1");
+        LocalDateTime held = LocalDateTime.now().plusMinutes(1).withNano(0);
+        fixtures.setCancelClaimedUntil(paymentId, held);
+
+        cancel()
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.errorCode").value("PAYMENT_CANCEL_UNCONFIRMED"));
+
+        verify(pgPaymentGatewayPort, never()).cancelPayment(any(), any(), any(), anyInt());
+        verify(pgPaymentGatewayPort, never()).lookupCancellation(any(), any(), any());
+        assertThat(paymentStatus()).isEqualTo("COMPLETED");
+        assertThat(orderStatus()).isEqualTo("CONFIRMED");
+        assertThat(cancelClaimedUntil()).isEqualTo(held);
+    }
+
+    @Test
+    @DisplayName("D1d PG가 취소를 거절해 CANCEL_FAILED가 되면 리스를 해제하고, 곧바로 다시 취소하면 PG를 다시 부른다")
+    void rejectedCancelReleasesClaimForImmediateRetry() throws Exception {
+        seedCompletedPaymentForCancel("INTEGRATION-D1D-1");
+        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any(), anyInt()))
+            .willReturn(PgCancelResults.failed(PgCancelFailure.REJECTED, PgCancelResults.NOT_CANCELABLE_PAYMENT));
+        PaymentCancelCommand command = new PaymentCancelCommand(ownerId, paymentId, CANCEL_REASON);
+
+        assertThat(paymentCancelUseCase.cancelPayment(command).cancelCode()).isEqualTo("CANCEL_FAILED");
+        assertThat(cancelClaimedUntil()).isNull();
+        assertThat(paymentStatus()).isEqualTo("COMPLETED");
+
+        assertThat(paymentCancelUseCase.cancelPayment(command).cancelCode()).isEqualTo("CANCEL_FAILED");
+        verify(pgPaymentGatewayPort, times(2)).cancelPayment(any(), any(), any(), anyInt());
+        assertThat(cancelClaimedUntil()).isNull();
+    }
+
+    @Test
     @DisplayName("D2 승인 결과를 기다리는 결제(PENDING·pg_provider 있음)를 취소하면 409 PAYMENT_CANCEL_UNCONFIRMED이고 PG 취소 0회·결제와 주문이 그대로다")
     void awaitingPgPaymentCancelIsRejected() throws Exception {
         orderId = fixtures.insertPendingOrder(ownerId, shopId, "INTEGRATION-D2-1", PAID_AMOUNT);
@@ -125,7 +216,7 @@ class PaymentConcurrentCancelIntegrationTest extends IntegrationTestSupport {
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.errorCode").value("PAYMENT_CANCEL_UNCONFIRMED"));
 
-        verify(pgPaymentGatewayPort, never()).cancelPayment(any(), any(), any());
+        verify(pgPaymentGatewayPort, never()).cancelPayment(any(), any(), any(), anyInt());
         assertThat(paymentStatus()).isEqualTo("PENDING");
         assertThat(orderStatus()).isEqualTo("PENDING");
     }
@@ -140,7 +231,7 @@ class PaymentConcurrentCancelIntegrationTest extends IntegrationTestSupport {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.code").value("SUCCESS"));
 
-        verify(pgPaymentGatewayPort, never()).cancelPayment(any(), any(), any());
+        verify(pgPaymentGatewayPort, never()).cancelPayment(any(), any(), any(), anyInt());
         assertThat(paymentStatus()).isEqualTo("CANCELLED");
         assertThat(orderStatus()).isEqualTo("CANCELLED");
     }
@@ -180,6 +271,11 @@ class PaymentConcurrentCancelIntegrationTest extends IntegrationTestSupport {
         assertThat(second).isNotNull().isNotEqualTo(first);
         assertThat(refundRowCount()).isEqualTo(2);
         assertThat(refundAmountSum()).isEqualTo(PAID_AMOUNT);
+    }
+
+    private void seedCompletedPaymentForCancel(String orderNumber) {
+        orderId = fixtures.insertOrder(ownerId, shopId, orderNumber, "CONFIRMED", PAID_AMOUNT);
+        paymentId = fixtures.insertCompletedTossPayment(orderId, PG_TID, PG_ORDER_ID, PAID_AMOUNT);
     }
 
     private void seedCompletedPaymentForRefund(String orderNumber) {
@@ -227,15 +323,6 @@ class PaymentConcurrentCancelIntegrationTest extends IntegrationTestSupport {
         };
     }
 
-    private String describe(Throwable failure) {
-        if (failure == null) {
-            return "없음";
-        }
-        return ErrorResponses.resolve(failure)
-            .map(error -> error.code() + "(" + error.status() + ")")
-            .orElse("코드 없음") + " " + failure;
-    }
-
     private void assertErrorCode(Throwable failure, String expectedCode, int expectedStatus) {
         assertThat(ErrorResponses.resolve(failure))
             .as("실패 예외: %s", failure)
@@ -249,6 +336,10 @@ class PaymentConcurrentCancelIntegrationTest extends IntegrationTestSupport {
         return mockingDetails(pgPaymentGatewayPort).getInvocations().stream()
             .filter(invocation -> invocation.getMethod().getName().equals("cancelPayment"))
             .count();
+    }
+
+    private LocalDateTime cancelClaimedUntil() {
+        return jdbc.queryForObject("SELECT cancel_claimed_until FROM PAYMENT WHERE id = ?", LocalDateTime.class, paymentId);
     }
 
     private String paymentStatus() {

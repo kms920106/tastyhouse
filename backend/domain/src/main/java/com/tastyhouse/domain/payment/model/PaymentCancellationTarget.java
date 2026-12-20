@@ -5,13 +5,15 @@ public record PaymentCancellationTarget(
     boolean pgCancelRequired,
     PgProvider pgProvider,
     String pgTid,
-    String pgOrderId
+    String pgOrderId,
+    Integer refundableAmount
 ) {
 
     public static PaymentCancellationTarget rejected(PaymentCancelCode rejectCode) {
         return new PaymentCancellationTarget(
             rejectCode,
             false,
+            null,
             null,
             null,
             null
@@ -22,14 +24,16 @@ public record PaymentCancellationTarget(
         boolean pgCancelRequired,
         PgProvider pgProvider,
         String pgTid,
-        String pgOrderId
+        String pgOrderId,
+        Integer refundableAmount
     ) {
         return new PaymentCancellationTarget(
             null,
             pgCancelRequired,
             pgProvider,
             pgTid,
-            pgOrderId
+            pgOrderId,
+            refundableAmount
         );
     }
 

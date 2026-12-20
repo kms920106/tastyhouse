@@ -444,6 +444,56 @@ class PaymentCancellationServiceTest {
     }
 
     @Test
+    @DisplayName("사전 판정: 취소 가능 대상에 결제 금액을 환불 가능 잔액으로 싣는다")
+    void prepareCancellation_carriesPaymentAmountAsRefundableAmount() {
+        Fixture fixture = Fixture.with(PaymentStatus.COMPLETED, OrderStatus.CONFIRMED);
+
+        PaymentCancellationTarget target = fixture.service.prepareCancellation(MEMBER, PAYMENT_ID);
+
+        assertThat(target.isRejected()).isFalse();
+        assertThat(target.refundableAmount()).isEqualTo(21000);
+    }
+
+    @Test
+    @DisplayName("선점: 리스 만료 시각을 지금 + 2분의 초 단위로 잘라 저장 포트에 넘기고, 성공하면 그 시각을 돌려준다")
+    void claimCancellation_savesSecondTruncatedLeaseAndReturnsIt() {
+        Fixture fixture = Fixture.with(PaymentStatus.COMPLETED, OrderStatus.CONFIRMED);
+        LocalDateTime now = LocalDateTime.of(2026, 12, 20, 12, 0, 0, 750_000_000);
+
+        Optional<LocalDateTime> claimed = fixture.service.claimCancellation(PAYMENT_ID, now);
+
+        LocalDateTime expected = LocalDateTime.of(2026, 12, 20, 12, 2, 0);
+        assertThat(claimed).contains(expected);
+        assertThat(fixture.paymentPersistence.claimAttempts).singleElement()
+            .satisfies(args -> assertThat(args).containsExactly(now, expected));
+    }
+
+    @Test
+    @DisplayName("선점: 저장 포트가 선점에 실패하면 빈 값을 돌려준다")
+    void claimCancellation_returnsEmptyWhenAlreadyClaimed() {
+        Fixture fixture = Fixture.with(PaymentStatus.COMPLETED, OrderStatus.CONFIRMED);
+        LocalDateTime now = LocalDateTime.of(2026, 12, 20, 12, 0, 0);
+        fixture.service.claimCancellation(PAYMENT_ID, now);
+
+        Optional<LocalDateTime> second = fixture.service.claimCancellation(PAYMENT_ID, now.plusSeconds(30));
+
+        assertThat(second).isEmpty();
+    }
+
+    @Test
+    @DisplayName("해제: 자기가 선점한 리스 시각으로 저장 포트의 해제를 위임해, 곧바로 다시 선점할 수 있다")
+    void releaseCancellationClaim_delegatesToSavePort() {
+        Fixture fixture = Fixture.with(PaymentStatus.COMPLETED, OrderStatus.CONFIRMED);
+        LocalDateTime now = LocalDateTime.of(2026, 12, 20, 12, 0, 0);
+        LocalDateTime claimedUntil = fixture.service.claimCancellation(PAYMENT_ID, now).orElseThrow();
+
+        fixture.service.releaseCancellationClaim(PAYMENT_ID, claimedUntil);
+
+        assertThat(fixture.paymentPersistence.cancelClaimedUntil).isNull();
+        assertThat(fixture.service.claimCancellation(PAYMENT_ID, now.plusSeconds(1))).isPresent();
+    }
+
+    @Test
     @DisplayName("회원 행위자: 회원 식별자가 없으면 INVALID_INPUT으로 거절한다")
     void memberActor_rejectsNullMemberId() {
         assertThatThrownBy(() -> PaymentCancellationActor.member(null))
@@ -525,6 +575,8 @@ class PaymentCancellationServiceTest {
         private Payment lastSaved;
         private int lockedLoads;
         private int plainLoads;
+        private LocalDateTime cancelClaimedUntil;
+        private final List<LocalDateTime[]> claimAttempts = new ArrayList<>();
 
         private FakePaymentPersistence(Payment stored) {
             this.stored = stored;
@@ -594,6 +646,23 @@ class PaymentCancellationServiceTest {
         @Override
         public void expirePgAttemptTokenIfMatches(PaymentId paymentId, String token) {
             throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public boolean saveCancelClaimIfFree(PaymentId paymentId, LocalDateTime now, LocalDateTime claimedUntil) {
+            claimAttempts.add(new LocalDateTime[] {now, claimedUntil});
+            if (cancelClaimedUntil != null && cancelClaimedUntil.isAfter(now)) {
+                return false;
+            }
+            cancelClaimedUntil = claimedUntil;
+            return true;
+        }
+
+        @Override
+        public void expireCancelClaimIfMatches(PaymentId paymentId, LocalDateTime claimedUntil) {
+            if (claimedUntil.equals(cancelClaimedUntil)) {
+                cancelClaimedUntil = null;
+            }
         }
 
         @Override

@@ -26,6 +26,7 @@ import com.tastyhouse.webapi.integration.support.PgCancelResults;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -150,7 +151,7 @@ class PaymentCancelPgFailureIntegrationTest extends IntegrationTestSupport {
     @DisplayName("C6 PG 취소 요청이 예외를 던지면 결과 불명으로 보고 조회하며, 취소를 확인하지 못하면 200 CANCEL_FAILED이고 PG_CANCEL_UNKNOWN 1회·DB 그대로다")
     void cancelExceptionUnconfirmedByLookupFails(CapturedOutput output) throws Exception {
         seedCompletedPgPayment(PG_ORDER_ID);
-        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any()))
+        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any(), anyInt()))
             .willThrow(new RuntimeException("integration cancel failure"));
         stubLookup(PgCancelLookupResults.notCanceled());
 
@@ -165,7 +166,7 @@ class PaymentCancelPgFailureIntegrationTest extends IntegrationTestSupport {
     @DisplayName("C6 PG 취소 요청이 예외를 던져도 조회로 전액 취소가 확인되면 200 SUCCESS이고 쿠폰 복원·포인트 환급·정산 완료가 반영된다")
     void cancelExceptionConfirmedByLookupAppliesCancellation(CapturedOutput output) throws Exception {
         seedCompletedPgPayment(PG_ORDER_ID);
-        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any()))
+        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any(), anyInt()))
             .willThrow(new RuntimeException("integration cancel failure"));
         stubLookup(PgCancelLookupResults.canceled());
 
@@ -228,7 +229,7 @@ class PaymentCancelPgFailureIntegrationTest extends IntegrationTestSupport {
     @DisplayName("C9 PG 취소 응답을 기다리는 사이 조리가 시작되면 200 ALREADY_PREPARING이고 PG_DB_MISMATCH 1회·결제 COMPLETED·주문 PREPARING·혜택 그대로다")
     void preparingDuringPgCancelLogsMismatch(CapturedOutput output) throws Exception {
         seedCompletedPgPayment(PG_ORDER_ID);
-        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any()))
+        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any(), anyInt()))
             .willAnswer(invocation -> {
                 jdbc.update("UPDATE ORDERS SET order_status = 'PREPARING' WHERE id = ?", orderId);
                 return PgCancelResults.succeeded();
@@ -247,7 +248,7 @@ class PaymentCancelPgFailureIntegrationTest extends IntegrationTestSupport {
     @DisplayName("C10 결과 불명으로 실패한 취소를 다시 누르면 조회로 회복돼 200 SUCCESS이고 PG 취소 2회·조회 2회·환급 이력 1건이다")
     void retryAfterUnknownRecoversByLookup() throws Exception {
         seedCompletedPgPayment(PG_ORDER_ID);
-        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any()))
+        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any(), anyInt()))
             .willReturn(
                 PgCancelResults.failed(PgCancelFailure.UNKNOWN, PgCancelResults.PG_SERVER_ERROR),
                 PgCancelResults.failed(PgCancelFailure.ALREADY_CANCELED, PgCancelResults.ALREADY_CANCELED_PAYMENT)
@@ -269,6 +270,35 @@ class PaymentCancelPgFailureIntegrationTest extends IntegrationTestSupport {
 
         verifyPgCalls(2, 2);
         assertCancelled();
+    }
+
+    @Test
+    @DisplayName("C11 PG가 환불 가능 잔액 불일치(NOT_MATCHES_REFUNDABLE_AMOUNT)로 거절해도 조회로 전액 취소가 확인되면 200 SUCCESS이고 혜택 복원이 1회 반영된다")
+    void balanceMismatchConfirmedByLookupAppliesCancellation(CapturedOutput output) throws Exception {
+        seedCompletedPgPayment(PG_ORDER_ID);
+        stubCancel(PgCancelFailure.BALANCE_MISMATCH, PgCancelResults.NOT_MATCHES_REFUNDABLE_AMOUNT);
+        stubLookup(PgCancelLookupResults.canceled());
+
+        String cancelOutput = cancelCapturing(output, "SUCCESS");
+
+        verifyPgCalls(1, 1);
+        verify(pgPaymentGatewayPort).cancelPayment("TOSS", PG_TID, CANCEL_REASON, FINAL_AMOUNT);
+        assertCancelled();
+        assertThat(countOccurrences(cancelOutput, PG_CANCEL_UNKNOWN_MARKER)).isZero();
+    }
+
+    @Test
+    @DisplayName("C11 대조 잔액 불일치 거절 후 조회가 일부 취소(PARTIAL_CANCELED)면 200 CANCEL_FAILED이고 PG_CANCEL_UNKNOWN 1회·DB 그대로다")
+    void balanceMismatchWithPartialCancelFails(CapturedOutput output) throws Exception {
+        seedCompletedPgPayment(PG_ORDER_ID);
+        stubCancel(PgCancelFailure.BALANCE_MISMATCH, PgCancelResults.NOT_MATCHES_REFUNDABLE_AMOUNT);
+        stubLookup(PgCancelLookupResults.partialCanceled());
+
+        String cancelOutput = cancelCapturing(output, "CANCEL_FAILED");
+
+        verifyPgCalls(1, 1);
+        assertThat(countOccurrences(cancelOutput, PG_CANCEL_UNKNOWN_MARKER)).isEqualTo(1);
+        assertUntouched();
     }
 
     private static Stream<Arguments> unconfirmedLookups() {
@@ -299,7 +329,7 @@ class PaymentCancelPgFailureIntegrationTest extends IntegrationTestSupport {
     }
 
     private void stubCancel(PgCancelFailure failure, String errorCode) {
-        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any()))
+        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any(), anyInt()))
             .willReturn(PgCancelResults.failed(failure, errorCode));
     }
 
@@ -327,7 +357,7 @@ class PaymentCancelPgFailureIntegrationTest extends IntegrationTestSupport {
     }
 
     private void verifyPgCalls(int cancelCount, int lookupCount) {
-        verify(pgPaymentGatewayPort, times(cancelCount)).cancelPayment(any(), any(), any());
+        verify(pgPaymentGatewayPort, times(cancelCount)).cancelPayment(any(), any(), any(), anyInt());
         if (lookupCount == 0) {
             verify(pgPaymentGatewayPort, never()).lookupCancellation(any(), any(), any());
             return;

@@ -186,6 +186,32 @@ class PaymentPersistenceAdapter implements PaymentLoadPort, PaymentSavePort {
             .execute();
     }
 
+    @Override
+    public boolean saveCancelClaimIfFree(PaymentId paymentId, LocalDateTime now, LocalDateTime claimedUntil) {
+        long updated = queryFactory
+            .update(paymentJpaEntity)
+            .set(paymentJpaEntity.cancelClaimedUntil, claimedUntil)
+            .where(
+                paymentJpaEntity.id.eq(paymentId.value()),
+                paymentJpaEntity.paymentStatus.eq(PaymentStatus.COMPLETED.name()),
+                paymentJpaEntity.cancelClaimedUntil.isNull().or(paymentJpaEntity.cancelClaimedUntil.loe(now))
+            )
+            .execute();
+        return updated == 1;
+    }
+
+    @Override
+    public void expireCancelClaimIfMatches(PaymentId paymentId, LocalDateTime claimedUntil) {
+        queryFactory
+            .update(paymentJpaEntity)
+            .setNull(paymentJpaEntity.cancelClaimedUntil)
+            .where(
+                paymentJpaEntity.id.eq(paymentId.value()),
+                paymentJpaEntity.cancelClaimedUntil.eq(claimedUntil)
+            )
+            .execute();
+    }
+
     private Optional<PaymentJpaEntity> fetchForUpdate(PaymentId paymentId) {
         PaymentJpaEntity entity = queryFactory
             .selectFrom(paymentJpaEntity)

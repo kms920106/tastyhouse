@@ -1,6 +1,8 @@
 package com.tastyhouse.application.payment.service;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
@@ -29,6 +31,8 @@ import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 class PaymentCancellationService {
 
     static final String ADMIN_UNPAID_POINT_REFUND_REASON = "관리자 주문 취소 환불";
+
+    static final Duration CANCEL_CLAIM_LEASE = Duration.ofMinutes(2);
 
     private final PaymentLoadPort paymentLoadPort;
     private final PaymentSavePort paymentSavePort;
@@ -69,7 +73,8 @@ class PaymentCancellationService {
             isPgCancelRequired(payment),
             payment.getPgProvider(),
             payment.getPgTid(),
-            payment.getPgOrderId()
+            payment.getPgOrderId(),
+            payment.getAmount().value()
         );
     }
 
@@ -121,6 +126,18 @@ class PaymentCancellationService {
         ));
 
         return PaymentCancelCode.SUCCESS;
+    }
+
+    public Optional<LocalDateTime> claimCancellation(PaymentId paymentId, LocalDateTime now) {
+        LocalDateTime claimedUntil = now.plus(CANCEL_CLAIM_LEASE).truncatedTo(ChronoUnit.SECONDS);
+        if (!paymentSavePort.saveCancelClaimIfFree(paymentId, now, claimedUntil)) {
+            return Optional.empty();
+        }
+        return Optional.of(claimedUntil);
+    }
+
+    public void releaseCancellationClaim(PaymentId paymentId, LocalDateTime claimedUntil) {
+        paymentSavePort.expireCancelClaimIfMatches(paymentId, claimedUntil);
     }
 
     public boolean isPaymentCancelled(PaymentId paymentId) {

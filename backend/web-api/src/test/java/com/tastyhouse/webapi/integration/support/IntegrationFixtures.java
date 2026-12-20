@@ -218,6 +218,10 @@ public final class IntegrationFixtures {
         );
     }
 
+    public void setCancelClaimedUntil(long paymentId, LocalDateTime claimedUntil) {
+        jdbc.update("UPDATE PAYMENT SET cancel_claimed_until = ? WHERE id = ?", claimedUntil, paymentId);
+    }
+
     public long insertPendingOnSitePayment(long orderId, String pgOrderId, int amount) {
         LocalDateTime now = LocalDateTime.now();
         return insert(

@@ -1,5 +1,6 @@
 package com.tastyhouse.application.payment.service;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -55,9 +56,18 @@ class PaymentCancellationProcessor {
         boolean pgCancelAttempted = target.pgCancelRequired() && pgPaymentGateway.supports(pgProvider);
         boolean recovered = false;
         if (pgCancelAttempted) {
-            Optional<PgCancelResult> cancelResult = requestPgCancel(pgProvider, target.pgTid(), cancelReason);
+            Optional<LocalDateTime> claim = paymentCancellationExecutor.claimInNewTx(paymentId, LocalDateTime.now());
+            if (claim.isEmpty()) {
+                return rejectUnclaimed(paymentId);
+            }
+            LocalDateTime claimedUntil = claim.get();
+
+            Optional<PgCancelResult> cancelResult = requestPgCancel(
+                pgProvider, target.pgTid(), cancelReason, target.refundableAmount()
+            );
             if (cancelResult.isEmpty()) {
                 if (!lookupCanceled(id, pgProvider, target, PgCancelFailure.UNKNOWN)) {
+                    releaseClaim(paymentId, claimedUntil);
                     log.error("결제 취소 실패 — paymentId={}, cancelCode={}", id, PaymentCancelCode.CANCEL_FAILED);
                     return PaymentCancelCode.CANCEL_FAILED;
                 }
@@ -67,6 +77,7 @@ class PaymentCancellationProcessor {
                 if (!pgCancelResult.success()) {
                     if (pgCancelResult.failure() == PgCancelFailure.CONCURRENT_REQUEST) {
                         if (!isCanceledAtPg(id, pgProvider, target)) {
+                            releaseClaim(paymentId, claimedUntil);
                             log.warn(
                                 "결제 취소 — 같은 결제의 다른 취소 요청이 처리 중이라 취소 미확인 — paymentId={}, pgTid={}, pgOrderId={}, errorCode={}",
                                 id, target.pgTid(), target.pgOrderId(), pgCancelResult.errorCode()
@@ -74,6 +85,7 @@ class PaymentCancellationProcessor {
                             throw new ApplicationException(ApplicationErrorCode.PAYMENT_CANCEL_UNCONFIRMED);
                         }
                     } else if (!resolvePgCancelFailure(id, pgProvider, target, pgCancelResult)) {
+                        releaseClaim(paymentId, claimedUntil);
                         log.error("결제 취소 실패 — paymentId={}, cancelCode={}", id, PaymentCancelCode.CANCEL_FAILED);
                         return PaymentCancelCode.CANCEL_FAILED;
                     }
@@ -115,9 +127,34 @@ class PaymentCancellationProcessor {
         return cancelCode;
     }
 
-    private Optional<PgCancelResult> requestPgCancel(String pgProvider, String pgTid, String cancelReason) {
+    private PaymentCancelCode rejectUnclaimed(PaymentId paymentId) {
+        if (paymentCancellationExecutor.isPaymentCancelledInNewTx(paymentId)) {
+            log.warn("결제 취소 — 다른 요청이 이미 취소 반영 — paymentId={}, cancelCode={}",
+                paymentId.value(), PaymentCancelCode.ALREADY_CANCELLED);
+            return PaymentCancelCode.ALREADY_CANCELLED;
+        }
+        log.warn("결제 취소 — 같은 결제의 다른 취소 요청이 PG 취소 차례를 쥐고 있어 취소 미확인 — paymentId={}",
+            paymentId.value());
+        throw new ApplicationException(ApplicationErrorCode.PAYMENT_CANCEL_UNCONFIRMED);
+    }
+
+    private void releaseClaim(PaymentId paymentId, LocalDateTime claimedUntil) {
         try {
-            PgCancelResult cancelResult = pgPaymentGateway.cancelPayment(pgProvider, pgTid, cancelReason);
+            paymentCancellationExecutor.releaseClaimInNewTx(paymentId, claimedUntil);
+        } catch (RuntimeException e) {
+            log.warn("결제 취소 차례 해제 실패(리스 만료로 회복) — paymentId={}, claimedUntil={}",
+                paymentId.value(), claimedUntil, e);
+        }
+    }
+
+    private Optional<PgCancelResult> requestPgCancel(
+        String pgProvider,
+        String pgTid,
+        String cancelReason,
+        Integer refundableAmount
+    ) {
+        try {
+            PgCancelResult cancelResult = pgPaymentGateway.cancelPayment(pgProvider, pgTid, cancelReason, refundableAmount);
             if (!cancelResult.success() && cancelResult.failure() == PgCancelFailure.REJECTED) {
                 log.error("PG 취소 거절 — pgProvider={}, pgTid={}, errorCode={}, errorMessage={}",
                     pgProvider, pgTid, cancelResult.errorCode(), cancelResult.errorMessage());
@@ -151,7 +188,7 @@ class PaymentCancellationProcessor {
                 yield false;
             }
             case REJECTED, CONCURRENT_REQUEST -> false;
-            case ALREADY_CANCELED, UNKNOWN -> lookupCanceled(id, pgProvider, target, cancelResult.failure());
+            case ALREADY_CANCELED, BALANCE_MISMATCH, UNKNOWN -> lookupCanceled(id, pgProvider, target, cancelResult.failure());
         };
     }
 

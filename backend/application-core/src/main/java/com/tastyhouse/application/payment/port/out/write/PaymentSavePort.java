@@ -18,4 +18,8 @@ public interface PaymentSavePort {
     void savePgAttemptToken(PaymentId paymentId, String token);
 
     void expirePgAttemptTokenIfMatches(PaymentId paymentId, String token);
+
+    boolean saveCancelClaimIfFree(PaymentId paymentId, LocalDateTime now, LocalDateTime claimedUntil);
+
+    void expireCancelClaimIfMatches(PaymentId paymentId, LocalDateTime claimedUntil);
 }

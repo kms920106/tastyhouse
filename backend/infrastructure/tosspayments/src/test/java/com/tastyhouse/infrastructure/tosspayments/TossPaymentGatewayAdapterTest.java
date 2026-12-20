@@ -357,7 +357,7 @@ class TossPaymentGatewayAdapterTest {
             .andRespond(withSuccess("{\"paymentKey\":\"pk-1\",\"orderId\":\"order-1\",\"status\":\"CANCELED\"}",
                 MediaType.APPLICATION_JSON));
 
-        PgCancelResult result = adapter.cancelPayment("pk-1", "고객 요청");
+        PgCancelResult result = adapter.cancelPayment("pk-1", "고객 요청", 10000);
 
         assertThat(result.success()).isTrue();
         assertThat(result.failure()).isNull();
@@ -372,6 +372,17 @@ class TossPaymentGatewayAdapterTest {
         assertThat(result.success()).isFalse();
         assertThat(result.failure()).isEqualTo(PgCancelFailure.ALREADY_CANCELED);
         assertThat(result.errorCode()).isEqualTo("ALREADY_CANCELED_PAYMENT");
+        assertThat(adapterLogLevels()).containsExactly(Level.WARN);
+    }
+
+    @Test
+    @DisplayName("취소의 400 NOT_MATCHES_REFUNDABLE_AMOUNT는 BALANCE_MISMATCH로 번역하고 WARN만 남긴다")
+    void cancelRefundableAmountMismatchIsTranslated() {
+        PgCancelResult result = cancelWithTossError(HttpStatus.BAD_REQUEST, "NOT_MATCHES_REFUNDABLE_AMOUNT");
+
+        assertThat(result.success()).isFalse();
+        assertThat(result.failure()).isEqualTo(PgCancelFailure.BALANCE_MISMATCH);
+        assertThat(result.errorCode()).isEqualTo("NOT_MATCHES_REFUNDABLE_AMOUNT");
         assertThat(adapterLogLevels()).containsExactly(Level.WARN);
     }
 
@@ -409,25 +420,25 @@ class TossPaymentGatewayAdapterTest {
     @DisplayName("취소 5xx·본문 해석 불가 4xx·호출 예외·빈 응답은 토스가 처리했는지 모르므로 UNKNOWN으로 번역한다")
     void cancelUnknownOutcomesAreTranslated() {
         server.expect(requestTo(CANCEL_URL)).andRespond(withServerError());
-        assertThat(adapter.cancelPayment("pk-1", "고객 요청").failure()).isEqualTo(PgCancelFailure.UNKNOWN);
+        assertThat(adapter.cancelPayment("pk-1", "고객 요청", 10000).failure()).isEqualTo(PgCancelFailure.UNKNOWN);
         server.verify();
 
         server.reset();
         server.expect(requestTo(CANCEL_URL))
             .andRespond(withStatus(HttpStatus.REQUEST_TIMEOUT).contentType(MediaType.TEXT_HTML).body("<html>408</html>"));
-        assertThat(adapter.cancelPayment("pk-1", "고객 요청").failure()).isEqualTo(PgCancelFailure.UNKNOWN);
+        assertThat(adapter.cancelPayment("pk-1", "고객 요청", 10000).failure()).isEqualTo(PgCancelFailure.UNKNOWN);
         server.verify();
 
         server.reset();
         server.expect(requestTo(CANCEL_URL)).andRespond(request -> {
             throw new SocketTimeoutException("Read timed out");
         });
-        assertThat(adapter.cancelPayment("pk-1", "고객 요청").failure()).isEqualTo(PgCancelFailure.UNKNOWN);
+        assertThat(adapter.cancelPayment("pk-1", "고객 요청", 10000).failure()).isEqualTo(PgCancelFailure.UNKNOWN);
         server.verify();
 
         server.reset();
         server.expect(requestTo(CANCEL_URL)).andRespond(withSuccess());
-        assertThat(adapter.cancelPayment("pk-1", "고객 요청").failure()).isEqualTo(PgCancelFailure.UNKNOWN);
+        assertThat(adapter.cancelPayment("pk-1", "고객 요청", 10000).failure()).isEqualTo(PgCancelFailure.UNKNOWN);
         server.verify();
     }
 
@@ -523,7 +534,7 @@ class TossPaymentGatewayAdapterTest {
             .andRespond(withStatus(status)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"code\":\"" + code + "\",\"message\":\"토스 메시지\"}"));
-        PgCancelResult result = adapter.cancelPayment("pk-1", "고객 요청");
+        PgCancelResult result = adapter.cancelPayment("pk-1", "고객 요청", 10000);
         server.verify();
         return result;
     }

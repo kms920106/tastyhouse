@@ -93,8 +93,8 @@ class TossPaymentClient {
         }
     }
 
-    public TossPaymentConfirmResponse cancelPayment(String paymentKey, String cancelReason) {
-        TossPaymentCancelRequest request = new TossPaymentCancelRequest(cancelReason);
+    public TossPaymentConfirmResponse cancelPayment(String paymentKey, String cancelReason, int refundableAmount) {
+        TossPaymentCancelRequest request = new TossPaymentCancelRequest(cancelReason, refundableAmount);
 
         String cancelUrl = tossPaymentProperties.cancelPath().replace("{paymentKey}", paymentKey);
 

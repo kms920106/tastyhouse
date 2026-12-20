@@ -8,7 +8,7 @@ public interface PgPaymentGatewayPort {
         String pgProvider, Long paymentId, String paymentKey, String pgOrderId, int amount, String idempotencyKey
     );
 
-    PgCancelResult cancelPayment(String pgProvider, String pgTid, String cancelReason);
+    PgCancelResult cancelPayment(String pgProvider, String pgTid, String cancelReason, int refundableAmount);
 
     PgPaymentLookupResult lookupPayment(String pgProvider, String pgOrderId);
 

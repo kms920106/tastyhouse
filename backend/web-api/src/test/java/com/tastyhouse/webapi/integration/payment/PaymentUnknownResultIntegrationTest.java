@@ -137,7 +137,7 @@ class PaymentUnknownResultIntegrationTest extends IntegrationTestSupport {
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.errorCode").value("PAYMENT_CANCEL_UNCONFIRMED"));
 
-        verify(pgPaymentGatewayPort, never()).cancelPayment(any(), any(), any());
+        verify(pgPaymentGatewayPort, never()).cancelPayment(any(), any(), any(), anyInt());
         assertUnconfirmedPayment();
         assertOrder("PENDING");
     }

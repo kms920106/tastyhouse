@@ -1,5 +1,8 @@
 package com.tastyhouse.application.payment.service;
 
+import java.time.LocalDateTime;
+import java.util.Optional;
+
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +34,16 @@ class PaymentCancellationExecutor {
         boolean pgCancelRequiredAtPrepare
     ) {
         return paymentCancellationService.applyCancellation(actor, paymentId, cancelReason, pgCancelRequiredAtPrepare);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRED)
+    public Optional<LocalDateTime> claimInNewTx(PaymentId paymentId, LocalDateTime now) {
+        return paymentCancellationService.claimCancellation(paymentId, now);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRED)
+    public void releaseClaimInNewTx(PaymentId paymentId, LocalDateTime claimedUntil) {
+        paymentCancellationService.releaseCancellationClaim(paymentId, claimedUntil);
     }
 
     @Transactional(propagation = Propagation.REQUIRED, readOnly = true)

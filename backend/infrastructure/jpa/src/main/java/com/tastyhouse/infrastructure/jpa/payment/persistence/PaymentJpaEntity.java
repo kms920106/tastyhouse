@@ -70,6 +70,9 @@ class PaymentJpaEntity extends BaseEntity {
     @Column(name = "pg_attempt_token", length = 36, insertable = false, updatable = false)
     private String pgAttemptToken;
 
+    @Column(name = "cancel_claimed_until", insertable = false, updatable = false)
+    private LocalDateTime cancelClaimedUntil;
+
     protected PaymentJpaEntity() {
     }
 

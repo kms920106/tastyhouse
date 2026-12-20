@@ -48,8 +48,8 @@ class PgPaymentGatewayRouter implements PgPaymentGatewayPort {
     }
 
     @Override
-    public PgCancelResult cancelPayment(String pgProvider, String pgTid, String cancelReason) {
-        return resolve(pgProvider).cancelPayment(pgTid, cancelReason);
+    public PgCancelResult cancelPayment(String pgProvider, String pgTid, String cancelReason, int refundableAmount) {
+        return resolve(pgProvider).cancelPayment(pgTid, cancelReason, refundableAmount);
     }
 
     @Override

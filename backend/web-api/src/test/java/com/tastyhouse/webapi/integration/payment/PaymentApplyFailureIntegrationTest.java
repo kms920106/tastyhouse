@@ -75,7 +75,7 @@ class PaymentApplyFailureIntegrationTest extends IntegrationTestSupport {
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.errorCode").value("PAYMENT_CANCEL_UNCONFIRMED"));
 
-        verify(pgPaymentGatewayPort, never()).cancelPayment(any(), any(), any());
+        verify(pgPaymentGatewayPort, never()).cancelPayment(any(), any(), any(), anyInt());
         assertReconcilablePendingPayment();
         assertOrder("PENDING");
         assertThat(count("PAYMENT_REFUND")).isZero();

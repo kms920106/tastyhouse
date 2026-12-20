@@ -18,6 +18,7 @@ import com.tastyhouse.adminapi.integration.support.IntegrationTestSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
@@ -61,7 +62,7 @@ class OrderCancelIntegrationTest extends IntegrationTestSupport {
     @DisplayName("X5 관리자가 PG 결제 완료 주문을 CANCELLED로 바꾸면 200이고 PG 환불 1회·쿠폰 복원·포인트 환급·정산 완료가 모두 반영된다")
     void paidOrderCancelRestoresBenefits() throws Exception {
         seedPaidOrder();
-        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any()))
+        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any(), anyInt()))
             .willReturn(new PgCancelResult(true, null, null, null));
 
         cancelByAdmin()
@@ -92,7 +93,7 @@ class OrderCancelIntegrationTest extends IntegrationTestSupport {
     @DisplayName("X7 PG가 취소를 거절하면 502 ORDER_PAYMENT_CANCEL_FAILED이고 결제·주문·쿠폰·포인트는 그대로다")
     void pgRejectionLeavesOrderUntouched() throws Exception {
         seedPaidOrder();
-        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any()))
+        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any(), anyInt()))
             .willReturn(new PgCancelResult(false, "NOT_CANCELABLE_PAYMENT", "취소할 수 없는 결제입니다.", PgCancelFailure.REJECTED));
 
         cancelByAdmin()
@@ -109,7 +110,7 @@ class OrderCancelIntegrationTest extends IntegrationTestSupport {
     @DisplayName("X8 PG 취소 요청이 예외를 던져도 조회로 취소가 확인되면 200이고 쿠폰 복원·포인트 환급·정산 완료가 모두 반영된다")
     void pgCancelExceptionConfirmedByLookupCancelsOrder() throws Exception {
         seedPaidOrder();
-        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any()))
+        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any(), anyInt()))
             .willThrow(new RuntimeException("integration cancel failure"));
         given(pgPaymentGatewayPort.lookupCancellation(any(), any(), any()))
             .willReturn(new PgCancelLookupResult(PgCancelLookupStatus.CANCELED, "CANCELED"));
@@ -171,12 +172,12 @@ class OrderCancelIntegrationTest extends IntegrationTestSupport {
     }
 
     private void verifyPgCancelRequestedOnce() {
-        verify(pgPaymentGatewayPort, times(1)).cancelPayment(any(), any(), any());
-        verify(pgPaymentGatewayPort).cancelPayment(eq("TOSS"), eq(PG_TID), eq(CANCEL_REASON));
+        verify(pgPaymentGatewayPort, times(1)).cancelPayment(any(), any(), any(), anyInt());
+        verify(pgPaymentGatewayPort).cancelPayment(eq("TOSS"), eq(PG_TID), eq(CANCEL_REASON), anyInt());
     }
 
     private void verifyPgCancelNeverCalled() {
-        verify(pgPaymentGatewayPort, never()).cancelPayment(any(), any(), any());
+        verify(pgPaymentGatewayPort, never()).cancelPayment(any(), any(), any(), anyInt());
     }
 
     private void assertPayment(String expectedStatus) {

@@ -10,6 +10,7 @@ public final class PgCancelResults {
     public static final String FORBIDDEN_CONSECUTIVE_REQUEST = "FORBIDDEN_CONSECUTIVE_REQUEST";
     public static final String PG_SERVER_ERROR = "PG_SERVER_ERROR";
     public static final String NOT_CANCELABLE_PAYMENT = "NOT_CANCELABLE_PAYMENT";
+    public static final String NOT_MATCHES_REFUNDABLE_AMOUNT = "NOT_MATCHES_REFUNDABLE_AMOUNT";
 
     private PgCancelResults() {
     }

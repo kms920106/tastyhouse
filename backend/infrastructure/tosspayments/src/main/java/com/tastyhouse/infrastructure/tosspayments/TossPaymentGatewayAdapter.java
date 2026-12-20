@@ -28,6 +28,7 @@ class TossPaymentGatewayAdapter implements PgProviderGatewayPort {
     private static final String ALREADY_CANCELED_PAYMENT = "ALREADY_CANCELED_PAYMENT";
     private static final String NOT_FOUND_PAYMENT = "NOT_FOUND_PAYMENT";
     private static final String FORBIDDEN_CONSECUTIVE_REQUEST = "FORBIDDEN_CONSECUTIVE_REQUEST";
+    private static final String NOT_MATCHES_REFUNDABLE_AMOUNT = "NOT_MATCHES_REFUNDABLE_AMOUNT";
     private static final String ORDER_ID_MISMATCH = "ORDER_ID_MISMATCH";
     private static final String PAYMENT_MISMATCH = "PAYMENT_MISMATCH";
 
@@ -177,6 +178,9 @@ class TossPaymentGatewayAdapter implements PgProviderGatewayPort {
         if (FORBIDDEN_CONSECUTIVE_REQUEST.equals(errorCode)) {
             return PgCancelFailure.CONCURRENT_REQUEST;
         }
+        if (NOT_MATCHES_REFUNDABLE_AMOUNT.equals(errorCode)) {
+            return PgCancelFailure.BALANCE_MISMATCH;
+        }
         if (isUnknownOutcome(errorCode)) {
             return PgCancelFailure.UNKNOWN;
         }
@@ -196,12 +200,14 @@ class TossPaymentGatewayAdapter implements PgProviderGatewayPort {
     }
 
     @Override
-    public PgCancelResult cancelPayment(String pgTid, String cancelReason) {
-        TossPaymentConfirmResponse response = tossPaymentClient.cancelPayment(pgTid, cancelReason);
+    public PgCancelResult cancelPayment(String pgTid, String cancelReason, int refundableAmount) {
+        TossPaymentConfirmResponse response = tossPaymentClient.cancelPayment(pgTid, cancelReason, refundableAmount);
 
         if (response.isError()) {
             PgCancelFailure failure = toCancelFailure(response.getCode());
-            if (failure == PgCancelFailure.ALREADY_CANCELED || failure == PgCancelFailure.CONCURRENT_REQUEST) {
+            if (failure == PgCancelFailure.ALREADY_CANCELED
+                || failure == PgCancelFailure.CONCURRENT_REQUEST
+                || failure == PgCancelFailure.BALANCE_MISMATCH) {
                 log.warn("Toss cancel not applied by this request. pgTid: {}, errorCode: {}, msg: {}",
                     pgTid, response.getCode(), response.getMessage());
             } else {

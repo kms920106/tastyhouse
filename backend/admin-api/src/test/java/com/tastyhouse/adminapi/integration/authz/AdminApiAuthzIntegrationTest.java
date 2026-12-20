@@ -13,6 +13,7 @@ import com.tastyhouse.adminapi.integration.support.IntegrationTestSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -135,7 +136,7 @@ class AdminApiAuthzIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("G8 대조: ROLE_ADMIN 관리자 토큰이면 회원 상세 200, 주문 취소 200이고 PG 취소 1회·결제 CANCELLED다")
     void adminTokenIsAllowedOnMemberDetailAndOrderCancel() throws Exception {
-        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any()))
+        given(pgPaymentGatewayPort.cancelPayment(any(), any(), any(), anyInt()))
             .willReturn(new PgCancelResult(true, null, null, null));
         long adminId = fixtures.insertAdmin("authz-admin", UNUSED_ENCODED_PASSWORD, ADMIN, ACTIVE);
         String adminToken = tokens.admin(adminId);
@@ -146,7 +147,7 @@ class AdminApiAuthzIntegrationTest extends IntegrationTestSupport {
         cancelOrder(adminToken)
             .andExpect(status().isOk());
 
-        verify(pgPaymentGatewayPort, times(1)).cancelPayment(any(), any(), any());
+        verify(pgPaymentGatewayPort, times(1)).cancelPayment(any(), any(), any(), anyInt());
         assertThat(paymentStatus()).isEqualTo("CANCELLED");
     }
 
@@ -296,7 +297,7 @@ class AdminApiAuthzIntegrationTest extends IntegrationTestSupport {
     }
 
     private void assertOrderCancelUntouched() {
-        verify(pgPaymentGatewayPort, never()).cancelPayment(any(), any(), any());
+        verify(pgPaymentGatewayPort, never()).cancelPayment(any(), any(), any(), anyInt());
         assertThat(paymentStatus()).isEqualTo("COMPLETED");
         String orderStatus = jdbc.queryForObject("SELECT order_status FROM ORDERS WHERE id = ?", String.class, orderId);
         assertThat(orderStatus).isEqualTo("CONFIRMED");
