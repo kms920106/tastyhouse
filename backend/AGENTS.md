@@ -428,7 +428,7 @@ cd backend && ./gradlew dependencies --configuration runtimeClasspath
    - **막는 사고**: 이 테스트가 없으면 어떤 잘못이 운영에 나가는가
    - **사용자 피해**: 그 잘못이 고객·점주·운영자에게 무엇을 잃게 하는가
    - **피해 등급**: 돈 > 권한·개인정보 > 데이터 손상 > 개발 생산성 순
-2. **돈·권한·개인정보 경로를 바꾸면 앱 수준 통합 테스트를 함께 추가하거나 갱신합니다.** 대상 경로는 주문 금액 계산·결제 승인·취소·환불·쿠폰·포인트·예약 정원·소유권 검증입니다. 통합 테스트 작성 규칙은 각 앱(web-api·admin-api·ceo-api·batch-module) `AGENTS.md`의 "앱 수준 통합 테스트" 절에 있습니다. 같은 코어 경로를 두 앱이 함께 쓰는 경합(예: 회원·관리자 동시 취소)은 `cross-app-integration-test`가 두 앱 jar를 띄워 검증하고([결정 0100](#decision-0100)), 실행 코드가 서로 다른 경합(batch 잡 × web 승인)은 각 앱 테스트가 상대 앱의 DB 동작을 JDBC 대역으로 흉내 내 나눠 검증합니다([결정 0099](#decision-0099)). 이 경로의 변경은 `python3 backend/scripts/integration_guard.py run`으로 해당 앱 통합 테스트를 통과시켜야 커밋됩니다(pre-commit 스탬프 검사, push 시 CI 전체 실행). 판정 규칙은 그 스크립트가 소유합니다([결정 0091](#decision-0091)).
+2. **돈·권한·개인정보 경로를 바꾸면 앱 수준 통합 테스트를 함께 추가하거나 갱신합니다.** 대상 경로는 주문 금액 계산·결제 승인·취소·환불·쿠폰·포인트·예약 정원·소유권 검증입니다. 통합 테스트 작성 규칙은 각 앱(web-api·admin-api·ceo-api·batch-module) `AGENTS.md`의 "앱 수준 통합 테스트" 절에 있습니다. 같은 코어 경로를 두 앱이 함께 쓰는 경합(예: 회원·관리자 동시 취소)은 `cross-app-integration-test`가 두 앱 jar를 띄워 검증하고([결정 0100](#decision-0100)), 실행 코드가 서로 다른 경합(batch 잡 × web 승인)은 각 앱 테스트가 상대 앱의 DB 동작을 JDBC 대역으로 흉내 내 나눠 검증합니다([결정 0099](#decision-0099)). 이 경로의 변경은 `python3 backend/scripts/integration_guard.py run`으로 해당 앱 통합 테스트를 통과시켜야 커밋됩니다(pre-commit 스탬프 검사). PR의 필수 체크 `integration`이 backend 변경 시 build와 통합 테스트 전체를 돌리고, 실패하면 관리자도 merge할 수 없습니다([결정 0101](../docs/workflow/README.md#decision-0101)). 판정 규칙은 그 스크립트가 소유합니다([결정 0091](#decision-0091)).
 3. **거절(403·400·409) 테스트에는 허용 대조 케이스를 짝으로 둡니다.** 예: 타인은 403, 소유자는 200. 테스트가 엉뚱한 이유(토큰 오류·시드 누락)로 거절돼도 통과하는 거짓 통과를 막기 위해서입니다. 대조 케이스는 같은 클래스에 두거나, 같은 시드를 쓰는 다른 테스트가 맡고 있으면 그 테스트 ID를 `@DisplayName`이나 문서에 밝힙니다.
 4. **실패 상황은 내부 빈을 mock하지 않고 만듭니다.** 쓸 수 있는 수단은 두 가지입니다.
    - 실제 DB 제약(컬럼 길이·UNIQUE). 예: `PaymentApplyFailureIntegrationTest`는 PG mock이 101자 `paymentKey`를 돌려줘 `PAYMENT.pg_tid VARCHAR(100)` 저장을 실패시킵니다(MySQL strict 모드 전제라 테스트가 `@@sql_mode`를 먼저 단언합니다).
@@ -2135,7 +2135,7 @@ backend 고유 컨벤션의 상세판은 전부 `backend/CLAUDE.md` 한 파일�
 - **내용 규칙의 오탐**: `ACCESS_DENIED`·`OwnershipValidator`를 담은 파일(약 180개)은 인가와 무관한 수정에도 그 앱의 통합 테스트를 요구합니다. 에러코드 카탈로그에 코드 하나만 추가해도 3앱 전부의 통합 테스트가 필요합니다. 놓치는 쪽을 줄이는 것을 택했습니다.
 - **내용 규칙이 잡지 못하는 인가 변경**: 보안 설정 밖에서 `@PreAuthorize`나 역할 비교로 인가하는 코드는 토큰에 걸리지 않습니다. CI가 사후에 잡습니다.
 - **스탬프는 대상 파일의 blob만 기록합니다.** 테스트한 뒤 대상 밖 파일이 바뀌어도 훅은 통과합니다.
-- **훅 미설정 클론과 `--no-verify`는 로컬에서 막을 수 없습니다.** CI가 push 뒤에 알릴 뿐이며, 차단하려면 PR과 branch protection이 필요합니다. main 직접 커밋 흐름이라 이번 범위에서 제외했습니다.
+- **훅 미설정 클론과 `--no-verify`는 로컬에서 막을 수 없습니다.** CI가 push 뒤에 알릴 뿐이며, 차단하려면 PR과 branch protection이 필요합니다. main 직접 커밋 흐름이라 이번 범위에서 제외했습니다. 이 구멍은 [결정 0101](../docs/workflow/README.md#decision-0101)이 PR과 branch protection으로 메웠습니다.
 - headless 수정 세션(`claude -p`)은 gradlew 승인이 거부돼 `run`을 할 수 없으므로, 그 뒤에는 대화형 세션에서 `run`을 실행해야 커밋됩니다.
 - 같은 트리에서 여러 세션이 동시에 `run`하면 Gradle 프로젝트 잠금 때문에 기다립니다.
 - 스탬프 파일(`.git/integration-stamps`)은 추가만 해서 커집니다. 한 줄이 약 100바이트이며, 지우고 `run`을 다시 실행하면 됩니다.
