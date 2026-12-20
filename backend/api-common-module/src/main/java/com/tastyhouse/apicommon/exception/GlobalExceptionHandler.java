@@ -46,7 +46,11 @@ class GlobalExceptionHandler {
             .map(FieldError::getDefaultMessage)
             .collect(Collectors.joining(" "));
         log.warn("Validation failed: {}", message);
-        return problemDetail(HttpStatus.BAD_REQUEST.value(), null, message);
+        return problemDetail(
+            ApiErrorCode.INVALID_INPUT.getHttpStatusCode(),
+            ApiErrorCode.INVALID_INPUT.getCode(),
+            message.isBlank() ? ApiErrorCode.INVALID_INPUT.getDefaultMessage() : message
+        );
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

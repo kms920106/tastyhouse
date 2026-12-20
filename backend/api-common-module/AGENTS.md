@@ -57,7 +57,7 @@
 
 ### Internal
 - `application-core` (**api**). `PaginationResponse.from(PageResult<T>)`의 공개 시그니처에 `com.tastyhouse.application.shared.port.out.page.PageResult`가 노출되므로 `api`로 둔다.
-  - **표현 계층은 `domain`을 보지 않는다.** 예외 판정은 `com.tastyhouse.application.shared.error.ErrorResponses#resolve`, 표현 계층이 직접 쓰는 에러 상수는 이 모듈의 `com.tastyhouse.apicommon.exception.ApiErrorCode`(`RATE_LIMIT_EXCEEDED`·`ACCESS_DENIED`·`AUTH_REQUIRED`)다. `application-core`는 `domain`을 `implementation`으로만 가지므로 presentation 컴파일 클래스패스에 `domain`이 없다([결정 0025](../AGENTS.md#decision-0025)).
+  - **표현 계층은 `domain`을 보지 않는다.** 예외 판정은 `com.tastyhouse.application.shared.error.ErrorResponses#resolve`, 표현 계층이 직접 쓰는 에러 상수는 이 모듈의 `com.tastyhouse.apicommon.exception.ApiErrorCode`(`RATE_LIMIT_EXCEEDED`·`ACCESS_DENIED`·`AUTH_REQUIRED`·`INVALID_INPUT`)다. `application-core`는 `domain`을 `implementation`으로만 가지므로 presentation 컴파일 클래스패스에 `domain`이 없다([결정 0025](../AGENTS.md#decision-0025)).
   - `domain`이 되돌아오는 회귀는 `src/test/java/com/tastyhouse/apicommon/architecture/LayerRulesTest.java` → `shouldNotDependOnDomain`이 잡는다(이 모듈 전체 ✗ `com.tastyhouse.domain..`).
 - `security-core` (implementation) — `RateLimitAspect`·`ApiCommonRateLimitConfig`가 쓰는 `RateLimitCounterPort`의 소유 모듈. `api`로 노출하지 않는다 — web·admin·ceo는 `security-module`의 `api project(':security-core')`로 이미 이 모듈을 받는다. 부수적으로 compileClasspath에 `jjwt-api`가 security-core를 통해 전이로 실리는데 허용 범위다(`spring-security-core`는 원래 직접 선언돼 있다).
 - **`infrastructure:redis`는 main·test 어느 클래스패스에도 없다.** 방향은 **`infrastructure:redis` → `security-core` ← `api-common-module`** 이다 — redis도 이 모듈을 모르고, 이 모듈도 redis를 모른다([결정 0023](../security-core/AGENTS.md#decision-0023)).
@@ -123,15 +123,16 @@ rate limiting은 domain에 대응 개념이 없는 순수 보안 관심사이므
 
 `RateLimitAspect`·`ApiCommonRateLimitConfig`·`exception/GlobalExceptionHandler`는 package-private이다. 가드는 `@Configuration`·`@Aspect`·`@RestControllerAdvice`의 `public`을 금지한다. **public으로 남는 것**: `ApiResponse`·`PageRequest`·`PaginationResponse`·`RateLimit`·`RateLimitKeyType`·`RateLimitException`·`ProblemDetails` — 3개 api 모듈이 공용 계약으로 import한다. 근거와 전체 범주는 `backend/docs/conventions/code-style.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
 
-### `ApiErrorCode`는 `application`이 아니라 이 모듈이 소유하고, `AUTH_REQUIRED`는 미러다
+### `ApiErrorCode`는 `application`이 아니라 이 모듈이 소유하고, `AUTH_REQUIRED`·`INVALID_INPUT`은 미러다
 
-**대상**: `backend/api-common-module/src/main/java/com/tastyhouse/apicommon/exception/ApiErrorCode.java` → `RATE_LIMIT_EXCEEDED`(429)·`ACCESS_DENIED`(403)·`AUTH_REQUIRED`(401)
+**대상**: `backend/api-common-module/src/main/java/com/tastyhouse/apicommon/exception/ApiErrorCode.java` → `RATE_LIMIT_EXCEEDED`(429)·`ACCESS_DENIED`(403)·`AUTH_REQUIRED`(401)·`INVALID_INPUT`(400)
 
 필터·핸들러가 쓰는 에러 상수는 이 모듈의 `ApiErrorCode` enum이다. wire 계약(status·errorCode·message)은 `application`의 `ErrorCatalogSnapshotTest`가 지킨다([결정 0042](../AGENTS.md#decision-0042)).
 
-- **왜 `application`이 아니라 여기인가**: 429·403·401 응답은 서블릿 필터·`@RestControllerAdvice`가 조립하는 HTTP 표현 계층 계약이고, 어떤 유스케이스도 던지지 않는다. 던지는 가장 안쪽 모듈에 둔다는 분할 규칙에 따라 표현 계층이 소유한다.
+- **왜 `application`이 아니라 여기인가**: 429·403·401 응답과 요청 본문 검증 실패(400) 응답은 서블릿 필터·`@RestControllerAdvice`가 조립하는 HTTP 표현 계층 계약이고, 어떤 유스케이스도 던지지 않는다. 던지는 가장 안쪽 모듈에 둔다는 분할 규칙에 따라 표현 계층이 소유한다.
 - **`ErrorCodeSpec`을 구현하지 않는다**: api 모듈은 `domain`을 볼 수 없다. 대신 `getHttpStatusCode`·`getCode`·`getDefaultMessage` 3개 getter만 같은 이름으로 둔다.
 - **`AUTH_REQUIRED`는 `WebErrorCode.AUTH_REQUIRED`의 미러**다(web-application 서비스가 던지는 쪽과 필터가 조립하는 쪽이 같은 값이어야 한다). 두 값의 일치는 `backend/application-core/src/test/java/com/tastyhouse/application/shared/exception/ErrorCatalogConventionTest.java`#`mirroredCodesStayIdentical`이 보증한다 — 한쪽만 고치지 않는다.
+- **`INVALID_INPUT`은 `ApplicationErrorCode.INVALID_INPUT`의 미러**다. `@Valid` 요청 본문 검증 실패(`MethodArgumentNotValidException`)를 두 전역 핸들러(이 모듈과 `backend/web-api/src/main/java/com/tastyhouse/webapi/exception/GlobalExceptionHandler.java`)가 400 + `errorCode: INVALID_INPUT`으로 조립한다. Command record가 생성자에서 던지는 `ApplicationException(INVALID_INPUT)`과 클라이언트가 보는 code가 같아야 하므로 값을 맞춘다. 표현 계층은 `domain`(`ErrorCodeSpec`)을 볼 수 없어 `ApplicationErrorCode`를 직접 쓰지 못하므로 미러로 둔다. `detail`은 필드별 검증 메시지이고, 필드 메시지가 비면 이 상수의 기본 메시지를 쓴다. 일치 보증은 같은 `mirroredCodesStayIdentical`이다.
 - **대가**: `security-module`이 `JwtAuthenticationEntryPoint`·`JwtAccessDeniedHandler`에서 이 enum을 읽으려고 `api-common-module`을 의존한다(`security-module → api-common-module`). 순환은 없다(`api-common-module → application-core, security-core`).
 - 테스트: `backend/api-common-module/src/test/java/com/tastyhouse/apicommon/architecture/LayerRulesTest.java`의 `.because`가 "필터·핸들러 에러 계약 = `ApiErrorCode`, 예외 판정 = `ErrorResponses`"로 이 구조를 서술한다.
 
@@ -152,7 +153,7 @@ rate limiting은 domain에 대응 개념이 없는 순수 보안 관심사이므
 **대상**: `backend/api-common-module/src/main/java/com/tastyhouse/apicommon/exception/GlobalExceptionHandler.java`
 → 클래스 선언 / `handleUnexpected`
 
-검증 실패 메시지 형식이 다르다 — web-api는 `"필드명: 메시지"`를 `", "`로 join하는 반면 여기서는
+검증 실패 응답의 `errorCode`는 둘 다 `ApiErrorCode.INVALID_INPUT`이고, `detail` 메시지 형식만 다르다 — web-api는 `"필드명: 메시지"`를 `", "`로 join하는 반면 여기서는
 메시지만 공백으로 join한다. 이는 우연한 차이가 아니라 **소비자별 응답 계약 차이**이므로 통합하지 않고
 web-api가 자체 `com.tastyhouse.webapi.exception.GlobalExceptionHandler`를 유지한다.
 

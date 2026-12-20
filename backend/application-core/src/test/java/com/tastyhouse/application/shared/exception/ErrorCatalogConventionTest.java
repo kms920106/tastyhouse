@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class ErrorCatalogConventionTest {
 
-    private static final Set<String> MIRRORED_CODES = Set.of("AUTH_REQUIRED");
+    private static final Set<String> MIRRORED_CODES = Set.of("AUTH_REQUIRED", "INVALID_INPUT");
 
     private static final Set<String> NOT_FOUND_NAME_WITH_NON_404_STATUS = Set.of(
         "SMS_VERIFICATION_CODE_NOT_FOUND",
@@ -61,6 +61,9 @@ class ErrorCatalogConventionTest {
         assertThat(ApiErrorCode.AUTH_REQUIRED.getHttpStatusCode()).isEqualTo(WebErrorCode.AUTH_REQUIRED.getHttpStatusCode());
         assertThat(ApiErrorCode.AUTH_REQUIRED.getCode()).isEqualTo(WebErrorCode.AUTH_REQUIRED.getCode());
         assertThat(ApiErrorCode.AUTH_REQUIRED.getDefaultMessage()).isEqualTo(WebErrorCode.AUTH_REQUIRED.getDefaultMessage());
+        assertThat(ApiErrorCode.INVALID_INPUT.getHttpStatusCode()).isEqualTo(ApplicationErrorCode.INVALID_INPUT.getHttpStatusCode());
+        assertThat(ApiErrorCode.INVALID_INPUT.getCode()).isEqualTo(ApplicationErrorCode.INVALID_INPUT.getCode());
+        assertThat(ApiErrorCode.INVALID_INPUT.getDefaultMessage()).isEqualTo(ApplicationErrorCode.INVALID_INPUT.getDefaultMessage());
 
         Map<String, Long> counts = ENTRIES.stream()
             .filter(entry -> MIRRORED_CODES.contains(entry.code()))
