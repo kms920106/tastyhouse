@@ -428,7 +428,7 @@ cd backend && ./gradlew dependencies --configuration runtimeClasspath
    - **막는 사고**: 이 테스트가 없으면 어떤 잘못이 운영에 나가는가
    - **사용자 피해**: 그 잘못이 고객·점주·운영자에게 무엇을 잃게 하는가
    - **피해 등급**: 돈 > 권한·개인정보 > 데이터 손상 > 개발 생산성 순
-2. **돈·권한·개인정보 경로를 바꾸면 앱 수준 통합 테스트를 함께 추가하거나 갱신합니다.** 대상 경로는 주문 금액 계산·결제 승인·취소·환불·쿠폰·포인트·예약 정원·소유권 검증입니다. 통합 테스트 작성 규칙은 각 앱 `AGENTS.md`의 "앱 수준 통합 테스트" 절에 있습니다. 이 경로의 변경은 `python3 backend/scripts/integration_guard.py run`으로 해당 앱 통합 테스트를 통과시켜야 커밋됩니다(pre-commit 스탬프 검사, push 시 CI 전체 실행). 판정 규칙은 그 스크립트가 소유합니다([결정 0091](#decision-0091)).
+2. **돈·권한·개인정보 경로를 바꾸면 앱 수준 통합 테스트를 함께 추가하거나 갱신합니다.** 대상 경로는 주문 금액 계산·결제 승인·취소·환불·쿠폰·포인트·예약 정원·소유권 검증입니다. 통합 테스트 작성 규칙은 각 앱(web-api·admin-api·ceo-api·batch-module) `AGENTS.md`의 "앱 수준 통합 테스트" 절에 있습니다. batch 잡과 web 결제 승인처럼 서로 다른 앱의 경합은 한 컨텍스트에 함께 띄울 수 없으므로, 각 앱 테스트가 상대 앱의 DB 동작을 JDBC 대역으로 흉내 내 나눠 검증합니다([결정 0099](#decision-0099)). 이 경로의 변경은 `python3 backend/scripts/integration_guard.py run`으로 해당 앱 통합 테스트를 통과시켜야 커밋됩니다(pre-commit 스탬프 검사, push 시 CI 전체 실행). 판정 규칙은 그 스크립트가 소유합니다([결정 0091](#decision-0091)).
 3. **거절(403·400·409) 테스트에는 허용 대조 케이스를 짝으로 둡니다.** 예: 타인은 403, 소유자는 200. 테스트가 엉뚱한 이유(토큰 오류·시드 누락)로 거절돼도 통과하는 거짓 통과를 막기 위해서입니다. 대조 케이스는 같은 클래스에 두거나, 같은 시드를 쓰는 다른 테스트가 맡고 있으면 그 테스트 ID를 `@DisplayName`이나 문서에 밝힙니다.
 4. **실패 상황은 내부 빈을 mock하지 않고 만듭니다.** 쓸 수 있는 수단은 두 가지입니다.
    - 실제 DB 제약(컬럼 길이·UNIQUE). 예: `PaymentApplyFailureIntegrationTest`는 PG mock이 101자 `paymentKey`를 돌려줘 `PAYMENT.pg_tid VARCHAR(100)` 저장을 실패시킵니다(MySQL strict 모드 전제라 테스트가 `@@sql_mode`를 먼저 단언합니다).
@@ -2140,3 +2140,51 @@ backend 고유 컨벤션의 상세판은 전부 `backend/CLAUDE.md` 한 파일�
 - 같은 트리에서 여러 세션이 동시에 `run`하면 Gradle 프로젝트 잠금 때문에 기다립니다.
 - 스탬프 파일(`.git/integration-stamps`)은 추가만 해서 커집니다. 한 줄이 약 100바이트이며, 지우고 `run`을 다시 실행하면 됩니다.
 - CI 첫 실행에서 `build`가 로컬 전용 파일에 기대고 있으면 실패할 수 있습니다. 그때는 범위를 줄이지 않고 원인을 고칩니다.
+
+<a id="decision-0099"></a>
+
+### 0099. batch 앱 수준 통합 테스트를 신설하고 교차 앱 경합은 JDBC 대역으로 분담한다
+
+- 상태: 채택
+- 결정 커밋: (커밋 후 해시 9자리와 날짜 기입)
+- 대체한 결정: —
+
+#### 맥락
+
+[결정 0089](#decision-0089) 규칙 2는 돈·권한 경로를 바꾸면 앱 수준 통합 테스트를 함께 추가하도록 정했지만, batch 앱에는 통합 테스트 기반 자체가 없었습니다. 돈이 오가는 batch 잡 세 개(미결제 주문 자동 취소·PG 미확정 결제 대사·결제 혜택 정산 재처리)는 Mockito 단위 테스트와 어댑터(쿼리) 수준 통합 테스트만 가졌고, "서비스 → 트랜잭션 → 실제 잠금·조건부 UPDATE → 커밋 후 리스너"를 잇는 흐름은 아무도 확인하지 않았습니다. 특히 자동 취소와 결제 승인 시도의 경합은 잠금 순서(결제 → 주문)와 재판정으로 막도록 설계됐지만 실제 DB로 확인한 테스트가 없었습니다([결정 0059](../docs/domain/payment.md#decision-0059)의 결과 절).
+
+자동 취소는 batch 앱(`batch-application`), 결제 승인 오케스트레이션은 web 앱(`web-application`)에 있어 앱 모듈 경계 규칙상 한 테스트 컨텍스트에 둘을 함께 띄울 수 없습니다. batch `ApplicationModuleClasspathTest`는 테스트 클래스패스의 application 모듈 집합이 정확히 `{application-core, batch-application}`인지 확인합니다.
+
+#### 이전 규칙
+
+| 항목 | 이전 |
+|---|---|
+| batch 통합 테스트 | 없음(`integrationTest` 태스크 없음) |
+| `integration_guard.py` | batch 변경은 어떤 통합 테스트 대상도 아님 |
+| CI | 통합 테스트 4종(jpa·web·admin·ceo) |
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| batch 통합 테스트 기반 | 없음 | `batch-module`에 web-api와 같은 모양의 `integrationTest` 태스크·`application-integration.yml`·`integration/support` 기반 신설(MySQL 싱글턴 컨테이너, cron 비활성, 고정 cron 잡 UseCase `@MockBean`) |
+| 자동 취소 vs 승인 경합 | 테스트 없음 | 양쪽 분담: batch 테스트는 실제 배치 코드 + 승인 시도 기록(`PaymentConfirmationService#recordPgAttempt`)의 JDBC 대역(#24), web 테스트는 실제 승인 API + 배치 취소(`AbandonedOrderCancelService#cancelAbandonedOrder`)의 JDBC 대역(#25). `INNODB_TRX` LOCK WAIT 폴링으로 결정적 순서를 만든다 |
+| 대사·정산 재처리 | 단위·어댑터 테스트만 | batch E2E 통합 테스트(#9·#14) |
+| `integration_guard.py` | batch 매핑 없음 | `:batch-module:integrationTest`를 batch 자체·domain·application-core·infrastructure·schema.sql 변경에 매핑. security-core·security-module·api-common-module은 batch 클래스패스에 없어 매핑하지 않는다 |
+| CI | 4종 | `:batch-module:integrationTest` 추가 |
+
+#### 근거
+
+기각한 안 2개입니다.
+
+- **batch 테스트에서 코어 승인 서비스를 직접 호출**: `PaymentConfirmationService#recordPgAttempt(String, PgProvider)`의 `PgProvider` 같은 도메인 타입 때문에 `batch-module`에 `testImplementation project(':domain')`이 필요해집니다. "실행 앱 모듈은 테스트에서도 domain을 컴파일 클래스패스에 두지 않는다"는 관행을 깨고, web의 단계별 트랜잭션 분리(`PaymentConfirmationExecutor`)는 여전히 검증하지 못합니다.
+- **두 앱을 함께 올리는 교차 앱 테스트 모듈 신설**: 운영에 없는 빈 조합(두 앱의 빈이 한 컨텍스트에)이 되어 "운영과 같은 배선"이라는 통합 테스트의 전제가 깨지고, 모듈 지도·가드·CI가 함께 늘어납니다.
+
+분담안은 각 테스트에서 한쪽은 실제 코드가 운영과 같은 배선으로 돌고, 상대 쪽은 DB에 하는 일(잠금 순서·갱신 컬럼)만 흉내 내면 경합의 본질(잠금 대기 후 재판정)을 재현할 수 있습니다.
+
+#### 결과·감수한 손실
+
+- 한 테스트에서 **양쪽 모두** 실제 코드가 도는 경우는 없습니다. 대역이 실제 코드와 갈라지면(예: 승인 경로가 잠금 순서를 바꿈) 대역 테스트는 계속 통과합니다. 그래서 대역이 흉내 내는 원본 메서드를 테스트 `@DisplayName`과 각 앱 `AGENTS.md`의 "앱 수준 통합 테스트" 절에 밝혀 두고, 원본이 바뀌면 대역도 함께 고칩니다.
+- `ContextBootIntegrationTest`는 `integrationTest`에서만 돌아 `./gradlew build`에는 여전히 batch 컨텍스트 기동 검사가 없습니다.
+- 고정 cron 잡(랭킹·등급·검색어·리뷰 블라인드·행정동)의 UseCase를 기반 클래스에서 `@MockBean`으로 바꿨으므로, 그 잡의 통합 테스트를 쓰려면 기반 클래스 방침을 다시 정해야 합니다.
+- batch 결제·주문 경로 변경은 이제 커밋 전에 batch 통합 테스트 통과(스탬프)가 필요하고, domain·application-core·jpa·schema.sql 변경은 통합 테스트 태스크가 하나 더 돕니다.

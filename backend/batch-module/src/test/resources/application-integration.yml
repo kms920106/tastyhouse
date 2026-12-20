@@ -1,0 +1,29 @@
+spring:
+  sql:
+    init:
+      mode: always
+      schema-locations: file:${tastyhouse.schema}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+file:
+  provider: none
+
+order:
+  abandoned-cancel:
+    cron: "-"
+payment:
+  reconcile:
+    cron: "-"
+  settlement-retry:
+    cron: "-"
+product:
+  sold-out-release:
+    cron: "-"
+
+DB_URL: jdbc:mysql://overridden-by-service-connection/integration
+DB_USERNAME: integration
+DB_PASSWORD: integration
+FIREBASE_STORAGE_BUCKET: integration-bucket
+TOSS_SECRET_KEY: test_sk_integration

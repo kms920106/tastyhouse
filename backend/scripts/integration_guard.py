@@ -16,9 +16,10 @@ from pathlib import Path
 WEB = ":web-api:integrationTest"
 ADMIN = ":admin-api:integrationTest"
 CEO = ":ceo-api:integrationTest"
+BATCH = ":batch-module:integrationTest"
 JPA = ":infrastructure:jpa:integrationTest"
 ALL_APPS = frozenset({WEB, ADMIN, CEO})
-TASK_ORDER = [JPA, WEB, ADMIN, CEO]
+TASK_ORDER = [JPA, WEB, ADMIN, CEO, BATCH]
 
 DELETED = "DELETED"
 STAMP_FILE = "integration-stamps"
@@ -40,6 +41,7 @@ PREREQUISITE_PATHS = frozenset({
     "backend/web-api/build.gradle",
     "backend/admin-api/build.gradle",
     "backend/ceo-api/build.gradle",
+    "backend/batch-module/build.gradle",
     "backend/infrastructure/jpa/build.gradle",
 })
 
@@ -47,18 +49,16 @@ TASK_MAPPING = (
     (("backend/web-api/", "backend/web-application/"), frozenset({WEB})),
     (("backend/admin-api/", "backend/admin-application/"), frozenset({ADMIN})),
     (("backend/ceo-api/", "backend/ceo-application/"), frozenset({CEO})),
-    (("backend/infrastructure/tosspayments/", "backend/infrastructure/pg/"), frozenset({WEB, ADMIN})),
-    (("backend/infrastructure/jpa/",), ALL_APPS | {JPA}),
+    (("backend/batch-module/", "backend/batch-application/"), frozenset({BATCH})),
+    (("backend/infrastructure/tosspayments/", "backend/infrastructure/pg/"), frozenset({WEB, ADMIN, BATCH})),
+    (("backend/infrastructure/jpa/",), ALL_APPS | {JPA, BATCH}),
     (
-        (
-            "backend/domain/",
-            "backend/application-core/",
-            "backend/security-core/",
-            "backend/security-module/",
-            "backend/api-common-module/",
-            "backend/infrastructure/",
-        ),
+        ("backend/security-core/", "backend/security-module/", "backend/api-common-module/"),
         ALL_APPS,
+    ),
+    (
+        ("backend/domain/", "backend/application-core/", "backend/infrastructure/"),
+        ALL_APPS | {BATCH},
     ),
 )
 
@@ -83,7 +83,7 @@ def matches_keyword(path, before, after):
 
 def mapped_tasks(path):
     if path == "backend/schema.sql":
-        return ALL_APPS
+        return ALL_APPS | {BATCH}
     for prefixes, tasks in TASK_MAPPING:
         if path.startswith(prefixes):
             return tasks

@@ -70,6 +70,7 @@ com.tastyhouse.application/       ← application 계층 (batch-application + ap
 - 위 두 모듈은 2026-09-26에 옛 `infrastructure:crawling` 한 모듈을 나눈 것이다(근거는 `../infrastructure/admdongkor/AGENTS.md`). **소스 참조는 `batch-application`에 있고**, 두 모듈은 빈 스캔·설정 때문에 유지한다
 - `logging-module` (**runtimeOnly**) — **p6spy를 `exclude`한다**: `logging-module`이 그것을 `api`로 노출하지만 batch는 HTTP 요청이 없어 쓰지 않으므로, 전이 의존을 끊어 datasource 자동 데코레이션(SQL 로그 신규 발생)을 막는다. `runtimeOnly`에 걸린 `exclude`도 동일하게 적용된다(Gradle의 `exclude`는 의존 스코프와 무관하게 동작)
 - **`domain`은 선언하지 않는다** — 이 모듈 소스에 `com.tastyhouse.domain..` 참조가 0건이다. 전이 경로도 없다(`application`이 `domain`을 `api`가 아닌 `implementation`으로 물고 있고, 이 모듈은 `api-common-module`을 의존하지 않는다). web/admin/ceo도 같은 상태다(`api-common-module`이 `api project(':application-core')`이라 전이 경로가 없다). 도메인 타입이 필요해 보이면 선언하지 말고 그 판단을 application으로 옮긴다 — presentation 전체가 domain을 컴파일 클래스패스에 두지 않는 것이 현재 규칙이다
+- Testcontainers(`org.testcontainers:junit-jupiter`·`org.testcontainers:mysql`·`spring-boot-testcontainers`)·`spring-jdbc` (testImplementation) — 아래 "앱 수준 통합 테스트" 절의 MySQL 컨테이너와 JDBC 시드·대역용. `ApplicationModuleClasspathTest`는 `com.tastyhouse.application` 패키지의 출처 모듈만 보므로 이 의존으로 깨지지 않는다
 - `testFixtures(project(':application-core'))` — `ApplicationLayerScanAssertions`(스캔 단정·클래스패스 단정)를 application 모듈과 공유한다. **복제하면 두 벌이 갈라지므로** test fixture로 받는다. 다른 앱의 UseCase·Command는 이 모듈의 클래스패스에 없어 컴파일 에러다.
 
 ### External
@@ -93,7 +94,7 @@ com.tastyhouse.application/       ← application 계층 (batch-application + ap
 
 외부 수집(`BbqModuleConfig`·`AdmdongkorModuleConfig`)은 이 모듈이 실제로 쓰는 의도된 등록이다. **Redis(`RedisModuleConfig`)는 이 모듈에서 등록되지 않는다** — `infrastructure:redis`가 클래스패스에 없다.
 
-> **이 모듈에는 `contextLoads` 테스트가 없다.** web/admin/ceo와 달리 `BatchApplicationTests`가 없어서, 스캔 설정(`ApplicationLayerScanConfig`)이 빠지거나 틀려도 **빌드는 green이고 jar만 조용히 깨진다**(빈을 못 찾아 부팅 실패. 스캔 설정 오기입은 `ApplicationLayerScanConfigTest`가, 다른 앱 모듈 유입은 `ApplicationModuleClasspathTest`가 잡는다). 배선을 건드렸으면 빌드만 믿지 말고 실제로 띄워 `Started BatchApplication` 마커를 확인한다.
+> **`./gradlew build`에는 batch 컨텍스트 기동 검사가 없다.** web/admin/ceo와 달리 `BatchApplicationTests`가 없어서, 스캔 설정(`ApplicationLayerScanConfig`)이 빠지거나 틀려도 **빌드는 green이고 jar만 조용히 깨진다**(빈을 못 찾아 부팅 실패. 스캔 설정 오기입은 `ApplicationLayerScanConfigTest`가, 다른 앱 모듈 유입은 `ApplicationModuleClasspathTest`가 잡는다). 컨텍스트 기동은 `ContextBootIntegrationTest`(B0, 아래 "앱 수준 통합 테스트" 절)가 확인하지만 `integrationTest`에서만 돈다. 배선을 건드렸으면 빌드만 믿지 말고 `:batch-module:integrationTest`를 돌리거나 실제로 띄워 `Started BatchApplication` 마커를 확인한다.
 >
 > ```bash
 > pkill -f 'batch-module-.*\.jar'
@@ -150,6 +151,38 @@ com.tastyhouse.application/       ← application 계층 (batch-application + ap
 과거 이 두 파일에는 `//    @Scheduled(cron = "0 * * * * *") // 1분마다 실행 (테스트용)`이 각각 한 줄씩 주석으로 남아 있었다. **그것은 비활성 상태를 나타내는 정보가 아니라 버려진 테스트용 cron 변형**(1분 주기)이며, 되살릴 대상이 아니다. 운영에서 1분마다 등급 정산·랭킹 집계를 돌리면 안 된다. 챕터 07에서 그 두 줄을 삭제했고, 이 문단이 "삭제된 것이 무엇이었는지"의 기록이다.
 
 `GradeScheduler`의 등급 산정 규칙(리뷰 개수 기준)은 `docs/domain/`의 등급 문서가 소유하며, 이 트리거는 시각만 정한다.
+
+## 앱 수준 통합 테스트
+
+`@Tag("integration")`이 붙은 테스트는 `test`에서 빠지고 `integrationTest` 태스크로만 돈다. Testcontainers MySQL에 `backend/schema.sql`을 올리고 batch 컨텍스트 전체를 띄워 **잡 UseCase → 서비스 → 트랜잭션·잠금 → 실제 DB → 커밋 후 리스너**를 검증한다. 결정은 [결정 0099](../AGENTS.md#decision-0099).
+
+```bash
+cd backend
+DOCKER_HOST=unix://$HOME/.docker/run/docker.sock \
+TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock \
+./gradlew :batch-module:integrationTest
+```
+
+리포 루트의 `python3 backend/scripts/integration_guard.py run`은 Docker 소켓을 자동 감지해 대상 태스크를 돌린다.
+
+| 파일 (`src/test/java/com/tastyhouse/batch/integration/`) | 역할 |
+|---|---|
+| `support/IntegrationTestSupport` | 모든 통합 테스트의 부모(`public abstract`). `@Tag("integration") @SpringBootTest @ActiveProfiles("integration")`. MockMvc 없음(`web-application-type: none` — UseCase 빈을 직접 호출). MySQL 싱글턴 컨테이너만 두고 Redis는 없다(batch는 Redis를 쓰지 않는다). 공통 `@BeforeEach`: `fixtures.cleanUp()` → PG·파일 mock reset → `supports(any())` true. JDBC 헬퍼 `openAppUserConnection()`(대역용)·`openRootConnection()`(`INNODB_TRX` 폴링용, `PROCESS` 권한) |
+| `support/IntegrationFixtures` | `JdbcTemplate` 정리·시드. 시각을 인자로 받는 `insertOrder(..., createdAt)`·`insertPayment(..., createdAt)`·`insertSettlement(..., createdAt)`와 `setOrderBenefits`·`setReconcileSchedule`·`setSettlementRetryNextAt`. 시각은 `LocalDateTime.now()` 기준 상대값으로 넣는다 — 잡 코드가 Clock 빈 없이 JVM 시각을 쓰므로 DB `NOW()`를 쓰지 않는다(컨테이너 시간대가 다를 수 있다). 앱 모듈 테스트 소스끼리 공유할 수단이 없어 web-api 사본에서 필요한 것만 옮겼다 |
+| `support/PgLookupResults` | `lookupPayment` 결과 조립: `approved`(`detail` 채움 → 거래기록 1행)·`notApproved`(`REJECTED`)·`unknown`(`UNKNOWN`). web-api `PgLookupResults`·`PgConfirmResults`와 같은 필드값 |
+| `support/LockWaits` | `awaitLockWait(root, timeout)`: `INNODB_TRX`에 `trx_state = 'LOCK WAIT'`가 생길 때까지 50ms 간격으로 폴링하고 상한을 넘기면 실패. 상대가 내 잠금을 기다리는 중임을 확인한 뒤 다음 단계로 가는 결정적 동시성 테스트용 |
+| `ContextBootIntegrationTest` | B0: 컨텍스트 기동(`ddl-auto: validate`로 엔티티 ↔ `schema.sql` 일치 포함)과 결제·주문 잡 UseCase 빈 4개 |
+| `order/AbandonedOrderCancelRaceIntegrationTest` | 미결제 주문 자동 취소 A1~A5. A1 정상 취소(쿠폰 복원·포인트 환급 1행), A2 승인 시도 표시가 이미 커밋된 주문은 대상 밖, **A3 승인 시도 트랜잭션이 결제 행 잠금을 쥔 사이 배치가 대상을 고르면 잠금 대기 후 재판정에서 건너뜀**(LOCK WAIT 관측 단언), A4 배치 2실행 동시 시 환급 1회(확률적), A5 `FAILED` 결제는 `pg_provider`가 있어도 취소 대상. A3의 **승인 시도 대역**은 `PaymentConfirmationService#recordPgAttempt`를 흉내 낸다: 결제 행 `FOR UPDATE` → 주문 행 `FOR UPDATE` → `pg_provider`·`pg_attempt_token`·`reconcile_attempt_count = 0`·`reconcile_next_at = now + 10분` UPDATE → 커밋. 반증 확인함(재판정의 `pgProvider == null` 조건을 빼면 A3만 실패). 반대 방향(배치가 먼저 잠금을 쥠)은 web-api `PaymentConfirmAbandonedCancelRaceIntegrationTest` W2 |
+| `payment/PaymentReconcileIntegrationTest` | PG 미확정 결제 대사 R1~R7: 승인(결제 `COMPLETED`·주문 `CONFIRMED`·거래기록 1행), 미승인(결제 `FAILED`·주문 불변), 결과 불명(백오프로 재실행 시 조회 누적 1회·`PG_CONFIRM_UNKNOWN` 1회), 금액 불일치(DB 불변·`PG_DB_MISMATCH` 1회), 승인됐는데 주문 `CANCELLED`(결제 `COMPLETED`·주문 `CANCELLED`·`PG_DB_MISMATCH` 1회), 대상 밖 4종(조회 0회), 동시 2실행은 `lookupPayment` `Answer` 안 래치로 첫 실행을 멈춘 채 두 번째를 끝까지 돌려 조회 1회([결정 0064](../../docs/domain/payment.md#decision-0064) 조건부 선점의 E2E). 로그는 `OutputCaptureExtension`으로 마커 개수를 센다 |
+| `payment/PaymentBenefitSettlementRetryIntegrationTest` | 결제 혜택 정산 재처리 S1~S6: 취소 정산(쿠폰 복원·포인트 환급), 현장 적립(`POINT` 행 생성), 실패 후 회복(S3 — `POINT` 행을 빼 `findPointOrThrow` 실패를 실제로 일으키면 리스너 `REQUIRES_NEW` 트랜잭션 전체가 롤백돼 먼저 복원한 쿠폰도 사용 중으로 남고, 백오프 뒤 회복해 최종 시도 횟수 2), 적립 실패 상태에서 취소되면 적립 행 `VOIDED`(S4 — 적립 행 `retry_next_at`을 미래로 둬야 취소 정산만 처리돼 이 경로를 탄다), 대상 밖(S5), 동시 2실행 환급 1행(S6). 리스너는 `@Async`가 아니라 커밋한 스레드에서 동기로 돌므로 잡 메서드가 반환되면 처리도 끝나 있다 |
+
+- **컨테이너는 싱글턴, 컨텍스트는 1개다.** `@MockBean`·프로퍼티는 기반 클래스에서만 선언한다. 하위 클래스에 `@MockBean`·`@DirtiesContext`를 붙이면 컨텍스트가 하나 더 떠 `schema.sql`의 `CREATE TABLE`이 "Table already exists"로 실패한다.
+- **테스트에 `@Transactional`을 붙이지 않는다.** 잡은 건별·단계별로 새 트랜잭션을 커밋하고 정산 리스너는 `AFTER_COMMIT`에 돈다. 테스트가 한 트랜잭션으로 감싸면 커밋이 없어 흐름이 재현되지 않는다.
+- **주기 cron 4종은 `application-integration.yml`에서 `"-"`(Spring 비활성 cron)로 끈다**(`order.abandoned-cancel`·`payment.reconcile`·`payment.settlement-retry`·`product.sold-out-release`). 테스트 도중 배치가 스스로 돌아 시드를 바꾸면 결과가 흔들리기 때문이다. 테스트는 UseCase를 직접 호출해 원하는 시점에만 잡을 돌린다.
+- **기반 클래스의 `@MockBean`은 7개다.** `FileStoragePort`(`file.provider: none`과 함께 Firebase 키 없이 기동), `PgPaymentGatewayPort`(시나리오별 PG 결과 지정), 그리고 프로퍼티로 끌 수 없는 고정 cron 잡 UseCase 5개(`AggregateRanksUseCase`·`SettleMemberGradesUseCase`·`AggregatePopularKeywordsUseCase`·`ExpireBlindedReviewsUseCase`·`SynchronizeAdminDongsUseCase`) — 03:00~04:00·월초 트리거가 테스트 중에 발화해도 결제·주문 테이블에 닿지 않게 하고, `SynchronizeAdminDongsUseCase`는 외부 다운로드를 막는다. 그래서 **이 5개 잡의 실제 서비스 빈은 통합 테스트 컨텍스트에 없다.** 그 잡의 통합 테스트를 쓰려면 이 방침을 다시 정해야 한다.
+- **PG mock 기본 스텁 `supports(any())`는 true다.** Mockito 기본값 false면 대사가 PG 조회를 건너뛰어 가짜 결함이 보인다.
+- **domain 타입을 import할 수 없다**(컴파일 클래스패스에 없음). DB 상태(`jdbc`)·mock 호출 횟수·로그 마커로 단언한다. 코어 `payment.port.out` record는 import할 수 있다.
+- **JDBC 대역 원칙.** 다른 앱(web)의 코드를 이 컨텍스트에 띄울 수 없으므로, 그 앱이 DB에 하는 일을 별도 JDBC 커넥션(autocommit off)으로 흉내 낸다. 대역 SQL은 원본 메서드의 잠금 순서·갱신 컬럼과 1:1로 맞추고 원본 메서드를 `@DisplayName`과 위 표에 밝힌다. **원본이 바뀌면 대역도 함께 고친다** — 갈라져도 대역 테스트는 계속 통과하기 때문이다. 미커밋 대역 커넥션은 `finally`에서 rollback·close한다. 남기면 다음 테스트의 `DELETE FROM PAYMENT`가 잠금 대기에 막힌다.
 
 ## 봉인·가드 목록
 

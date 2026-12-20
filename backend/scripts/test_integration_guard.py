@@ -17,8 +17,10 @@ WEB_PAYMENT = "backend/web-api/src/main/java/com/tastyhouse/webapi/payment/X.jav
 
 WEB = frozenset({guard.WEB})
 CEO = frozenset({guard.CEO})
+BATCH = frozenset({guard.BATCH})
 ALL_APPS = guard.ALL_APPS
-ALL_WITH_JPA = guard.ALL_APPS | {guard.JPA}
+ALL_BATCH = guard.ALL_APPS | {guard.BATCH}
+ALL_WITH_JPA = guard.ALL_APPS | {guard.JPA, guard.BATCH}
 NONE = frozenset()
 
 
@@ -34,7 +36,7 @@ class TasksForTest(unittest.TestCase):
     def test_package_keyword_samples(self):
         self.assert_tasks(WEB_PAYMENT, WEB)
         self.assert_tasks(
-            "backend/application-core/src/main/java/com/tastyhouse/application/coupon/X.java", ALL_APPS
+            "backend/application-core/src/main/java/com/tastyhouse/application/coupon/X.java", ALL_BATCH
         )
         self.assert_tasks(
             "backend/infrastructure/jpa/src/main/java/com/tastyhouse/infrastructure/jpa/point/X.java",
@@ -46,7 +48,7 @@ class TasksForTest(unittest.TestCase):
         )
         self.assert_tasks(
             "backend/infrastructure/tosspayments/src/main/java/com/tastyhouse/infrastructure/tosspayments/X.java",
-            frozenset({guard.WEB, guard.ADMIN}),
+            frozenset({guard.WEB, guard.ADMIN, guard.BATCH}),
         )
 
     def test_unrelated_package_without_token_is_not_target(self):
@@ -66,13 +68,25 @@ class TasksForTest(unittest.TestCase):
     def test_ownership_token_ignored_for_non_java(self):
         self.assert_tasks("backend/web-api/src/main/resources/x.yml", NONE, after="ACCESS_DENIED")
 
-    def test_batch_has_no_integration_task(self):
+    def test_batch_payment_maps_to_batch(self):
         self.assert_tasks(
-            "backend/batch-application/src/main/java/com/tastyhouse/application/payment/X.java", NONE
+            "backend/batch-application/src/main/java/com/tastyhouse/application/payment/X.java", BATCH
         )
 
+    def test_batch_rank_is_not_target(self):
+        self.assert_tasks(
+            "backend/batch-application/src/main/java/com/tastyhouse/application/rank/X.java", NONE
+        )
+
+    def test_batch_integration_assets(self):
+        self.assert_tasks(
+            "backend/batch-module/src/test/java/com/tastyhouse/batch/integration/order/X.java", BATCH
+        )
+        self.assert_tasks("backend/batch-module/src/test/resources/application-integration.yml", BATCH)
+        self.assert_tasks("backend/batch-module/build.gradle", BATCH)
+
     def test_prerequisites(self):
-        self.assert_tasks("backend/schema.sql", ALL_APPS)
+        self.assert_tasks("backend/schema.sql", ALL_BATCH)
         self.assert_tasks("backend/web-api/build.gradle", WEB)
         self.assert_tasks("backend/infrastructure/jpa/build.gradle", ALL_WITH_JPA)
 
@@ -89,6 +103,7 @@ class TasksForTest(unittest.TestCase):
     def test_whole_modules(self):
         self.assert_tasks("backend/security-core/src/main/java/com/tastyhouse/securitycore/Jwt.java", ALL_APPS)
         self.assert_tasks("backend/security-module/build.gradle", ALL_APPS)
+        self.assert_tasks("backend/api-common-module/src/main/java/com/tastyhouse/apicommon/payment/X.java", ALL_APPS)
 
     def test_markdown_is_never_target(self):
         self.assert_tasks("docs/x.md", NONE)
