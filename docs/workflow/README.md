@@ -960,3 +960,4 @@ backend와 frontend 구현을 각각 새 탭에서 `/task-autopilot backend`, `/
 - 필수 체크가 GitHub Actions(app_id 15368)의 job 이름 `integration`에 묶여 있어, 워크플로나 job 이름을 바꾸면 체크가 다시 "Expected" 대기가 됩니다.
 - 변경 감지는 `backend/`와 이 워크플로 파일만 봅니다. `.githooks/`·`.claude/` 변경은 빌드를 트리거하지 않습니다(둘 다 backend 빌드 결과에 영향이 없음).
 - GitHub 저장소 설정(merge 방식, branch protection)은 파일이 아니라 사람이 `gh api`로 바꿉니다. 저장소 안에 그 상태의 기록이 없으므로 이 항목이 기준입니다.
+
