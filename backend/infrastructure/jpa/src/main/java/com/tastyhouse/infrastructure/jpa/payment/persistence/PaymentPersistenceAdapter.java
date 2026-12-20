@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import jakarta.persistence.LockModeType;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.order.vo.OrderId;
@@ -14,6 +15,7 @@ import com.tastyhouse.domain.payment.model.PaymentStatus;
 import com.tastyhouse.domain.payment.vo.PaymentId;
 import com.tastyhouse.application.payment.port.out.write.PaymentLoadPort;
 import com.tastyhouse.application.payment.port.out.write.PaymentSavePort;
+import com.tastyhouse.application.shared.port.out.UniqueConstraintConflictException;
 
 import static com.tastyhouse.infrastructure.jpa.payment.persistence.QPaymentJpaEntity.paymentJpaEntity;
 
@@ -136,6 +138,17 @@ class PaymentPersistenceAdapter implements PaymentLoadPort, PaymentSavePort {
             .orElseThrow(() -> new IllegalStateException("존재하지 않는 결제입니다: " + payment.getId()));
         PaymentMapper.applyChanges(entity, payment);
         return PaymentMapper.toDomain(entity);
+    }
+
+    @Override
+    public Payment saveImmediately(Payment payment) {
+        try {
+            Payment saved = save(payment);
+            paymentJpaRepository.flush();
+            return saved;
+        } catch (DataIntegrityViolationException e) {
+            throw new UniqueConstraintConflictException("결제 주문 유니크 제약 충돌", e);
+        }
     }
 
     @Override

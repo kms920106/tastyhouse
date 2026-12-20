@@ -35,6 +35,7 @@ import com.tastyhouse.application.shared.event.DomainEventPublisher;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
+import com.tastyhouse.application.shared.port.out.UniqueConstraintConflictException;
 
 @Service
 public class PaymentConfirmationService {
@@ -85,7 +86,11 @@ public class PaymentConfirmationService {
             new Amount(order.getFinalAmount()),
             PgOrderId.generate()
         );
-        return paymentSavePort.save(payment).getPaymentId();
+        try {
+            return paymentSavePort.saveImmediately(payment).getPaymentId();
+        } catch (UniqueConstraintConflictException e) {
+            throw new ApplicationException(ApplicationErrorCode.PAYMENT_ALREADY_IN_PROGRESS);
+        }
     }
 
     public PgConfirmationTarget preparePgConfirmation(MemberId memberId, String pgOrderId, int amount) {

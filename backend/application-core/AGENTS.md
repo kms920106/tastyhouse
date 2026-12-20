@@ -1192,6 +1192,15 @@ wither 3개가 빠져 **현재 13개**다 — `MenuReviewWritableItemResult#with
 - **batch 주기 대사가 web 요청 밖에서 남은 미확정 결제를 확정한다.** `batch-application`의 `payment/service/PaymentReconcileSchedulerService`(트리거 `batch-module`의 `PaymentReconcileScheduler`, 기본 10분 주기)가 `PaymentLoadPort#findAllPgAttemptedReconcileDueByStatusCreatedBetween(PENDING, now-7일, now-10분, now, 100)`으로 "PENDING + `pg_provider` 있음 + 다음 대사 시각(`reconcile_next_at`)이 비었거나 지남" 결제를 생성 순으로 고르고, 건마다 먼저 `PaymentReconcileExecutor#claimNextAttemptInNewTx`(트랜잭션)로 **대사 차례를 선점**한다 — `PaymentSavePort#saveReconcileScheduleIfDue`가 "시도 횟수가 방금 읽은 값 그대로 **그리고** 다음 시각이 비었거나 실행 시각 이하"일 때만 횟수를 1 올리고 다음 시각을 `max(실행 시작 시각 + min(10분 × 2^이전 시도 횟수, 24시간) − 1분, 선점 시각 + 2분)`(계산은 `PaymentReconcileBackoffPolicy#nextAttemptAt`)으로 저장한다. 차례 비교(`dueAt`)와 다음 시각의 앞항은 대상 조회와 같은 실행 시작 시각이다 — 선점 순간만 기준으로 삼으면 주기 시작 1분 뒤에 선점한 결제가 다음 실행을 지나쳐 첫 재시도가 20분 뒤가 된다. 뒤항(선점 시각 + 2분)은 한 주기가 길어져 늦게 선점했을 때 저장값이 이미 지난 값이 되어 그 사이 시작한 다른 실행이 처리 중인 결제를 다시 선점하는 것을 막는다(2분의 근거와 타임아웃 결합은 `batch-application/AGENTS.md`의 대사 재시도 일정 항목). 영향 행이 0이면 다른 실행(다른 batch 인스턴스)이 먼저 가져갔거나 web 승인 시도가 일정을 초기화한 것이라 PG에 묻지 않고 넘어간다 — 그래서 batch를 여러 대 띄워도 같은 결제를 두 번 조회·반영하지 않고(`failPgConfirmation`이 원장을 상태 확인 전에 쓰므로 중복 처리는 곧 원장 중복이다), 횟수 갱신도 유실되지 않는다. 선점이 예외면 ERROR를 남기고 그 결제를 건너뛰며, **3건 연속** 예외면 DB 장애로 보고 남은 대상을 건드리지 않은 채 주기를 중단한다(다음 시각이 바뀌지 않아 다음 주기에 다시 고른다). 선점한 결제만 `PgPaymentGatewayPort#lookupPayment`(트랜잭션 밖)로 PG에 묻는다([결정 0064](../../docs/domain/payment.md#decision-0064)). 조회 `APPROVED`면 `PaymentReconcileExecutor#reconcileApprovedInNewTx`(→ `reconcileApproved`, 트랜잭션), `NOT_APPROVED`면 `#failUnapprovedInNewTx`(→ 조회 결과로 `failPgConfirmation`, FAILED), `UNKNOWN`이면 건드리지 않고 `PG_CONFIRM_UNKNOWN` WARN(`attempt=` 시도 횟수 포함)만 남겨 다음 차례로 넘긴다. `APPROVED` 반영이 예외면 `PG_DB_MISMATCH` ERROR다(PG는 승인, DB는 미반영). 확정하지 못한 결제(조회 예외·`UNKNOWN`·`AMOUNT_MISMATCH`·반영 예외)의 이번 시도가 **7일 창 안의 마지막 시도**면(`nextAttemptAt + 10분`이 `createdAt + 7일`을 넘음 — 기본 cron 주기 10분이고 다음 실행이 밀리지 않는다는 전제라, 앞 주기가 길어지거나 주기가 중단되면 신호 없이 빠지는 결제가 생길 수 있다) `PG_RECONCILE_MANUAL_REQUIRED` ERROR를 남긴다. 다음 주기부터 대상에서 빠져 수동 대사로만 풀리기 때문이다. 판정에 `+ 10분` 여유를 두어 다음 실행이 조금 밀려도 놓치지 않는 대신, 창 끝 직전에는 연속한 두 실행이 모두 마지막으로 판정돼 **최대 2건**이 남을 수 있다(누락보다 중복을 택했다). 건별 예외는 격리하고 결과별 건수(선점 실패·다른 실행이 처리·수동 대사 필요 포함)를 INFO로 남기며, 대상이 0건이면 DEBUG만 남긴다. 대상 창은 결제 **생성 시각**(`created_at`) 기준 반개구간 `[now-7일, now-10분)`이다. 생성 후 10분 미만은 web 요청 안의 즉시 조회와 겹치지 않게 제외하고, 7일을 넘긴 건은 수동 대사 대상이다. `pg_provider`가 비어 있는 PENDING(결제창을 닫고 떠난 결제)은 PG를 부른 적이 없으므로 건드리지 않는다. 조회 순서는 `created_at`(같으면 `id`) 오름차순이지만, 한 번 시도한 결제는 다음 차례까지 대상에서 빠지므로 결과를 확정하지 못하는 결제가 100건 슬롯을 계속 차지하지 않는다. 같은 이유로 `AMOUNT_MISMATCH`의 `PG_DB_MISMATCH` ERROR도 7일 동안 약 14회로 줄어든다. web 승인 시도(`PaymentConfirmationService#recordPgAttempt`)는 같은 트랜잭션에서 `PaymentSavePort#saveReconcileSchedule(paymentId, 0, 지금+10분)`으로 일정을 초기화한다 — 재승인한 결제가 이전 백오프에 묶여 하루씩 기다리지 않게 하고, 잠금 밖에서 진행 중인 web PG 호출과 batch 조회가 겹치지 않게 10분을 둔다([결정 0062](../../docs/domain/payment.md#decision-0062)).
 - 결정 경위: [결정 0059](../../docs/domain/payment.md#decision-0059)(잠금), [결정 0060](../../docs/domain/payment.md#decision-0060)(결과 불명·조회 대사), [결정 0061](../../docs/domain/payment.md#decision-0061)(PG 포트 코어 이동·batch 주기 대사), [결정 0065](../../docs/domain/payment.md#decision-0065)(취소 조회 복구), [결정 0092](../../docs/domain/payment.md#decision-0092)(취소 포트 예외도 조회).
 
+### 결제 개시의 유니크 충돌은 재시도하지 않고 `PAYMENT_ALREADY_IN_PROGRESS`로 번역한다
+
+**대상**: `backend/application-core/src/main/java/com/tastyhouse/application/payment/service/PaymentConfirmationService.java` → `open`, 포트 `backend/application-core/src/main/java/com/tastyhouse/application/payment/port/out/write/PaymentSavePort.java` → `saveImmediately`, 구현 `backend/infrastructure/jpa/src/main/java/com/tastyhouse/infrastructure/jpa/payment/persistence/PaymentPersistenceAdapter.java` → `saveImmediately`
+
+- `existsByOrderId`는 잠금 없는 조회라 동시 요청 둘 다 통과할 수 있다. 진 요청은 `PAYMENT.order_id` UNIQUE에 걸리고, `saveImmediately`가 flush로 그 충돌을 메서드 안에서 드러내 `UniqueConstraintConflictException`으로 번역한다.
+- `open`은 이 예외를 **재시도 없이** `ApplicationException(PAYMENT_ALREADY_IN_PROGRESS)`로 바꾼다. 충돌은 "이 주문에 결제가 이미 있다"는 확정 사실이라 다시 시도해도 같은 UNIQUE에 걸린다 — 예약 정원처럼 결과가 달라질 수 있는 경합과 다르다. 순차 중복(`existsByOrderId` true)과 같은 코드·상태(409)를 던져 두 경로의 응답을 하나로 모은다.
+- 원인 예외는 싣지 않는다. JPA 예외로 트랜잭션은 rollback-only가 되지만 런타임 예외를 다시 던지므로 `PaymentCreateService`의 `@Transactional`이 그대로 롤백하고 `UnexpectedRollbackException`은 생기지 않는다.
+- 결정 경위: [결정 0096](../../docs/domain/payment.md#decision-0096).
+
 ### 도메인 서비스를 둘 모듈은 소비 앱 집합으로 정한다 — 공유 커널 단방향
 
 **대상**: 코어·앱 모듈의 `<ctx>/service/` 도메인 서비스(예: `web-application`의 `emailverification/service/MailVerificationService`, 코어의 `payment/service/PaymentCancellationService`·`PaymentConfirmationService`·`shop/service/ShopLifecycleService`) · `backend/application-core/src/test/java/com/tastyhouse/application/architecture/LayerRulesTest.java` → `coreBeansShouldOnlyDependOnCoreVisibleTypes`
@@ -1735,7 +1744,7 @@ application 모듈의 어떤 클래스도 `@ComponentScan`(직접·메타)이나
 
 **`ErrorCatalogConventionTest`가 검사하는 것과 봉인 집합** — 전역 code 유일성(미러 2건: `AUTH_REQUIRED`=`WebErrorCode`, `INVALID_INPUT`=`ApplicationErrorCode` — 표현 계층이 같은 code를 내야 할 때 `backend/docs/conventions/errors.md`의 `ApiErrorCode` 규칙대로 `MIRRORED_CODES`에 등재한다. 아래 "봉인 집합에 새 항목을 추가하지 않는다"는 위반을 통과시키는 봉인에 대한 것이고 미러 등재는 해당하지 않는다), `name == code`(봉인: `*_VERIFICATION_CODE_*` 6건 — `SMS_`/`MAIL_` × `NOT_FOUND`·`EXPIRED`·`MISMATCH`), `*_NOT_FOUND → 404`(봉인 4건: `SMS_VERIFICATION_CODE_NOT_FOUND`·`MAIL_VERIFICATION_CODE_NOT_FOUND`·`REFERRAL_REFERRER_NOT_FOUND`·`FOLLOW_NOT_FOUND`), HTTP 상태 400~599, 메시지 비공백, 계층 계약(각 enum이 자기 계층 예외로만 던져지는 구조). 봉인 사유는 프론트가 분기하는 wire 계약이라 지금 고치면 클라이언트가 깨지는 것이다 — `backend/domain/AGENTS.md`의 같은 이름 봉인 항목 참고. **봉인 집합에 새 항목을 추가하지 않는다.** 노후 감지 짝 테스트(`whitelistIsNotStale`)가 고쳐진 봉인을 알려준다.
 
-**`ErrorCatalogSnapshotTest`** — 7개 카탈로그의 `(code, status, message)` 합집합이 스냅샷 `error-catalog-before.tsv`(453행)에서 삭제한 23개를 뺀 **430건**과 같음을 단정한다. 분할이 wire 계약을 바꾸지 않았다는 증거다. **스냅샷 파일을 갱신해 테스트를 맞추지 않는다** — 기존 코드의 코드·상태·메시지를 바꾸면 이 테스트가 실패해야 정상이다. 의도한 wire 변경이라면 그 사실을 문서에 먼저 적는다. **신규 에러코드는 additive라 wire 계약을 깨지 않으므로** 다음 절차로 추가한다 — (1) 소유 카탈로그 enum에 상수 추가, (2) tsv에 `NAME\tstatus\tCODE\tmessage` 한 행 추가, (3) `hasSize`를 1 올림, (4) `backend/docs/conventions/errors.md`의 "예외·에러코드 소유 규칙" 절과 이 문서 위 표의 개수 표기를 함께 갱신. ([결정 0056](#decision-0056)) `application`의 build.gradle에 `testImplementation project(':api-common-module')`가 추가됐다(`ApiErrorCode`를 검사하기 위함).
+**`ErrorCatalogSnapshotTest`** — 7개 카탈로그의 `(code, status, message)` 합집합이 스냅샷 `error-catalog-before.tsv`(453행)에서 삭제한 23개를 뺀 **430건**과 같음을 단정한다. 분할이 wire 계약을 바꾸지 않았다는 증거다. **스냅샷 파일을 갱신해 테스트를 맞추지 않는다** — 기존 코드의 코드·상태·메시지를 바꾸면 이 테스트가 실패해야 정상이다. 의도한 wire 변경이라면 그 사실을 문서에 먼저 적는다. **기존 코드의 상태·메시지를 의도적으로 바꿀 때는** 다음 순서를 지킨다 — (1) 그 코드를 쓰는 도메인 소유 문서에 결정 경위 작성, (2) 카탈로그 enum 수정, (3) tsv 해당 행 수정(행 수 불변이면 `hasSize` 유지), (4) 프론트 3앱(`frontend/{web,admin,ceo}`)의 code/status 분기 grep 결과를 그 결정에 기록. 스냅샷은 "분할 전 + 승인된 wire 변경을 반영한 wire 계약 기준선"이다([결정 0097](#decision-0097), 첫 사례 [결정 0096](../../docs/domain/payment.md#decision-0096)). **신규 에러코드는 additive라 wire 계약을 깨지 않으므로** 다음 절차로 추가한다 — (1) 소유 카탈로그 enum에 상수 추가, (2) tsv에 `NAME\tstatus\tCODE\tmessage` 한 행 추가, (3) `hasSize`를 1 올림, (4) `backend/docs/conventions/errors.md`의 "예외·에러코드 소유 규칙" 절과 이 문서 위 표의 개수 표기를 함께 갱신. ([결정 0056](#decision-0056)) `application`의 build.gradle에 `testImplementation project(':api-common-module')`가 추가됐다(`ApiErrorCode`를 검사하기 위함).
 
 ### 03a로 domain에서 옮겨 온 설계 근거 (도메인 서비스)
 
@@ -2589,3 +2598,39 @@ write 포트 예시는 분리 전 단일 포트 하나였습니다. 분리 후 �
 
 - 의도한 삭제인지는 리뷰가 판단합니다. 하한을 내리는 diff에는 삭제한 유스케이스 목록이 함께 있어야 합니다.
 - 하한 수치가 `backend/docs/conventions/modules.md`·`backend/docs/conventions/ports-cqrs.md`와 `backend/application-core/AGENTS.md`에 여러 번 적혀 있어 함께 고쳐야 합니다.
+
+<a id="decision-0097"></a>
+
+### 0097. 기존 에러코드의 wire 계약(상태·메시지)을 의도적으로 바꾸는 절차
+
+- 상태: 채택
+- 결정 커밋: 커밋 전 (2026-12-20)
+- 대체한 결정: —
+
+#### 맥락
+
+`ErrorCatalogSnapshotTest`는 7개 카탈로그의 `(name, status, code, message)` 집합을 `error-catalog-before.tsv`와 전수 비교해 wire 계약을 지킨다. "스냅샷을 갱신해 테스트를 맞추지 않는다, 의도한 wire 변경이면 문서에 먼저 적는다"는 규칙은 있었지만 절차가 없었고, [결정 0056](#decision-0056)은 신규 코드 추가(additive)만 다뤘다. tsv 이력에서 기존 행을 바꾼 적이 없었는데, [결정 0096](../../docs/domain/payment.md#decision-0096)이 `PAYMENT_ALREADY_IN_PROGRESS`의 상태를 400 → 409로 바꾸는 첫 사례가 됐다.
+
+#### 이전 규칙
+
+- 기존 코드의 코드·상태·메시지 변경: "문서에 먼저 적는다"만 있고 어느 문서에 무엇을 어떤 순서로 적는지 없음.
+- 스냅샷의 정의: "분할 전 `ErrorCode`에서 삭제분만 뺀 집합"(테스트 `@DisplayName`도 같은 문구).
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| 기존 코드의 상태·메시지 변경 절차 | 없음 | (1) 그 코드를 쓰는 도메인 소유 문서(`docs/domain/{도메인}.md` 등)에 결정 경위 작성, (2) 카탈로그 enum 수정, (3) tsv 해당 행 수정(행 수 불변이면 `hasSize` 유지), (4) 프론트 3앱의 code/status 분기 grep 결과를 그 결정에 기록 |
+| 스냅샷의 정의 | 분할 전 `ErrorCode` − 삭제분 | **wire 계약 기준선** = 분할 전 + 승인된 wire 변경(결정 경위가 있는 것)을 반영한 집합 − 삭제분 |
+| `ErrorCatalogSnapshotTest` 표시 이름 | "…분할 전 ErrorCode에서 삭제분만 뺀 집합과 같다" | "…wire 계약 기준선에서 삭제분만 뺀 집합과 같다" |
+
+- code(`errorCode` 문자열) 자체의 이름 변경은 이 절차 대상이 아니다 — 프론트 분기 키가 바뀌므로 신규 코드 추가 + 기존 코드 폐기로 다룬다.
+
+#### 근거
+
+- 결정 경위가 tsv 수정보다 먼저 있어야 "테스트를 맞추려고 스냅샷을 고친 것"과 "승인된 wire 변경"이 구분된다. 리뷰어는 tsv diff 옆에 결정 링크가 있는지만 보면 된다.
+- 결정을 도메인 문서에 두는 이유는 상태 변경의 이유가 에러 카탈로그가 아니라 그 도메인의 동작(이번엔 결제 생성 동시성)에 있기 때문이다. 이 문서에는 절차만 둔다.
+
+#### 결과·감수한 손실
+
+- 스냅샷 파일명 `error-catalog-before.tsv`의 "before"는 이제 "분할 전"이 아니라 "기준선"을 뜻한다. 파일명을 바꾸면 이력 추적과 다른 문서의 경로 참조가 깨져 유지했다.

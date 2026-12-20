@@ -54,7 +54,7 @@
 
 사용자가 주문을 만들고 결제 화면으로 넘어오면 결제 시작을 요청한다. 서비스는 순서대로 확인한다.
 
-먼저 그 주문이 정말 이 사용자의 것인지 본다. 다음으로 주문이 아직 결제 대기 상태인지 본다 — 이미 확정되거나 취소된 주문에는 결제를 시작할 수 없다. 마지막으로 그 주문에 이미 결제가 있는지 본다. 모두 통과하면 결제가 **결제 대기 상태**로 만들어지고, **금액이 주문의 최종 결제액으로 고정**된다. 이 시점에는 아직 돈이 오가지 않는다.
+먼저 그 주문이 정말 이 사용자의 것인지 본다. 다음으로 주문이 아직 결제 대기 상태인지 본다 — 이미 확정되거나 취소된 주문에는 결제를 시작할 수 없다. 마지막으로 그 주문에 이미 결제가 있는지 본다. 같은 주문에 결제 시작이 동시에 두 번 들어와 둘 다 이 확인을 통과해도, 주문당 결제 1건을 강제하는 DB 제약 때문에 결제는 한 건만 생기고 진 요청은 순차로 다시 요청했을 때와 똑같이 "이미 결제가 진행 중"(409)으로 거절된다([결정 0096](#decision-0096)). 모두 통과하면 결제가 **결제 대기 상태**로 만들어지고, **금액이 주문의 최종 결제액으로 고정**된다. 이 시점에는 아직 돈이 오가지 않는다.
 
 ### 온라인 카드 결제 (토스페이먼츠)
 
@@ -345,7 +345,7 @@
 |---|---|
 | 자기 주문에만 결제를 시작할 수 있다 | 접근 권한 없음으로 거절된다 |
 | 주문이 결제 대기 상태여야 한다 | "결제할 수 없는 주문 상태"로 거절된다 |
-| 한 주문에 결제는 한 건만 만들 수 있다 | "이미 결제가 진행 중"으로 거절된다 |
+| 한 주문에 결제는 한 건만 만들 수 있다(동시에 들어와도 한 건만 생긴다) | "이미 결제가 진행 중"(409)으로 거절된다 |
 | 결제 금액은 주문의 최종 결제액으로 고정된다 | 사용자가 금액을 정할 수 없다 |
 
 ### 온라인 카드 결제 승인
@@ -1235,3 +1235,57 @@ API 계약(경로·요청·응답·에러코드)은 바뀌지 않는다.
 - 연타한 사용자의 두 번째 클릭이 409 "확인 중"을 보는 빈도가 늘어난다. web 확인 화면 흐름은 첫 요청을 기준으로 하므로 영향은 작다.
 - 리스 시각 비교에 앱 서버 시계를 쓴다. 여러 인스턴스 사이의 시계 차이만큼 리스가 짧아지거나 길어진다(batch 대사 선점과 같은 전제).
 - `PAYMENT` 테이블에 컬럼이 추가되므로 DDL을 적용하지 않으면 4개 앱이 `ddl-auto: validate`로 기동하지 못한다.
+
+<a id="decision-0096"></a>
+
+### 0096. 결제 생성 동시 중복은 409 `PAYMENT_ALREADY_IN_PROGRESS`로 통일한다
+
+- 상태: 채택
+- 결정 커밋: 커밋 전 (2026-12-20)
+- 대체한 결정: —
+
+#### 맥락
+
+결제 시작(`POST /api/payments/v1` → `PaymentCreateService#createPayment` → `PaymentConfirmationService#open`)은 `PaymentLoadPort#existsByOrderId`로 "이미 결제가 있는지"를 잠금 없이 조회한 뒤 `PAYMENT` 행을 INSERT한다. MySQL REPEATABLE READ에서는 다른 트랜잭션의 미커밋 INSERT가 보이지 않으므로, 같은 주문에 두 요청이 겹치면(결제 버튼 더블 클릭, 네트워크 재시도, 두 탭) 둘 다 조회를 통과한다. 뒤의 INSERT는 앞 INSERT의 UNIQUE 키 잠금을 기다리다 `PAYMENT.order_id` UNIQUE 위반(MySQL 1062)으로 실패하고, Spring `DataIntegrityViolationException`이 `GlobalExceptionHandler`까지 번역 없이 올라가 **500 "서버 오류가 발생했습니다."** + ERROR 로그가 됐다. 데이터는 UNIQUE 덕분에 결제 1건으로 안전했지만, 클라이언트 중복을 서버 장애로 보고했고 같은 상황이 순차면 400·동시면 500으로 갈렸다.
+
+#### 이전 규칙
+
+| 상황 | 응답 |
+|---|---|
+| 순차 중복(`existsByOrderId` true) | 400 `PAYMENT_ALREADY_IN_PROGRESS` |
+| 동시 중복(조회 통과 후 INSERT UNIQUE 충돌) | 500, `errorCode` 없음 |
+
+#### 결정
+
+UNIQUE 충돌을 `PAYMENT_ALREADY_IN_PROGRESS`로 번역하고, 그 코드의 HTTP 상태를 409로 바꾼다(선택지 C).
+
+| 항목 | before | after |
+|---|---|---|
+| 순차 중복 | 400 `PAYMENT_ALREADY_IN_PROGRESS` | **409** `PAYMENT_ALREADY_IN_PROGRESS`(code·메시지 동일) |
+| 동시 중복 | 500, detail "서버 오류가 발생했습니다." | **409** `PAYMENT_ALREADY_IN_PROGRESS`, detail "이미 결제가 진행 중인 주문입니다." |
+| 로그 | ERROR "Unexpected error occurred" + Hibernate `SqlExceptionHelper`의 WARN `SQL Error: 1062`·ERROR `Duplicate entry` | WARN `BusinessException [PAYMENT_ALREADY_IN_PROGRESS]` 1줄. Hibernate의 2줄은 `application-jpa.yml`이 `org.hibernate.engine.jdbc.spi.SqlExceptionHelper`를 OFF로 둬 남지 않는다 |
+| 저장 포트 | `PaymentSavePort#save`만 | `PaymentSavePort#saveImmediately` 추가 — 저장 후 `paymentJpaRepository.flush()`로 충돌을 메서드 안에서 노출하고, `PaymentPersistenceAdapter`가 `DataIntegrityViolationException`을 `UniqueConstraintConflictException`으로 번역 |
+| 서비스 | 번역 없음 | `PaymentConfirmationService#open`이 `UniqueConstraintConflictException`을 재시도 없이 `ApplicationException(PAYMENT_ALREADY_IN_PROGRESS)`로 번역 |
+
+- 재시도하지 않는 이유: 충돌은 "이 주문에 결제가 이미 있다"는 확정 사실이라 다시 시도해도 같은 UNIQUE에 걸린다. 재시도는 결과가 달라질 수 있는 경합(예약 정원)에만 한다(`backend/docs/conventions/persistence.md`의 "경합 예외 판별").
+- 상태 변경은 기존 에러코드의 wire 계약 변경이라 [결정 0097](../../backend/application-core/AGENTS.md#decision-0097)의 절차를 따랐다. 프론트 3앱(`frontend/{web,admin,ceo}`)에 `PAYMENT_ALREADY_IN_PROGRESS` 참조 0건이고, web 결제 화면(`ShopOrderCheckoutContentClient.tsx`)은 실패 메시지를 토스트로만 보여 주므로 화면 변경은 없다.
+- 로그 억제: Hibernate `SqlExceptionHelper#logExceptions`는 JDBC 예외를 Spring 예외로 번역하기 **전에** SQL 상태(WARN)와 드라이버 메시지(ERROR)를 직접 기록하므로, 어댑터의 catch만으로는 `Duplicate entry` ERROR를 막지 못한다. 그래서 `backend/infrastructure/jpa/src/main/resources/application-jpa.yml`의 `logging.level`에서 이 로거를 OFF로 둔다.
+- 종단 간 가드: `backend/web-api/src/test/java/com/tastyhouse/webapi/integration/payment/PaymentCreateConcurrencyIntegrationTest.java`(N0 순차, N1 미커밋 INSERT로 결정적 경합 재현, N2 실제 동시 요청). N1·N2는 로그에 WARN `BusinessException [PAYMENT_ALREADY_IN_PROGRESS]`가 남고 `Duplicate entry`·`SqlExceptionHelper`·`Unexpected error occurred`가 없음도 단언한다.
+
+#### 근거
+
+| 기준 | A. 현행(500) | B. 번역 + 400 | **C. 번역 + 409(채택)** | D. 기존 결제 반환(200) |
+|---|---|---|---|---|
+| 응답 의미 | 클라이언트 중복을 서버 장애로 보고 | 통일되지만 "충돌"이 400 | 통일, 저장소의 "이미 진행 중" 계열(`COUPON_ALREADY_ISSUED`·`PAYMENT_CANCEL_UNCONFIRMED`)과 같은 409 | 에러 없음, 순차 경로도 바꿔야 통일 |
+| 구현 비용 | 0 | 어댑터·서비스 catch | B + 상태 1줄 + tsv 1줄 | rollback-only 트랜잭션 밖 재조회(구조 변경) + 결제 수단이 다른 두 요청 합치기 규칙 |
+
+- **A를 택하지 않은 이유**: 데이터는 안전하지만 장애 감시를 거짓 ERROR로 오염시키고 순차(400)와 응답이 갈린다.
+- **B를 택하지 않은 이유**: 이미 존재하는 자원과의 충돌을 400으로 두면 다른 "이미 진행 중" 코드(409)와 어긋난다.
+- **D를 택하지 않은 이유**: JPA 저장 예외로 rollback-only가 된 트랜잭션 밖에서 재조회해야 해 `PaymentCreateService`의 트랜잭션 구조를 바꿔야 하고, 결제 수단이 다른 두 요청의 처리 규칙이 새로 필요하다. 결제 생성은 PG 호출 전 단계라 재시도 비용이 낮아 이득이 비용보다 작다.
+
+#### 결과·감수한 손실
+
+- 경합에서 진 요청은 여전히 에러(409)를 본다. 사용자가 다시 시도하거나 주문별 결제 조회로 이어가야 한다.
+- 순차 중복의 상태가 400 → 409로 바뀐다. 저장소 밖 클라이언트(앱 등)가 이 상태로 분기하는지는 확인하지 못했다.
+- `DataIntegrityViolationException`은 UNIQUE 외 제약(NOT NULL·길이) 위반도 포함하고, `saveImmediately`의 flush는 영속성 컨텍스트 전체에 적용된다. 지금 `open`은 서버가 만든 값만 넣고 다른 엔티티를 변경하지 않아 해당이 없지만, 그런 위반이 생기면 409로 잘못 보고된다(예약 어댑터 선례와 같은 범위). 좁히려면 원인 체인의 MySQL 에러코드 1062 확인이 필요하다.
+- `SqlExceptionHelper` OFF는 4앱 전체의 모든 SQL 오류와 SQL 경고에 적용된다. 번역되지 않은 SQL 오류는 web·admin·ceo에서는 `GlobalExceptionHandler`(web-api·api-common-module)가, batch에서는 스케줄러·Executor의 `catch (Exception e) { log.error(..., e); }`가 원인 예외 체인(드라이버 메시지·SQLState 포함)을 스택 트레이스로 남기므로 정보는 남는다. 잃는 것은 **예외 객체를 로그에 넘기지 않는 경로**(로그 없이 삼키거나 `e.getMessage()`만 남기는 catch)의 SQLState·벤더 코드다 — 그런 catch를 새로 만들면 예외 객체를 함께 로그에 남겨야 한다. 예약 정원 경합(`ReservationSlotPersistenceAdapter#saveImmediately`)의 `Duplicate entry` ERROR도 함께 사라진다.

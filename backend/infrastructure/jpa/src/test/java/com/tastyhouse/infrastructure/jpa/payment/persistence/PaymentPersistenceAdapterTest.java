@@ -12,15 +12,24 @@ import jakarta.persistence.LockModeType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.tastyhouse.domain.order.vo.OrderId;
+import com.tastyhouse.domain.payment.model.Payment;
+import com.tastyhouse.domain.payment.model.PaymentMethod;
 import com.tastyhouse.domain.payment.model.PaymentStatus;
+import com.tastyhouse.domain.payment.vo.Amount;
 import com.tastyhouse.domain.payment.vo.PaymentId;
+import com.tastyhouse.domain.payment.vo.PgOrderId;
+import com.tastyhouse.application.shared.port.out.UniqueConstraintConflictException;
 
 import static com.tastyhouse.infrastructure.jpa.payment.persistence.QPaymentJpaEntity.paymentJpaEntity;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -242,5 +251,60 @@ class PaymentPersistenceAdapterTest {
         verify(update).setNull(paymentJpaEntity.pgAttemptToken);
         verify(update).where(paymentJpaEntity.id.eq(200L), paymentJpaEntity.pgAttemptToken.eq("token-1"));
         verify(update).execute();
+    }
+
+    @Test
+    @DisplayName("신규 결제 즉시 저장은 save 다음 flush를 이 순서로 불러 충돌을 메서드 안에서 드러낸다")
+    void saveImmediatelyFlushesAfterSave() {
+        when(paymentJpaRepository.save(any(PaymentJpaEntity.class))).thenAnswer(invocation -> {
+            PaymentJpaEntity entity = invocation.getArgument(0);
+            ReflectionTestUtils.setField(entity, "id", 300L);
+            return entity;
+        });
+
+        Payment saved = adapter.saveImmediately(newPayment());
+
+        assertThat(saved.getId()).isEqualTo(300L);
+        var ordered = inOrder(paymentJpaRepository);
+        ordered.verify(paymentJpaRepository).save(any(PaymentJpaEntity.class));
+        ordered.verify(paymentJpaRepository).flush();
+    }
+
+    @Test
+    @DisplayName("즉시 저장의 flush가 무결성 위반을 던지면 원인을 보존한 UniqueConstraintConflictException으로 번역한다")
+    void saveImmediatelyTranslatesIntegrityViolation() {
+        when(paymentJpaRepository.save(any(PaymentJpaEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        DataIntegrityViolationException cause = new DataIntegrityViolationException("Duplicate entry for key 'PAYMENT.order_id'");
+        doThrow(cause).when(paymentJpaRepository).flush();
+
+        assertThatThrownBy(() -> adapter.saveImmediately(newPayment()))
+            .isInstanceOf(UniqueConstraintConflictException.class)
+            .hasCause(cause);
+    }
+
+    @Test
+    @DisplayName("즉시 저장의 save가 무결성 위반을 던져도 UniqueConstraintConflictException으로 번역한다")
+    void saveImmediatelyTranslatesIntegrityViolationOnSave() {
+        DataIntegrityViolationException cause = new DataIntegrityViolationException("Duplicate entry for key 'PAYMENT.order_id'");
+        when(paymentJpaRepository.save(any(PaymentJpaEntity.class))).thenThrow(cause);
+
+        assertThatThrownBy(() -> adapter.saveImmediately(newPayment()))
+            .isInstanceOf(UniqueConstraintConflictException.class)
+            .hasCause(cause);
+        verify(paymentJpaRepository, never()).flush();
+    }
+
+    @Test
+    @DisplayName("일반 save는 flush를 부르지 않는다")
+    void saveDoesNotFlush() {
+        when(paymentJpaRepository.save(any(PaymentJpaEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        adapter.save(newPayment());
+
+        verify(paymentJpaRepository, never()).flush();
+    }
+
+    private static Payment newPayment() {
+        return Payment.create(OrderId.of(100L), PaymentMethod.CREDIT_CARD, new Amount(10000), PgOrderId.generate());
     }
 }

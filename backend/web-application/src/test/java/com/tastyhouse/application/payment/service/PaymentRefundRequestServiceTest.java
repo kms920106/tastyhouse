@@ -334,6 +334,11 @@ class PaymentRefundRequestServiceTest {
         }
 
         @Override
+        public Payment saveImmediately(Payment payment) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public void saveReconcileSchedule(PaymentId paymentId, int attemptCount, LocalDateTime nextAttemptAt) {
             throw new UnsupportedOperationException();
         }

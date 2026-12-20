@@ -41,7 +41,7 @@ class ErrorCatalogSnapshotTest {
     );
 
     @Test
-    @DisplayName("분할한 카탈로그의 (name, code, status, message) 집합은 분할 전 ErrorCode에서 삭제분만 뺀 집합과 같다")
+    @DisplayName("분할한 카탈로그의 (name, code, status, message) 집합은 wire 계약 기준선에서 삭제분만 뺀 집합과 같다")
     void splitCatalogsPreserveWireContract() throws IOException {
         Set<String> before;
         try (InputStream in = getClass().getResourceAsStream("/error-catalog-before.tsv")) {

@@ -41,8 +41,11 @@ import com.tastyhouse.application.payment.port.out.TossPaymentDetail;
 import com.tastyhouse.application.payment.port.out.write.PaymentLoadPort;
 import com.tastyhouse.application.payment.port.out.write.PaymentSavePort;
 import com.tastyhouse.application.payment.port.out.write.TossPaymentRecordSavePort;
+import com.tastyhouse.application.shared.error.ErrorDescriptor;
+import com.tastyhouse.application.shared.error.ErrorResponses;
 import com.tastyhouse.application.shared.event.DomainEventPublisher;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
+import com.tastyhouse.application.shared.port.out.UniqueConstraintConflictException;
 import com.tastyhouse.testsupport.shared.logging.LogCapture;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -699,8 +702,26 @@ class PaymentConfirmationServiceTest {
 
         assertThatThrownBy(() -> fixture.service.open(MEMBER_ID, ORDER_ID, PaymentMethod.CREDIT_CARD))
             .isInstanceOf(BusinessException.class)
-            .hasMessageContaining(ApplicationErrorCode.PAYMENT_ALREADY_IN_PROGRESS.getDefaultMessage());
+            .hasMessageContaining(ApplicationErrorCode.PAYMENT_ALREADY_IN_PROGRESS.getDefaultMessage())
+            .satisfies(e -> assertThat(ErrorResponses.resolve(e)).get()
+                .extracting(ErrorDescriptor::status, ErrorDescriptor::code)
+                .containsExactly(409, "PAYMENT_ALREADY_IN_PROGRESS"));
         assertThat(fixture.orderPersistence.lockedLoads).isZero();
+    }
+
+    @Test
+    @DisplayName("결제 개시: 조회를 통과했어도 저장에서 주문 유니크 충돌이 나면 이미 진행 중(409)으로 거절한다")
+    void open_translatesUniqueConflictToAlreadyInProgress() {
+        Fixture fixture = Fixture.withPendingPayment(OrderStatus.PENDING);
+        fixture.paymentPersistence.existsByOrderId = false;
+        fixture.paymentPersistence.uniqueConflictOnSaveImmediately = true;
+
+        assertThatThrownBy(() -> fixture.service.open(MEMBER_ID, ORDER_ID, PaymentMethod.CREDIT_CARD))
+            .isInstanceOf(BusinessException.class)
+            .satisfies(e -> assertThat(ErrorResponses.resolve(e)).get()
+                .extracting(ErrorDescriptor::status, ErrorDescriptor::code, ErrorDescriptor::message)
+                .containsExactly(409, "PAYMENT_ALREADY_IN_PROGRESS", "이미 결제가 진행 중인 주문입니다."));
+        assertThat(fixture.paymentPersistence.saveImmediatelyCount).isEqualTo(1);
     }
 
     private void assertApplyRejectsAmount(PaymentStatus paymentStatus, Integer pgAmount) {
@@ -832,6 +853,8 @@ class PaymentConfirmationServiceTest {
         private final Payment stored;
         private Payment lastSaved;
         private boolean existsByOrderId;
+        private boolean uniqueConflictOnSaveImmediately;
+        private int saveImmediatelyCount;
         private int lockedLoadCount;
         private int unlockedLoadCount;
         private PaymentId reconcileScheduledPaymentId;
@@ -924,6 +947,16 @@ class PaymentConfirmationServiceTest {
 
         @Override
         public Payment save(Payment payment) {
+            this.lastSaved = payment;
+            return payment;
+        }
+
+        @Override
+        public Payment saveImmediately(Payment payment) {
+            saveImmediatelyCount++;
+            if (uniqueConflictOnSaveImmediately) {
+                throw new UniqueConstraintConflictException("결제 주문 유니크 제약 충돌", new RuntimeException());
+            }
             this.lastSaved = payment;
             return payment;
         }

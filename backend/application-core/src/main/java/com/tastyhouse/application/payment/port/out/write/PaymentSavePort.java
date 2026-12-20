@@ -9,6 +9,8 @@ public interface PaymentSavePort {
 
     Payment save(Payment payment);
 
+    Payment saveImmediately(Payment payment);
+
     void saveReconcileSchedule(PaymentId paymentId, int attemptCount, LocalDateTime nextAttemptAt);
 
     boolean saveReconcileScheduleIfDue(
