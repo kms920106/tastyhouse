@@ -1885,7 +1885,7 @@ jpa의 인증 컨텍스트 패키지는 `com.tastyhouse.infrastructure.jpa.{mail
 ### 0078. `backend/CLAUDE.md`를 색인으로 줄이고 규칙 본문을 `backend/docs/conventions/`로 나눈다
 
 - 상태: 채택
-- 결정 커밋: 커밋 전 (2026-12-15)
+- 결정 커밋: `4909c78d0` (2026-12-15)
 - 대체한 결정: —
 
 #### 맥락

@@ -70,7 +70,7 @@
 - **응답 `code` 문자열과 상태코드는 wire 계약입니다**: 프론트가 `code`로 분기하므로 기존 값을 바꾸지 않습니다. 신규 상수 추가는 additive라 안전합니다. 상수명과 `code`가 의도적으로 다른 경우(채널 어휘 통일로 상수명만 `SMS_`/`MAIL_`로 바꾼 6개)도 봉인 목록에 있습니다.
 - **`ResourceNotFoundException`은 두고, `AccessDeniedException`은 두지 않습니다**: 전자(`application.shared.exception`)는 catch 구분과 의도 표현에 가치가 있다. 후자는 Spring Security의 `AccessDeniedException`과 **이름이 같아**, import 한 줄 실수로 응답 계약이 조용히 달라질 위험이 있다. **권한 예외는 403 에러코드(`*_ACCESS_DENIED`)를 담은 `ApplicationException`(domain 코드면 `DomainException`)으로 던진다.**
 - **필터 단계와 advice 단계는 같은 `errorCode`를 냅니다**: 서블릿 필터(`JwtAuthenticationEntryPoint`·`JwtAccessDeniedHandler`)는 advice를 타지 않아 `ProblemDetail`을 직접 직렬화한다. 그래도 `ApiErrorCode.AUTH_REQUIRED`(401)·`ApiErrorCode.ACCESS_DENIED`(403)의 `code`를 `setProperty("errorCode", ...)`로 담아 **클라이언트가 보는 계약을 advice 단계와 맞춘다.**
-- **`ProblemDetails`(api-common-module)가 조립을 담당합니다**: `HttpStatus.resolve()` null 폴백과 `errorCode` property 부착 로직은 두 전역 핸들러가 이 static 유틸 하나를 공유한다. **`@Valid` 검증 실패(`MethodArgumentNotValidException`)는 두 핸들러 모두 400 + `errorCode: INVALID_INPUT`이다.** 응답 계약 차이(검증 실패 `detail` 메시지 형식 등)는 메시지를 만드는 쪽에 있고 조립에는 없으므로** 핸들러는 모듈별로 유지합니다.
+- **`ProblemDetails`(api-common-module)가 조립을 담당합니다**: `HttpStatus.resolve()` null 폴백과 `errorCode` property 부착 로직은 두 전역 핸들러가 이 static 유틸 하나를 공유한다. **`@Valid` 검증 실패(`MethodArgumentNotValidException`)는 두 핸들러 모두 400 + `errorCode: INVALID_INPUT`이다.** 응답 계약 차이(검증 실패 `detail` 메시지 형식 등)는 메시지를 만드는 쪽에 있고 조립에는 없으므로 핸들러는 모듈별로 유지합니다.
 - **batch-module은 이 체계를 쓰지 않습니다**: HTTP 경계가 없어 응답 계약이 존재하지 않으므로 에러코드를 강제하지 않고, raw `RuntimeException` 대신 `BatchJobException`(`application.shared.exception`)을 던져 배치 실패를 식별합니다. 스케줄러가 이를 잡아 로그로 남기고 다음 주기에 재실행하는 잡 단위 격리는 정상 설계이므로 재던지도록 바꾸지 않습니다.
 
 reference 구현:
