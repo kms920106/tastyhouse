@@ -35,6 +35,9 @@ public final class IntegrationFixtures {
         "SHOP_CLOSED_DAY",
         "SHOP_TEMPORARY_CLOSURE",
         "SHOP_PHONE_NUMBER",
+        "SHOP_BUSINESS_HOUR",
+        "SHOP_BREAK_TIME",
+        "SHOP_SUSPENSION",
         "SHOP",
         "MEMBER"
     );
@@ -251,6 +254,29 @@ public final class IntegrationFixtures {
             "INSERT INTO SHOP_PHONE_NUMBER (shop_id, phone_number, is_primary, is_virtual, created_at, updated_at) "
                 + "VALUES (?, ?, ?, ?, ?, ?)",
             shopId, phoneNumber, primary ? 1 : 0, 0, now, now
+        );
+    }
+
+    public long insertBusinessHour(long shopId, String dayType, LocalTime openTime, LocalTime closeTime) {
+        return insert(
+            "INSERT INTO SHOP_BUSINESS_HOUR (shop_id, day_type, open_time, close_time, is_closed, is_open_24_hours) "
+                + "VALUES (?, ?, ?, ?, ?, ?)",
+            shopId, dayType, openTime, closeTime, 0, 0
+        );
+    }
+
+    public long insertBreakTime(long shopId, String dayType, LocalTime startTime, LocalTime endTime) {
+        return insert(
+            "INSERT INTO SHOP_BREAK_TIME (shop_id, day_type, start_time, end_time) VALUES (?, ?, ?, ?)",
+            shopId, dayType, startTime, endTime
+        );
+    }
+
+    public long insertSuspension(long shopId, String reason, LocalDateTime startAt, LocalDateTime endAt) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_SUSPENSION (shop_id, reason, start_at, end_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+            shopId, reason, startAt, endAt, now, now
         );
     }
 
