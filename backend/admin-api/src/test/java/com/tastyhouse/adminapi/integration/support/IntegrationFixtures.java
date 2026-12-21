@@ -159,6 +159,28 @@ public final class IntegrationFixtures {
         );
     }
 
+    public void setEarnedPoint(long orderId, int earnedPoint) {
+        jdbc.update("UPDATE ORDERS SET earned_point = ? WHERE id = ?", earnedPoint, orderId);
+    }
+
+    public long insertCompletedOnSitePayment(long orderId, String pgOrderId, int amount) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PAYMENT (order_id, payment_method, payment_status, amount, pg_order_id, approved_at, "
+                + "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            orderId, "CASH_ON_SITE", "COMPLETED", amount, pgOrderId, now, now, now
+        );
+    }
+
+    public long insertOnSiteEarnSettlement(long paymentId, long memberId, int earnedPoint) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PAYMENT_BENEFIT_SETTLEMENT (payment_id, settlement_type, status, member_id, used_point, "
+                + "earned_point, settled_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            paymentId, "ON_SITE_EARN", "COMPLETED", memberId, 0, earnedPoint, now, now, now
+        );
+    }
+
     private long insert(String sql, Object... args) {
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbc.update(connection -> {

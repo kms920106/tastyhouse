@@ -27,6 +27,9 @@ public final class IntegrationFixtures {
         "POINT",
         "MEMBER_COUPON",
         "COUPON",
+        "PRODUCT_OPTION_GROUP_LINK",
+        "PRODUCT_OPTION",
+        "PRODUCT_OPTION_GROUP",
         "PRODUCT_PRICE",
         "PRODUCT",
         "RESERVATION",
@@ -99,6 +102,33 @@ public final class IntegrationFixtures {
             "INSERT INTO PRODUCT_PRICE (product_id, delivery_price, sort, created_at, updated_at) "
                 + "VALUES (?, ?, ?, ?, ?)",
             productId, deliveryPrice, 0, now, now
+        );
+    }
+
+    public long insertOptionGroup(long ownerProductId, String name) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PRODUCT_OPTION_GROUP (product_id, name, is_required, is_multiple_select, group_type, sort, "
+                + "is_visible, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            ownerProductId, name, false, false, "NORMAL", 0, true, now, now
+        );
+    }
+
+    public long insertOption(long optionGroupId, String name, int additionalPrice) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PRODUCT_OPTION (option_group_id, name, additional_price, sort, is_sold_out, is_visible, "
+                + "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            optionGroupId, name, additionalPrice, 0, false, true, now, now
+        );
+    }
+
+    public long linkOptionGroup(long productId, long optionGroupId) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PRODUCT_OPTION_GROUP_LINK (product_id, option_group_id, sort, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?)",
+            productId, optionGroupId, 0, now, now
         );
     }
 

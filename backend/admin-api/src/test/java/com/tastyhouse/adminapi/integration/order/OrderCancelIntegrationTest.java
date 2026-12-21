@@ -42,6 +42,12 @@ class OrderCancelIntegrationTest extends IntegrationTestSupport {
     private static final int FINAL_AMOUNT = PRODUCT_AMOUNT - COUPON_DISCOUNT - USED_POINT;
     private static final int POINT_BALANCE_AFTER_USE = 500;
     private static final int POINT_BALANCE_AFTER_REFUND = 1_000;
+    private static final String ON_SITE_PG_ORDER_ID = "integration-cancel-on-site-order-1";
+    private static final int ON_SITE_FINAL_AMOUNT = PRODUCT_AMOUNT - COUPON_DISCOUNT;
+    private static final int EARNED_POINT = 500;
+    private static final int BALANCE_BELOW_EARNED = 200;
+    private static final int BALANCE_ABOVE_EARNED = 1_000;
+    private static final String RECLAIM_REASON = "결제 취소 적립금 회수";
 
     private long ownerId;
     private long shopId;
@@ -124,6 +130,66 @@ class OrderCancelIntegrationTest extends IntegrationTestSupport {
         assertOrder("CANCELLED");
         assertBenefitsRestored(PAID_POINT_REFUND_REASON);
         assertCancellationSettled();
+    }
+
+    @Test
+    @DisplayName("X9 적립 500P를 받은 현장결제 주문을 잔액 200P일 때 취소하면 200이고 남은 200P만 회수돼 잔액 0이며 쿠폰 복원·정산 완료가 반영된다")
+    void onSiteCancelReclaimsOnlyRemainingBalance() throws Exception {
+        seedOnSitePaidOrderWithEarnedPoint(BALANCE_BELOW_EARNED);
+
+        cancelByAdmin()
+            .andExpect(status().isOk());
+
+        verifyPgCancelNeverCalled();
+        assertPayment("CANCELLED");
+        assertOrder("CANCELLED");
+        assertThat(couponUsed()).isFalse();
+        assertThat(pointBalance()).isZero();
+        assertThat(reclaimHistoryAmounts()).containsExactly(-BALANCE_BELOW_EARNED);
+        assertCancellationSettledAfterEarn();
+    }
+
+    @Test
+    @DisplayName("X10 적립 500P를 받은 현장결제 주문을 잔액 1,000P일 때 취소하면 200이고 적립분 500P 전액이 회수돼 잔액 500이며 정산 완료가 반영된다")
+    void onSiteCancelReclaimsFullEarnedPoint() throws Exception {
+        seedOnSitePaidOrderWithEarnedPoint(BALANCE_ABOVE_EARNED);
+
+        cancelByAdmin()
+            .andExpect(status().isOk());
+
+        verifyPgCancelNeverCalled();
+        assertPayment("CANCELLED");
+        assertOrder("CANCELLED");
+        assertThat(couponUsed()).isFalse();
+        assertThat(pointBalance()).isEqualTo(BALANCE_ABOVE_EARNED - EARNED_POINT);
+        assertThat(reclaimHistoryAmounts()).containsExactly(-EARNED_POINT);
+        assertCancellationSettledAfterEarn();
+    }
+
+    private void seedOnSitePaidOrderWithEarnedPoint(int pointBalance) {
+        orderId = fixtures.insertDiscountedOrder(
+            ownerId, shopId, "INTEGRATION-CANCEL-ON-SITE-1", "CONFIRMED",
+            PRODUCT_AMOUNT, memberCouponId, COUPON_DISCOUNT, 0
+        );
+        fixtures.setEarnedPoint(orderId, EARNED_POINT);
+        long paymentId = fixtures.insertCompletedOnSitePayment(orderId, ON_SITE_PG_ORDER_ID, ON_SITE_FINAL_AMOUNT);
+        fixtures.insertOnSiteEarnSettlement(paymentId, ownerId, EARNED_POINT);
+        jdbc.update("UPDATE POINT SET available_points = ? WHERE member_id = ?", pointBalance, ownerId);
+    }
+
+    private void assertCancellationSettledAfterEarn() {
+        List<Map<String, Object>> cancellations = jdbc.queryForList(
+            "SELECT status, earned_point, settled_at FROM PAYMENT_BENEFIT_SETTLEMENT WHERE settlement_type = 'CANCELLATION'");
+        assertThat(cancellations).hasSize(1);
+        assertThat(cancellations.get(0))
+            .containsEntry("status", "COMPLETED")
+            .containsEntry("earned_point", EARNED_POINT);
+        assertThat(cancellations.get(0).get("settled_at")).isNotNull();
+    }
+
+    private List<Integer> reclaimHistoryAmounts() {
+        return jdbc.queryForList(
+            "SELECT point_amount FROM POINT_HISTORY WHERE member_id = ? AND reason = ?", Integer.class, ownerId, RECLAIM_REASON);
     }
 
     private void seedPaidOrder() {

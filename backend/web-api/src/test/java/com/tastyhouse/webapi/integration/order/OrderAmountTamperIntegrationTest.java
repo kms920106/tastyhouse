@@ -1,5 +1,7 @@
 package com.tastyhouse.webapi.integration.order;
 
+import java.util.List;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -9,6 +11,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import com.tastyhouse.webapi.integration.support.IntegrationTestSupport;
 import com.tastyhouse.webapi.integration.support.OrderCreateBody;
+import com.tastyhouse.webapi.integration.support.OrderOptionSelection;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -45,6 +48,10 @@ class OrderAmountTamperIntegrationTest extends IntegrationTestSupport {
     private static final int RATE_PERCENT = 10;
     private static final int FLOORED_RATE_DISCOUNT = 1_234;
     private static final int HUGE_PRODUCT_PRICE = 30_000_000;
+    private static final int OPTION_PRICE = 2_000;
+    private static final int OPTION_QUANTITY = 3;
+    private static final int OPTION_PRODUCT_AMOUNT = (PRODUCT_PRICE + OPTION_PRICE) * OPTION_QUANTITY;
+    private static final int OPTION_OMITTED_PRODUCT_AMOUNT = PRODUCT_PRICE * OPTION_QUANTITY;
 
     private long memberId;
     private long shopId;
@@ -295,6 +302,60 @@ class OrderAmountTamperIntegrationTest extends IntegrationTestSupport {
             .andExpect(status().isOk());
 
         assertThat(orderedCouponDiscount()).isEqualTo(FLOORED_RATE_DISCOUNT);
+    }
+
+    @Test
+    @DisplayName("M18 메뉴 10,000원에 연결된 옵션 추가금 2,000원을 골라 수량 3으로 상품 합계액 36,000원을 보내면 200이고 상품 합계액 36,000원과 주문 옵션 1행이 저장된다")
+    void optionAdditionalPriceIsMultipliedByQuantity() throws Exception {
+        OrderOptionSelection option = seedLinkedOption(productId);
+
+        placeOrder(optionOrder(productId, OPTION_PRODUCT_AMOUNT, option))
+            .andExpect(status().isOk());
+
+        assertThat(orderCount()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT total_product_amount FROM ORDERS", Integer.class))
+            .isEqualTo(OPTION_PRODUCT_AMOUNT);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORDER_PRODUCT_OPTION", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT total_option_price FROM ORDER_PRODUCT", Integer.class)).isEqualTo(OPTION_PRICE);
+        assertThat(jdbc.queryForObject("SELECT total_price FROM ORDER_PRODUCT", Integer.class)).isEqualTo(OPTION_PRODUCT_AMOUNT);
+    }
+
+    @Test
+    @DisplayName("M19 옵션 추가금을 빼고 상품 합계액 30,000원을 보내면 400 ORDER_PRODUCT_AMOUNT_MISMATCH이고 주문이 만들어지지 않는다")
+    void optionAdditionalPriceOmittedIsRejected() throws Exception {
+        OrderOptionSelection option = seedLinkedOption(productId);
+
+        placeOrder(optionOrder(productId, OPTION_OMITTED_PRODUCT_AMOUNT, option))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errorCode").value("ORDER_PRODUCT_AMOUNT_MISMATCH"));
+
+        assertThat(orderCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("M20 다른 메뉴에만 연결된 옵션 묶음을 실어 주문하면 404 ORDER_OPTION_GROUP_NOT_FOUND이고 주문이 만들어지지 않는다")
+    void optionGroupOfAnotherProductIsRejected() throws Exception {
+        long otherProductId = seedProduct(PRODUCT_PRICE);
+        OrderOptionSelection foreignOption = seedLinkedOption(otherProductId);
+
+        placeOrder(optionOrder(productId, OPTION_PRODUCT_AMOUNT, foreignOption))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.errorCode").value("ORDER_OPTION_GROUP_NOT_FOUND"));
+
+        assertThat(orderCount()).isZero();
+    }
+
+    private OrderOptionSelection seedLinkedOption(long linkedProductId) {
+        long groupId = fixtures.insertOptionGroup(linkedProductId, "사이즈");
+        long optionId = fixtures.insertOption(groupId, "곱빼기", OPTION_PRICE);
+        fixtures.linkOptionGroup(linkedProductId, groupId);
+        return new OrderOptionSelection(groupId, optionId);
+    }
+
+    private OrderCreateBody optionOrder(long orderedProductId, int totalProductAmount, OrderOptionSelection option) {
+        return OrderCreateBody.singleProduct(shopId, ORDER_METHOD, orderedProductId, totalProductAmount, null, 0, 0)
+            .withQuantity(OPTION_QUANTITY)
+            .withOptions(List.of(option));
     }
 
     private long seedProduct(int price) {
