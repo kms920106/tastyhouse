@@ -4,6 +4,7 @@ import java.util.List;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
@@ -28,7 +29,8 @@ public record OrderProductRequest(
 
     @NotNull(message = "수량은 필수입니다")
     @Min(value = 1, message = "수량은 1개 이상이어야 합니다")
-    @Schema(description = "수량", example = "2", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Max(value = 99, message = "수량은 99개 이하여야 합니다")
+    @Schema(description = "수량(1~99)", example = "2", requiredMode = Schema.RequiredMode.REQUIRED)
     Integer quantity
 ) {
 

@@ -35,6 +35,16 @@ class OrderAmountTamperIntegrationTest extends IntegrationTestSupport {
     private static final double SHOP_LONGITUDE = 127.0;
     private static final double DISTANCE_ADDRESS_LATITUDE = 37.52;
     private static final double REGION_ADDRESS_LATITUDE = 37.5005;
+    private static final int MAX_QUANTITY = 99;
+    private static final int OVER_MAX_QUANTITY = 100;
+    private static final int CHEAP_PRODUCT_PRICE = 3_000;
+    private static final int BIG_COUPON_DISCOUNT = 5_000;
+    private static final int RICH_POINT_BALANCE = 10_000;
+    private static final int OVER_PAYABLE_POINT = 5_000;
+    private static final int ODD_PRODUCT_PRICE = 12_345;
+    private static final int RATE_PERCENT = 10;
+    private static final int FLOORED_RATE_DISCOUNT = 1_234;
+    private static final int HUGE_PRODUCT_PRICE = 30_000_000;
 
     private long memberId;
     private long shopId;
@@ -155,6 +165,154 @@ class OrderAmountTamperIntegrationTest extends IntegrationTestSupport {
         long addressId = seedRegionDelivery(adminDongId);
 
         assertDeliveryRejected(OrderCreateBody.delivery(shopId, productId, PRODUCT_PRICE, addressId, BASE_TIP));
+    }
+
+    @Test
+    @DisplayName("M12 수량 100으로 주문하면 400 INVALID_INPUT이고 주문이 만들어지지 않는다")
+    void quantityOverMaxIsRejected() throws Exception {
+        OrderCreateBody body = OrderCreateBody.singleProduct(
+                shopId, ORDER_METHOD, productId, PRODUCT_PRICE * OVER_MAX_QUANTITY, null, 0, 0)
+            .withQuantity(OVER_MAX_QUANTITY);
+
+        placeOrder(body)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errorCode").value("INVALID_INPUT"));
+
+        assertThat(orderCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("M13 수량 99로 주문하면 200이고 주문 상품 수량 99가 저장된다")
+    void quantityAtMaxIsAccepted() throws Exception {
+        OrderCreateBody body = OrderCreateBody.singleProduct(
+                shopId, ORDER_METHOD, productId, PRODUCT_PRICE * MAX_QUANTITY, null, 0, 0)
+            .withQuantity(MAX_QUANTITY);
+
+        placeOrder(body)
+            .andExpect(status().isOk());
+
+        assertThat(jdbc.queryForObject("SELECT quantity FROM ORDER_PRODUCT", Integer.class)).isEqualTo(MAX_QUANTITY);
+    }
+
+    @Test
+    @DisplayName("M12a 3천만 원 메뉴를 99개 주문해 금액이 int 범위를 넘으면 400 ORDER_AMOUNT_OUT_OF_RANGE이고 주문이 만들어지지 않는다")
+    void overflowingAmountIsRejected() throws Exception {
+        long hugeProductId = seedProduct(HUGE_PRODUCT_PRICE);
+        OrderCreateBody body = OrderCreateBody.singleProduct(shopId, ORDER_METHOD, hugeProductId, 0, null, 0, 0)
+            .withQuantity(MAX_QUANTITY);
+
+        placeOrder(body)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errorCode").value("ORDER_AMOUNT_OUT_OF_RANGE"));
+
+        assertThat(orderCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("M14 3,000원 메뉴에 5,000원 정액 쿠폰을 쓰고 쿠폰 할인 3,000원으로 보내면 200이고 쿠폰 할인이 3,000원으로 저장된다")
+    void amountCouponIsCappedAtProductAmount() throws Exception {
+        long cheapProductId = seedProduct(CHEAP_PRODUCT_PRICE);
+        long bigCouponId = fixtures.insertUnusedMemberCoupon(memberId, fixtures.insertAmountCoupon("큰 정액 쿠폰", BIG_COUPON_DISCOUNT));
+
+        placeOrder(OrderCreateBody.singleProduct(
+                shopId, ORDER_METHOD, cheapProductId, CHEAP_PRODUCT_PRICE, bigCouponId, CHEAP_PRODUCT_PRICE, 0))
+            .andExpect(status().isOk());
+
+        assertThat(orderedCouponDiscount()).isEqualTo(CHEAP_PRODUCT_PRICE);
+        assertThat(orderedFinalAmount()).isZero();
+    }
+
+    @Test
+    @DisplayName("M15 3,000원 메뉴 배달 주문에 5,000원 정액 쿠폰을 쓰고 쿠폰 할인 5,000원으로 보내면 400 ORDER_COUPON_DISCOUNT_AMOUNT_MISMATCH이고 쿠폰이 사용되지 않는다")
+    void amountCouponOverProductAmountIsRejected() throws Exception {
+        long cheapProductId = seedProduct(CHEAP_PRODUCT_PRICE);
+        long bigCouponId = fixtures.insertUnusedMemberCoupon(memberId, fixtures.insertAmountCoupon("큰 정액 쿠폰", BIG_COUPON_DISCOUNT));
+        long addressId = seedDistanceDelivery();
+
+        placeOrder(OrderCreateBody.deliveryWithBenefits(shopId, cheapProductId, CHEAP_PRODUCT_PRICE, addressId,
+                BASE_TIP + DISTANCE_SURCHARGE, bigCouponId, BIG_COUPON_DISCOUNT, 0))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errorCode").value("ORDER_COUPON_DISCOUNT_AMOUNT_MISMATCH"));
+
+        assertThat(orderCount()).isZero();
+        assertThat(isMemberCouponUsed(bigCouponId)).isFalse();
+    }
+
+    @Test
+    @DisplayName("M16 3,000원 메뉴 배달 주문에 포인트 5,000원을 쓰면 400 ORDER_POINT_EXCEEDS_PAYABLE_AMOUNT이고 포인트 잔액·이력이 그대로다")
+    void pointOverPayableAmountIsRejected() throws Exception {
+        long cheapProductId = seedProduct(CHEAP_PRODUCT_PRICE);
+        jdbc.update("UPDATE POINT SET available_points = ? WHERE member_id = ?", RICH_POINT_BALANCE, memberId);
+        long addressId = seedDistanceDelivery();
+
+        placeOrder(OrderCreateBody.deliveryWithBenefits(shopId, cheapProductId, CHEAP_PRODUCT_PRICE, addressId,
+                BASE_TIP + DISTANCE_SURCHARGE, null, 0, OVER_PAYABLE_POINT))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errorCode").value("ORDER_POINT_EXCEEDS_PAYABLE_AMOUNT"));
+
+        assertThat(orderCount()).isZero();
+        assertThat(pointBalance()).isEqualTo(RICH_POINT_BALANCE);
+        assertThat(pointHistoryCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("M16a 3,000원 메뉴 배달 주문에 쿠폰 뒤 남은 금액과 같은 포인트 3,000원을 쓰면 200이고 포인트가 차감된다")
+    void pointEqualToPayableAmountIsAccepted() throws Exception {
+        long cheapProductId = seedProduct(CHEAP_PRODUCT_PRICE);
+        jdbc.update("UPDATE POINT SET available_points = ? WHERE member_id = ?", RICH_POINT_BALANCE, memberId);
+        long addressId = seedDistanceDelivery();
+
+        placeOrder(OrderCreateBody.deliveryWithBenefits(shopId, cheapProductId, CHEAP_PRODUCT_PRICE, addressId,
+                BASE_TIP + DISTANCE_SURCHARGE, null, 0, CHEAP_PRODUCT_PRICE))
+            .andExpect(status().isOk());
+
+        assertThat(pointBalance()).isEqualTo(RICH_POINT_BALANCE - CHEAP_PRODUCT_PRICE);
+    }
+
+    @Test
+    @DisplayName("M16b 잔액 1,000P인 회원이 3,000원 메뉴 배달 주문에 포인트 5,000원을 쓰면 잔액 부족보다 상한 초과가 먼저 판정돼 400 ORDER_POINT_EXCEEDS_PAYABLE_AMOUNT다")
+    void pointOverPayableIsJudgedBeforeInsufficientBalance() throws Exception {
+        long cheapProductId = seedProduct(CHEAP_PRODUCT_PRICE);
+        long addressId = seedDistanceDelivery();
+
+        placeOrder(OrderCreateBody.deliveryWithBenefits(shopId, cheapProductId, CHEAP_PRODUCT_PRICE, addressId,
+                BASE_TIP + DISTANCE_SURCHARGE, null, 0, OVER_PAYABLE_POINT))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errorCode").value("ORDER_POINT_EXCEEDS_PAYABLE_AMOUNT"));
+
+        assertThat(orderCount()).isZero();
+        assertThat(pointBalance()).isEqualTo(POINT_BALANCE);
+    }
+
+    @Test
+    @DisplayName("M17 12,345원 메뉴에 10% 정률 쿠폰을 쓰고 내림한 쿠폰 할인 1,234원으로 보내면 200이고 쿠폰 할인이 1,234원으로 저장된다")
+    void rateCouponDiscountIsFloored() throws Exception {
+        long oddProductId = seedProduct(ODD_PRODUCT_PRICE);
+        long rateCouponId = fixtures.insertUnusedMemberCoupon(memberId, fixtures.insertRateCoupon("10% 쿠폰", RATE_PERCENT, null));
+
+        placeOrder(OrderCreateBody.singleProduct(
+                shopId, ORDER_METHOD, oddProductId, ODD_PRODUCT_PRICE, rateCouponId, FLOORED_RATE_DISCOUNT, 0))
+            .andExpect(status().isOk());
+
+        assertThat(orderedCouponDiscount()).isEqualTo(FLOORED_RATE_DISCOUNT);
+    }
+
+    private long seedProduct(int price) {
+        long id = fixtures.insertProduct(shopId, "금액 경계 테스트 상품 " + price, price);
+        fixtures.insertProductPrice(id, price);
+        return id;
+    }
+
+    private int orderedCouponDiscount() {
+        return jdbc.queryForObject("SELECT coupon_discount_amount FROM ORDERS", Integer.class);
+    }
+
+    private int orderedFinalAmount() {
+        return jdbc.queryForObject("SELECT final_amount FROM ORDERS", Integer.class);
+    }
+
+    private boolean isMemberCouponUsed(long id) {
+        return jdbc.queryForObject("SELECT is_used FROM MEMBER_COUPON WHERE id = ?", Boolean.class, id);
     }
 
     private long seedDistanceDelivery() {

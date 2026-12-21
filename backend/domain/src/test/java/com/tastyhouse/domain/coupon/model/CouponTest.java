@@ -125,6 +125,46 @@ class CouponTest {
     }
 
     @Test
+    @DisplayName("calculateDiscount는 정액 쿠폰이 기준 금액보다 크면 기준 금액으로 자른다")
+    void calculateDiscount_capsAmountCouponAtOrderAmount() {
+        Coupon amountCoupon = Coupon.of(
+            "큰정액쿠폰", "설명", DiscountType.AMOUNT, 5000, null, 0, null,
+            LocalDateTime.now(), LocalDateTime.now().plusDays(1),
+            LocalDateTime.now(), LocalDateTime.now().plusDays(1),
+            true
+        );
+
+        assertThat(amountCoupon.calculateDiscount(3000)).isEqualTo(3000);
+        assertThat(amountCoupon.calculateDiscount(0)).isZero();
+    }
+
+    @Test
+    @DisplayName("calculateDiscount는 정률 할인액의 원 단위 미만을 내림한다")
+    void calculateDiscount_floorsRateDiscount() {
+        Coupon rateCoupon = Coupon.of(
+            "정률쿠폰", "설명", DiscountType.RATE, 10, null, 0, null,
+            LocalDateTime.now(), LocalDateTime.now().plusDays(1),
+            LocalDateTime.now(), LocalDateTime.now().plusDays(1),
+            true
+        );
+
+        assertThat(rateCoupon.calculateDiscount(12345)).isEqualTo(1234);
+    }
+
+    @Test
+    @DisplayName("calculateDiscount는 큰 금액의 정률 계산에서도 int 곱셈이 넘치지 않는다")
+    void calculateDiscount_doesNotOverflowOnLargeRateAmount() {
+        Coupon rateCoupon = Coupon.of(
+            "정률쿠폰", "설명", DiscountType.RATE, 50, null, 0, null,
+            LocalDateTime.now(), LocalDateTime.now().plusDays(1),
+            LocalDateTime.now(), LocalDateTime.now().plusDays(1),
+            true
+        );
+
+        assertThat(rateCoupon.calculateDiscount(100_000_000)).isEqualTo(50_000_000);
+    }
+
+    @Test
     @DisplayName("validateMinOrderAmount는 최소 주문 금액 미달 시 예외를 던진다")
     void validateMinOrderAmount_throwsWhenBelowMinimum() {
         Coupon coupon = Coupon.of(

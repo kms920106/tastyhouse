@@ -13,7 +13,8 @@ public record OrderCreateBody(
     int couponDiscountAmount,
     int deliveryTipAmount,
     Integer cupDepositAmount,
-    int finalAmount
+    int finalAmount,
+    int quantity
 ) {
 
     public static OrderCreateBody singleProduct(
@@ -29,7 +30,7 @@ public record OrderCreateBody(
         return new OrderCreateBody(
             shopId, orderMethod, productId, null, memberCouponId, usePoint,
             productPrice, totalDiscountAmount, 0, couponDiscountAmount, 0, null,
-            productPrice - totalDiscountAmount
+            productPrice - totalDiscountAmount, 1
         );
     }
 
@@ -43,43 +44,66 @@ public record OrderCreateBody(
         return new OrderCreateBody(
             shopId, "DELIVERY", productId, deliveryAddressId, null, 0,
             productPrice, 0, 0, 0, deliveryTipAmount, null,
-            productPrice + deliveryTipAmount
+            productPrice + deliveryTipAmount, 1
+        );
+    }
+
+    public static OrderCreateBody deliveryWithBenefits(
+        long shopId,
+        long productId,
+        int productPrice,
+        long deliveryAddressId,
+        int deliveryTipAmount,
+        Long memberCouponId,
+        int couponDiscountAmount,
+        int usePoint
+    ) {
+        int totalDiscountAmount = couponDiscountAmount + usePoint;
+        return new OrderCreateBody(
+            shopId, "DELIVERY", productId, deliveryAddressId, memberCouponId, usePoint,
+            productPrice, totalDiscountAmount, 0, couponDiscountAmount, deliveryTipAmount, null,
+            productPrice - totalDiscountAmount + deliveryTipAmount, 1
         );
     }
 
     public OrderCreateBody withTotalProductAmount(int value) {
         return new OrderCreateBody(shopId, orderMethod, productId, deliveryAddressId, memberCouponId, usePoint, value,
-            totalDiscountAmount, productDiscountAmount, couponDiscountAmount, deliveryTipAmount, cupDepositAmount, finalAmount);
+            totalDiscountAmount, productDiscountAmount, couponDiscountAmount, deliveryTipAmount, cupDepositAmount, finalAmount, quantity);
     }
 
     public OrderCreateBody withProductDiscountAmount(int value) {
         return new OrderCreateBody(shopId, orderMethod, productId, deliveryAddressId, memberCouponId, usePoint, totalProductAmount,
-            totalDiscountAmount, value, couponDiscountAmount, deliveryTipAmount, cupDepositAmount, finalAmount);
+            totalDiscountAmount, value, couponDiscountAmount, deliveryTipAmount, cupDepositAmount, finalAmount, quantity);
     }
 
     public OrderCreateBody withCouponDiscountAmount(int value) {
         return new OrderCreateBody(shopId, orderMethod, productId, deliveryAddressId, memberCouponId, usePoint, totalProductAmount,
-            totalDiscountAmount, productDiscountAmount, value, deliveryTipAmount, cupDepositAmount, finalAmount);
+            totalDiscountAmount, productDiscountAmount, value, deliveryTipAmount, cupDepositAmount, finalAmount, quantity);
     }
 
     public OrderCreateBody withTotalDiscountAmount(int value) {
         return new OrderCreateBody(shopId, orderMethod, productId, deliveryAddressId, memberCouponId, usePoint, totalProductAmount,
-            value, productDiscountAmount, couponDiscountAmount, deliveryTipAmount, cupDepositAmount, finalAmount);
+            value, productDiscountAmount, couponDiscountAmount, deliveryTipAmount, cupDepositAmount, finalAmount, quantity);
     }
 
     public OrderCreateBody withDeliveryTipAmount(int value) {
         return new OrderCreateBody(shopId, orderMethod, productId, deliveryAddressId, memberCouponId, usePoint, totalProductAmount,
-            totalDiscountAmount, productDiscountAmount, couponDiscountAmount, value, cupDepositAmount, finalAmount);
+            totalDiscountAmount, productDiscountAmount, couponDiscountAmount, value, cupDepositAmount, finalAmount, quantity);
     }
 
     public OrderCreateBody withCupDepositAmount(int value) {
         return new OrderCreateBody(shopId, orderMethod, productId, deliveryAddressId, memberCouponId, usePoint, totalProductAmount,
-            totalDiscountAmount, productDiscountAmount, couponDiscountAmount, deliveryTipAmount, value, finalAmount);
+            totalDiscountAmount, productDiscountAmount, couponDiscountAmount, deliveryTipAmount, value, finalAmount, quantity);
     }
 
     public OrderCreateBody withFinalAmount(int value) {
         return new OrderCreateBody(shopId, orderMethod, productId, deliveryAddressId, memberCouponId, usePoint, totalProductAmount,
-            totalDiscountAmount, productDiscountAmount, couponDiscountAmount, deliveryTipAmount, cupDepositAmount, value);
+            totalDiscountAmount, productDiscountAmount, couponDiscountAmount, deliveryTipAmount, cupDepositAmount, value, quantity);
+    }
+
+    public OrderCreateBody withQuantity(int value) {
+        return new OrderCreateBody(shopId, orderMethod, productId, deliveryAddressId, memberCouponId, usePoint, totalProductAmount,
+            totalDiscountAmount, productDiscountAmount, couponDiscountAmount, deliveryTipAmount, cupDepositAmount, finalAmount, value);
     }
 
     public String toJson() {
@@ -87,10 +111,10 @@ public record OrderCreateBody(
         String cupDeposit = cupDepositAmount == null ? "" : ",\"cupDepositAmount\":" + cupDepositAmount;
         String coupon = memberCouponId == null ? "null" : String.valueOf(memberCouponId);
         return """
-            {"shopId":%d,"orderMethod":"%s","orderProducts":[{"productId":%d,"quantity":1}]%s,"memberCouponId":%s,\
+            {"shopId":%d,"orderMethod":"%s","orderProducts":[{"productId":%d,"quantity":%d}]%s,"memberCouponId":%s,\
             "usePoint":%d,"totalProductAmount":%d,"totalDiscountAmount":%d,"productDiscountAmount":%d,\
             "couponDiscountAmount":%d,"deliveryTipAmount":%d%s,"finalAmount":%d}"""
-            .formatted(shopId, orderMethod, productId, deliveryAddress, coupon, usePoint, totalProductAmount,
+            .formatted(shopId, orderMethod, productId, quantity, deliveryAddress, coupon, usePoint, totalProductAmount,
                 totalDiscountAmount, productDiscountAmount, couponDiscountAmount, deliveryTipAmount, cupDeposit, finalAmount);
     }
 }

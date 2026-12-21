@@ -114,6 +114,18 @@ public final class IntegrationFixtures {
         );
     }
 
+    public long insertRateCoupon(String name, int rate, Integer maxDiscountAmount) {
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime startAt = now.minusYears(1);
+        LocalDateTime endAt = now.plusYears(1);
+        return insert(
+            "INSERT INTO COUPON (name, discount_type, discount_amount, max_discount_amount, min_order_amount, "
+                + "issue_start_at, issue_end_at, use_start_at, use_end_at, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            name, "RATE", rate, maxDiscountAmount, 0, startAt, endAt, startAt, endAt, now, now
+        );
+    }
+
     public long insertUnusedMemberCoupon(long memberId, long couponId) {
         LocalDateTime now = LocalDateTime.now();
         return insert(

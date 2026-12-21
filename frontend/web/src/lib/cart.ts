@@ -30,6 +30,17 @@ export interface CartData {
 const CART_STORAGE_KEY = 'cart'
 
 /**
+ * 주문 상품 한 줄의 최대 수량.
+ * backend `OrderProductRequest.quantity` 의 `@Max(99)` 와 같은 값이다 — 화면이 이보다 큰 수량을
+ * 허용하면 주문 버튼을 누른 뒤에야 400(`INVALID_INPUT`)으로 거절된다.
+ */
+export const MAX_ORDER_QUANTITY = 99
+
+function clampOrderQuantity(quantity: number): number {
+  return Math.min(quantity, MAX_ORDER_QUANTITY)
+}
+
+/**
  * 선택한 옵션들로 고유 키 생성
  * 같은 상품이라도 옵션이 다르면 다른 항목으로 취급
  *
@@ -65,6 +76,12 @@ export function getCartData(): CartData | null {
     // 구 버전(placeId) 하위호환 처리
     if (parsed && parsed.shopId == null && parsed.placeId != null) {
       parsed.shopId = parsed.placeId
+    }
+    // 상한이 생기기 전에 99개를 넘겨 담아 둔 장바구니도 읽을 때 상한으로 맞춘다
+    if (parsed && Array.isArray(parsed.products)) {
+      for (const product of parsed.products) {
+        product.quantity = clampOrderQuantity(product.quantity)
+      }
     }
     return parsed
   } catch {
@@ -103,12 +120,12 @@ export function addToCart(
   const existingIndex = products.findIndex((p) => p.optionKey === optionKey)
 
   if (existingIndex >= 0) {
-    products[existingIndex].quantity += quantity
+    products[existingIndex].quantity = clampOrderQuantity(products[existingIndex].quantity + quantity)
   } else {
     products.push({
       ...item,
       optionKey,
-      quantity,
+      quantity: clampOrderQuantity(quantity),
     })
   }
 
@@ -128,7 +145,7 @@ export function replaceCartAndAdd(
   const optionKey = generateOptionKey(item.productId, item.options, item.priceId)
   const newCart: CartData = {
     shopId,
-    products: [{ ...item, optionKey, quantity }],
+    products: [{ ...item, optionKey, quantity: clampOrderQuantity(quantity) }],
   }
   localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(newCart))
   return newCart
@@ -146,7 +163,7 @@ export function updateCartItemQuantity(optionKey: string, quantity: number): Car
   } else {
     const index = cart.products.findIndex((p) => p.optionKey === optionKey)
     if (index >= 0) {
-      cart.products[index].quantity = quantity
+      cart.products[index].quantity = clampOrderQuantity(quantity)
     }
   }
 

@@ -84,6 +84,14 @@ class OrderPlacementService {
     }
 
     public OrderId place(MemberId memberId, OrderPlacement placement) {
+        try {
+            return placeWithinIntRange(memberId, placement);
+        } catch (ArithmeticException e) {
+            throw new ApplicationException(WebErrorCode.ORDER_AMOUNT_OUT_OF_RANGE, e);
+        }
+    }
+
+    private OrderId placeWithinIntRange(MemberId memberId, OrderPlacement placement) {
         ShopId shopId = ShopId.of(placement.shopId());
         ShopOrderContextService.OrderableShop shop = shopOrderContextService.loadOrderableShop(
             shopId, placement.orderMethod(), LocalDateTime.now()
@@ -128,25 +136,26 @@ class OrderPlacementService {
             OrderLineOptionAmounts optionAmounts = saveSelectedOptions(savedOrderProduct, snapshot);
             int totalOptionPrice = optionAmounts.totalOptionPrice();
 
-            int itemTotal = (snapshot.effectivePrice() + totalOptionPrice) * snapshot.quantity();
+            int quantity = snapshot.quantity();
+            int itemTotal = Math.multiplyExact(Math.addExact(snapshot.effectivePrice(), totalOptionPrice), quantity);
             int itemDiscount = snapshot.discountPrice() != null
-                ? (snapshot.originalPrice() - snapshot.discountPrice()) * snapshot.quantity()
+                ? Math.multiplyExact(Math.subtractExact(snapshot.originalPrice(), snapshot.discountPrice()), quantity)
                 : 0;
 
-            int itemDeposit = optionAmounts.totalDepositAmount() * snapshot.quantity();
+            int itemDeposit = Math.multiplyExact(optionAmounts.totalDepositAmount(), quantity);
 
-            int itemPersonalCupDiscount = optionAmounts.totalPersonalCupDiscount() * snapshot.quantity();
+            int itemPersonalCupDiscount = Math.multiplyExact(optionAmounts.totalPersonalCupDiscount(), quantity);
 
             savedOrderProduct.updatePrices(totalOptionPrice, itemTotal, itemDeposit);
             orderProductSavePort.save(savedOrderProduct);
 
-            totalProductAmount += snapshot.originalPrice() * snapshot.quantity()
-                + totalOptionPrice * snapshot.quantity();
-            productDiscountAmount += itemDiscount + itemPersonalCupDiscount;
-            cupDepositAmount += itemDeposit;
+            int itemProductAmount = Math.multiplyExact(Math.addExact(snapshot.originalPrice(), totalOptionPrice), quantity);
+            totalProductAmount = Math.addExact(totalProductAmount, itemProductAmount);
+            productDiscountAmount = Math.addExact(productDiscountAmount, Math.addExact(itemDiscount, itemPersonalCupDiscount));
+            cupDepositAmount = Math.addExact(cupDepositAmount, itemDeposit);
         }
 
-        int orderAmountAfterProductDiscount = totalProductAmount - productDiscountAmount;
+        int orderAmountAfterProductDiscount = Math.subtractExact(totalProductAmount, productDiscountAmount);
         shopOrderContextService.validateMinOrderAmount(
             shop, placement.orderMethod(), orderAmountAfterProductDiscount
         );
@@ -169,13 +178,19 @@ class OrderPlacementService {
 
         int pointDiscountAmount = 0;
         if (placement.usePoint() > 0) {
+            int payableProductAmount = Math.subtractExact(orderAmountAfterProductDiscount, couponDiscountAmount);
+            if (placement.usePoint() > payableProductAmount) {
+                throw new ApplicationException(WebErrorCode.ORDER_POINT_EXCEEDS_PAYABLE_AMOUNT);
+            }
             pointDiscountAmount = placement.usePoint();
             pointLedgerService.usePoints(memberId, pointDiscountAmount);
         }
 
-        int totalDiscountAmount = productDiscountAmount + couponDiscountAmount + pointDiscountAmount;
+        int totalDiscountAmount = Math.addExact(Math.addExact(productDiscountAmount, couponDiscountAmount), pointDiscountAmount);
 
-        int finalAmount = totalProductAmount - totalDiscountAmount + deliveryTipAmount + cupDepositAmount;
+        int finalAmount = Math.addExact(
+            Math.addExact(Math.subtractExact(totalProductAmount, totalDiscountAmount), deliveryTipAmount),
+            cupDepositAmount);
 
         validateAmounts(placement, totalProductAmount, totalDiscountAmount, productDiscountAmount,
             couponDiscountAmount, pointDiscountAmount, deliveryTipAmount, cupDepositAmount, finalAmount);
@@ -281,9 +296,9 @@ class OrderPlacementService {
                 option.depositAmount()
             ));
 
-            totalOptionPrice += option.additionalPrice();
-            totalDepositAmount += option.depositAmount();
-            totalPersonalCupDiscount += option.personalCupDiscountAmount();
+            totalOptionPrice = Math.addExact(totalOptionPrice, option.additionalPrice());
+            totalDepositAmount = Math.addExact(totalDepositAmount, option.depositAmount());
+            totalPersonalCupDiscount = Math.addExact(totalPersonalCupDiscount, option.personalCupDiscountAmount());
         }
         return new OrderLineOptionAmounts(totalOptionPrice, totalDepositAmount, totalPersonalCupDiscount);
     }

@@ -243,10 +243,12 @@ public class Coupon {
     }
 
     public int calculateDiscount(int orderAmount) {
-        if (discountType == DiscountType.AMOUNT) {
-            return discountAmount;
-        }
-        int calculated = (int) Math.round(orderAmount * discountAmount / 100.0);
+        int rawDiscount = discountType == DiscountType.AMOUNT ? discountAmount : calculateRateDiscount(orderAmount);
+        return Math.min(rawDiscount, Math.max(orderAmount, 0));
+    }
+
+    private int calculateRateDiscount(int orderAmount) {
+        int calculated = Math.toIntExact((long) orderAmount * discountAmount / 100);
         return (maxDiscountAmount != null) ? Math.min(calculated, maxDiscountAmount) : calculated;
     }
 

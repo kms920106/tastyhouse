@@ -2,6 +2,7 @@
 
 import ImageContainer from '@/components/ui/ImageContainer'
 import type { OrderProductOption } from '@/domains/order'
+import { MAX_ORDER_QUANTITY } from '@/lib/cart'
 import { formatNumber } from '@/lib/number'
 import { HiOutlineXMark } from 'react-icons/hi2'
 import CircleCheckbox from '../ui/CircleCheckbox'
@@ -68,7 +69,11 @@ export default function OrderCartItem({
         <button onClick={() => onRemove(optionKey)} className="w-5 h-5 -mt-1">
           <HiOutlineXMark size={20} color="#cccccc" />
         </button>
-        <QuantityStepper value={quantity} onChange={(next) => onQuantityChange(optionKey, next)} />
+        <QuantityStepper
+          value={quantity}
+          max={MAX_ORDER_QUANTITY}
+          onChange={(next) => onQuantityChange(optionKey, next)}
+        />
       </div>
     </div>
   )
