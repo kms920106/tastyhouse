@@ -38,7 +38,7 @@ NO_COMMIT_OR_ROLLBACK
 - 사용자가 명시적으로 commit·push를 요청하면 현재 브랜치에서 확인 질문 없이 바로 진행합니다. 요청 자체가 승인입니다.
 - **AI는 브랜치를 만들거나 바꾸지 않습니다**(`git switch`·`git checkout {브랜치}`). 같은 폴더를 여러 탭의 세션이 함께 쓰므로, 한 세션이 브랜치를 바꾸면 다른 탭의 작업 트리가 함께 바뀌어 깨집니다.
 - **AI는 git 훅을 건너뛰지 않습니다**(`git commit --no-verify`·`-n`, `git push --no-verify`). `.githooks/pre-commit`이 결제·인가 경로의 통합 테스트 통과 기록을 검사하는 유일한 커밋 전 관문이기 때문입니다. `.claude/settings.json`의 PreToolUse 훅이 이런 명령을 거절합니다. 훅이 커밋을 막으면 리포 루트에서 `python3 backend/scripts/integration_guard.py run`을 통과시킨 뒤 다시 커밋합니다.
-- push 뒤에는 GitHub Actions `backend-integration`이 backend 변경이 있을 때 build와 통합 테스트 전체를 돌립니다. merge를 막지 않는 사후 검사이므로, 실패하면 다음 작업 전에 고치거나 되돌립니다.
+- push 뒤에는 GitHub Actions `backend-integration`이 backend 변경이 있을 때 build와 통합 테스트 전체를 돌립니다. merge를 막지 않는 사후 검사이므로, 실패와 복구를 Discord로 알리고(`docs/workflow/README.md`의 "커밋과 push" 절), 실패하면 다음 작업 전에 고치거나 되돌립니다.
 - 경위는 [결정 0103](docs/workflow/README.md#decision-0103)에 있습니다.
 
 ## 플랜 작성 규칙
