@@ -89,11 +89,13 @@ jobs:
               exit 0
             fi
             title="✅ CI 복구: $WORKFLOW"
+            mention=""
           else
             title="❌ CI 실패: $WORKFLOW"
+            mention="@here "
           fi
           subject=$(git log -1 --format=%s "$GITHUB_SHA")
-          content=$(printf '**%s**\n브랜치: `%s` · 커밋: `%s` %s\n실행자: %s\n%s' "$title" "$REF_NAME" "${GITHUB_SHA:0:9}" "$subject" "$ACTOR" "$RUN_URL")
-          jq -n --arg content "$content" '{content: $content}' \
+          content=$(printf '%s**%s**\n브랜치: `%s` · 커밋: `%s` %s\n실행자: %s\n%s' "$mention" "$title" "$REF_NAME" "${GITHUB_SHA:0:9}" "$subject" "$ACTOR" "$RUN_URL")
+          jq -n --arg content "$content" '{content: $content, allowed_mentions: {parse: ["everyone"]}}' \
             | curl -fsS -X POST -H 'Content-Type: application/json' --data-binary @- "$WEBHOOK" \
             || echo "::warning::Discord 알림 전송에 실패했습니다."

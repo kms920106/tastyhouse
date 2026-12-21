@@ -360,7 +360,7 @@ HIGH·MEDIUM이 0이 될 때까지 5-1과 5-2를 손으로 번갈아 돌리는 �
 | `.githooks/pre-commit` | 커밋 전 | 결제·인가 경로 변경의 통합 테스트 통과 기록(스탬프)을 검사해 없으면 커밋을 거절 | AI 세션은 `.claude/hooks/no-verify-guard.py`가 `--no-verify`·`-n`·`core.hooksPath` 변경을 거절하므로 우회할 수 없음. 사람은 우회 가능 |
 | GitHub Actions `backend-integration` | main push 뒤 | `backend/` 또는 워크플로 파일이 바뀐 push에서 `./gradlew build`와 통합 테스트 6종을 실행 | merge를 막지 않는 사후 검사. 실패하면 다음 작업 전에 고치거나 되돌림 |
 
-**CI 결과 알림.** 사후 검사라 결과를 보러 가지 않으면 실패를 놓치므로, 워크플로 마지막 단계가 Discord로 알립니다. **실패할 때와, 직전 실행이 실패였는데 이번에 성공했을 때(복구)만** 보냅니다. 매번 성공을 보내면 알림을 무시하게 되기 때문입니다. 웹훅 URL은 GitHub 저장소 Secret `DISCORD_WEBHOOK_URL`에 있고 파일에는 적지 않습니다(URL만 있으면 누구나 그 채널에 글을 올릴 수 있음). 바꿀 때는 `gh secret set DISCORD_WEBHOOK_URL --repo kms920106/tastyhouse`로 덮어씁니다. Secret이 없으면 알림 단계는 건너뛰고, 전송이 실패해도 CI 결과는 바뀌지 않습니다.
+**CI 결과 알림.** 사후 검사라 결과를 보러 가지 않으면 실패를 놓치므로, 워크플로 마지막 단계가 Discord로 알립니다. **실패할 때와, 직전 실행이 실패였는데 이번에 성공했을 때(복구)만** 보냅니다. 매번 성공을 보내면 알림을 무시하게 되기 때문입니다. 실패 메시지에만 `@here`를 붙여 채널 알림 설정과 관계없이 소리가 나게 하고, 복구 메시지는 조용히 둡니다. 웹훅 URL은 GitHub 저장소 Secret `DISCORD_WEBHOOK_URL`에 있고 파일에는 적지 않습니다(URL만 있으면 누구나 그 채널에 글을 올릴 수 있음). 바꿀 때는 `gh secret set DISCORD_WEBHOOK_URL --repo kms920106/tastyhouse`로 덮어씁니다. Secret이 없으면 알림 단계는 건너뛰고, 전송이 실패해도 CI 결과는 바뀌지 않습니다.
 
 **알림 시험.** Actions 화면의 "Run workflow"(또는 `gh workflow run backend-integration.yml -f simulate=failure`)에서 `simulate`를 고르면 8분짜리 빌드 없이 알림만 시험합니다. `failure`는 일부러 실패해 실패 알림을, 그 직후 `success`는 빌드를 건너뛰고 성공해 복구 알림을 보냅니다. 값을 주지 않으면(`none`) 평소처럼 전체를 실행합니다. 시험 실행은 Actions 기록에 남습니다.
 
