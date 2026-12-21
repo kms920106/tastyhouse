@@ -1419,7 +1419,11 @@ api 모듈이 참조할 수 없다는 것(`apiModuleShouldBeDomainModelFree`)도
 
 **대상**: ceo-application `product/service/ProductImageDeleteService.java` → `deleteImage` ·
 `product/service/ProductOptionGroupOwnershipValidator.java` ·
-`shop/service/ShopDeliveryAreaDeleteService.java` → `removeDeliveryArea`
+`shop/service/ShopDeliveryAreaDeleteService.java` → `removeDeliveryArea` ·
+`shop/service/ShopClosedDayOwnerDeleteService.java` → `deleteClosedDay`(+ `ShopBusinessHourOwnerValidator.java` → `validateClosedDayOwnership`) ·
+`shop/service/ShopTemporaryClosureDeleteService.java` → `deleteTemporaryClosure` ·
+`shop/service/ShopPhoneNumberDeleteService.java` → `deletePhoneNumber` ·
+`shop/service/ShopPhoneNumberPrimaryDesignateService.java` → `designatePrimary`
 (유스케이스 분리 전 이름은 `ProductImageCommandService`·`ShopDeliveryAreaCommandService`)
 
 경로에 소유자 식별자가 없더라도 **대상 행에서 소유자를 역조회할 수 있으면 반드시 검증한다.**
@@ -1427,8 +1431,16 @@ api 모듈이 참조할 수 없다는 것(`apiModuleShouldBeDomainModelFree`)도
 배달가능지역을 삭제**할 수 있는 IDOR을 낸 전례가 있다(피해 가게는 배달 범위를 잃거나, 등록 건수가
 0이 되면 주문 접수의 지역 검사 자체가 비활성화됐다).
 
-- **"없음"과 "남의 것"은 같은 404로 합친다** — 코드가 갈리면 존재 여부가 새어 식별자 열거에 쓰인다.
+- **product 컨텍스트는 "없음"과 "남의 것"을 같은 404로 합친다**(`ProductImageDeleteService`·
+  `ProductOptionGroupOwnershipValidator`) — 코드가 갈리면 존재 여부가 새어 식별자 열거에 쓰인다.
   403을 쓰면 그 리소스의 존재 자체가 드러난다.
+- **shop 컨텍스트는 "남의 것"을 `ShopOwnershipValidator` 경유 403 `SHOP_ACCESS_DENIED`로 낸다** —
+  배달지역 삭제·영업시간·브레이크타임 수정/삭제·휴무일·임시휴무·전화번호 삭제·대표 지정이 모두 같다.
+  행이 없으면 각 행의 404 코드(`SHOP_TEMPORARY_CLOSURE_NOT_FOUND`·`SHOP_PHONE_NUMBER_NOT_FOUND` 등)를 낸다.
+  두 컨텍스트의 이원화는 현행 사실이며 통일은 별도 결정이다([결정 0104](../AGENTS.md#decision-0104)).
+- **휴무일(`SHOP_CLOSED_DAY`)만 "없음"이 200 no-op이다** — 404로 바꾸려면 `SHOP_CLOSED_DAY_NOT_FOUND`가
+  필요한데 이 코드는 `ErrorCatalogSnapshotTest`의 삭제 목록에 있어 되살리면 스냅샷이 깨진다. 그래서
+  `validateClosedDayOwnership`은 행이 없으면 그대로 통과시키고 core의 `deleteClosedDay`가 아무것도 하지 않는다.
 - **연결이 0건이면 소유자를 판정할 수 없으므로 접근 불가로 다룬다** — `null`을 "허용"으로 읽으면
   곧 인가 우회다.
 - **N:M 전환 이후 소유권 판정은 동등 비교가 아니라 포함 관계다** — 한 메뉴가 여러 가게에 걸리므로

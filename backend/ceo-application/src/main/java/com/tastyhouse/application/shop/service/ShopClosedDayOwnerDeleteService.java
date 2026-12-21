@@ -12,9 +12,14 @@ import com.tastyhouse.application.shop.port.in.ShopClosedDayOwnerDeleteUseCase;
 class ShopClosedDayOwnerDeleteService implements ShopClosedDayOwnerDeleteUseCase {
 
     private final ShopBusinessHourService shopBusinessHourService;
+    private final ShopBusinessHourOwnerValidator shopBusinessHourOwnerValidator;
 
-    public ShopClosedDayOwnerDeleteService(ShopBusinessHourService shopBusinessHourService) {
+    public ShopClosedDayOwnerDeleteService(
+        ShopBusinessHourService shopBusinessHourService,
+        ShopBusinessHourOwnerValidator shopBusinessHourOwnerValidator
+    ) {
         this.shopBusinessHourService = shopBusinessHourService;
+        this.shopBusinessHourOwnerValidator = shopBusinessHourOwnerValidator;
     }
 
     @Override
@@ -22,6 +27,7 @@ class ShopClosedDayOwnerDeleteService implements ShopClosedDayOwnerDeleteUseCase
         Long ceoId = command.ceoId();
         Long closedDayId = command.closedDayId();
 
+        shopBusinessHourOwnerValidator.validateClosedDayOwnership(ceoId, closedDayId);
         ShopChangeActor actor = ShopChangeActor.ceo(ceoId);
         shopBusinessHourService.deleteClosedDay(closedDayId, actor);
     }

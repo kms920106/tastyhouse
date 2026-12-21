@@ -33,4 +33,9 @@ class ShopBusinessHourOwnerValidator {
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_BREAK_TIME_NOT_FOUND));
         shopOwnershipValidator.validateOwnership(ceoId, breakTime.getShopId().value());
     }
+
+    public void validateClosedDayOwnership(Long ceoId, Long closedDayId) {
+        shopBusinessHourLoadPort.findClosedDayById(closedDayId)
+            .ifPresent(closedDay -> shopOwnershipValidator.validateOwnership(ceoId, closedDay.getShopId().value()));
+    }
 }

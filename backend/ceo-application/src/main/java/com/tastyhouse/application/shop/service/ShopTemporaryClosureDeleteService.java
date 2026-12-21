@@ -22,15 +22,18 @@ class ShopTemporaryClosureDeleteService implements ShopTemporaryClosureDeleteUse
     private final ShopTemporaryClosureLoadPort shopTemporaryClosureLoadPort;
     private final ShopTemporaryClosureSavePort shopTemporaryClosureSavePort;
     private final ShopChangeHistoryRecorder shopChangeHistoryRecorder;
+    private final ShopOwnershipValidator shopOwnershipValidator;
 
     public ShopTemporaryClosureDeleteService(
         ShopTemporaryClosureLoadPort shopTemporaryClosureLoadPort,
         ShopTemporaryClosureSavePort shopTemporaryClosureSavePort,
-        ShopChangeHistoryRecorder shopChangeHistoryRecorder
+        ShopChangeHistoryRecorder shopChangeHistoryRecorder,
+        ShopOwnershipValidator shopOwnershipValidator
     ) {
         this.shopTemporaryClosureLoadPort = shopTemporaryClosureLoadPort;
         this.shopTemporaryClosureSavePort = shopTemporaryClosureSavePort;
         this.shopChangeHistoryRecorder = shopChangeHistoryRecorder;
+        this.shopOwnershipValidator = shopOwnershipValidator;
     }
 
     @Override
@@ -40,6 +43,7 @@ class ShopTemporaryClosureDeleteService implements ShopTemporaryClosureDeleteUse
 
         ShopTemporaryClosure temporaryClosure = shopTemporaryClosureLoadPort.findById(temporaryClosureId)
             .orElseThrow(() -> new ResourceNotFoundException(CeoErrorCode.SHOP_TEMPORARY_CLOSURE_NOT_FOUND));
+        shopOwnershipValidator.validateOwnership(ceoId, temporaryClosure.getShopId().value());
         shopTemporaryClosureSavePort.deleteById(temporaryClosureId);
 
         ShopChangeActor actor = ShopChangeActor.ceo(ceoId);

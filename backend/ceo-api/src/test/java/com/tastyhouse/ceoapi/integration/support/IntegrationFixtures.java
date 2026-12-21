@@ -28,6 +28,9 @@ public final class IntegrationFixtures {
         "SHOP_DELIVERY_TIP_SETTING",
         "SHOP_DELIVERY_AREA",
         "ADMIN_DONG",
+        "SHOP_CLOSED_DAY",
+        "SHOP_TEMPORARY_CLOSURE",
+        "SHOP_PHONE_NUMBER",
         "SHOP",
         "MEMBER"
     );
@@ -153,6 +156,30 @@ public final class IntegrationFixtures {
             "INSERT INTO SHOP_DELIVERY_TIP_TIER (shop_id, tier_order, min_order_amount, tip_amount, created_at, updated_at) "
                 + "VALUES (?, ?, ?, ?, ?, ?)",
             shopId, tierOrder, minOrderAmount, tipAmount, now, now
+        );
+    }
+
+    public long insertClosedDay(long shopId, String closedDayType) {
+        return insert(
+            "INSERT INTO SHOP_CLOSED_DAY (shop_id, closed_day_type) VALUES (?, ?)",
+            shopId, closedDayType
+        );
+    }
+
+    public long insertTemporaryClosure(long shopId, LocalDate startDate, LocalDate endDate) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_TEMPORARY_CLOSURE (shop_id, start_date, end_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+            shopId, startDate, endDate, now, now
+        );
+    }
+
+    public long insertPhoneNumber(long shopId, String phoneNumber, boolean primary) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_PHONE_NUMBER (shop_id, phone_number, is_primary, is_virtual, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?)",
+            shopId, phoneNumber, primary ? 1 : 0, 0, now, now
         );
     }
 

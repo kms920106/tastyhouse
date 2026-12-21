@@ -2299,3 +2299,68 @@ backend 고유 컨벤션의 상세판은 전부 `backend/CLAUDE.md` 한 파일�
 - **ceo 소유권 테스트 범위 밖**: 시간별·공휴일 배달팁(`ShopDeliveryTipSchedulesUpdateService`·`ShopDeliveryTipHolidayUpdateService`), 배달팁 해제 2종, 배달지역 일괄·도형·반경, 영업 임시중지는 같은 검증기 패턴이지만 이번에 덮지 않았습니다. 다음 투자 후보입니다.
 - **시간·공휴일 배달팁의 주문 대조는 검증하지 않습니다.** 실행 시각에 의존해 시계 주입 없이는 결정적으로 쓸 수 없습니다. 메뉴 옵션 가격·할인가(`discount_price`) 위변조 대조도 남은 공백입니다.
 - **파일명 규칙이 덮지 않는 배달팁 입력 경로**: `ShopDeliveryResolution`(서버 계산 거리·배달팁 내역을 주문 서비스에 넘기는 record)과 `MemberDeliveryAddress*`(배달 주소의 좌표·행정동 공급)는 이름에 규칙 토큰이 없어 가드 대상이 아닙니다. 사용자가 고른 범위(배달팁 계열 파일명 + `product` 패키지)를 지킨 결과이며, 회귀는 CI가 사후에 잡습니다.
+
+<a id="decision-0104"></a>
+
+### 0104. 점주 가게 설정 소유권 통합 테스트 전면 확장과 행 id 경로 IDOR 4건 교정
+
+- 상태: 채택
+- 결정 커밋: 미정
+- 대체한 결정: —
+
+#### 맥락
+
+[결정 0102](#decision-0102)는 점주 가게 설정의 소유권 통합 테스트를 배달팁 3종·배달지역 추가/삭제·노출 상태에만 추가하고 나머지를 다음 투자 후보로 남겼습니다. 나머지를 실측하니 두 가지가 나왔습니다.
+
+1. **실제 IDOR 4건.** 경로에 가게 id가 없는 아래 엔드포인트는 점주 id를 변경 이력의 "누가 바꿨나" 칸에만 쓰고, 대상 행이 그 점주의 가게인지 대조하지 않았습니다. 다른 점주가 순번 id를 훑어 남의 가게 휴무를 지우거나(쉬는 날에 "영업 중"으로 보여 주문·예약이 들어옴), 남의 가게 대표 전화번호를 지우거나 바꿀 수 있었습니다(`SHOP.phone_number`가 바뀌어 고객 전화가 엉뚱한 번호로 감).
+   - `DELETE /api/shops/v1/closed-days/{closedDayId}`
+   - `DELETE /api/shops/v1/temporary-closures/{temporaryClosureId}`
+   - `DELETE /api/shops/v1/phone-numbers/{phoneNumberId}`
+   - `PATCH /api/shops/v1/phone-numbers/{phoneNumberId}/primary`
+2. **테스트 없는 쓰기 경로 약 55개.** 코드상으로는 소유권 검증이 쓰기보다 먼저 실행되지만, 지키는 테스트가 없어 검증 호출을 지워도 아무 테스트도 실패하지 않습니다. `integration_guard.py`는 이 파일들을 `:ceo-api:integrationTest` 대상으로 판정하지만 그 태스크에 해당 테스트가 없어 무관한 테스트만 돌고 스탬프가 찍혔습니다.
+
+#### 이전 규칙
+
+`docs/conventions/domain-model.md` "점주 가게 관리(ceo-api) 소유권 검증 규칙" 절은 "하위 리소스 식별자만 경로에 있고 단건→shopId 역조회 메서드가 없으면 소유권 검증을 생략하고 그대로 위임한다"고 허용했고, 예시가 바로 `/v1/phone-numbers/{phoneNumberId}`였습니다. 실제로는 `ShopPhoneNumberLoadPort#findById`·`ShopBusinessHourLoadPort#findClosedDayById`·`ShopTemporaryClosureLoadPort#findById`가 모두 있어 역조회가 가능했습니다.
+
+#### 결정
+
+| 서비스 (`backend/ceo-application/src/main/java/com/tastyhouse/application/shop/service/`) | before | after |
+|---|---|---|
+| `ShopClosedDayOwnerDeleteService#deleteClosedDay` | core `ShopBusinessHourService#deleteClosedDay`에 바로 위임 | `ShopBusinessHourOwnerValidator#validateClosedDayOwnership`(신설 — 행이 없으면 통과, 있으면 `ShopOwnershipValidator`) 뒤 위임 |
+| `ShopTemporaryClosureDeleteService#deleteTemporaryClosure` | 조회(404) → 삭제 → 이력 | 조회(404) → `ShopOwnershipValidator` → 삭제 → 이력 |
+| `ShopPhoneNumberDeleteService#deletePhoneNumber` | `ShopPhoneNumberRegistryService`에 바로 위임 | `ShopPhoneNumberLoadPort#findById`(없으면 404 `SHOP_PHONE_NUMBER_NOT_FOUND`) → `ShopOwnershipValidator` → 위임 |
+| `ShopPhoneNumberPrimaryDesignateService#designatePrimary` | 같음 | 같음(조회 → 검증 → 위임) |
+
+| 요청 | before | after |
+|---|---|---|
+| 남의 가게 행 id로 위 4개 요청 | 200, 남의 가게 데이터 변경 | 403 `SHOP_ACCESS_DENIED`, 행·이력 그대로 |
+| 없는 휴무일 id | 200 no-op | 200 no-op(유지) |
+| 없는 임시휴무·전화번호 id | 404 | 404(유지) |
+| 자기 가게 행 | 200 | 200(유지) |
+
+통합 테스트는 피해 등급 순으로 4개 덩어리에 나눠 추가합니다. 이 결정이 네 덩어리 전체를 덮습니다.
+
+| 순서 | 덩어리 | 내용 |
+|---|---|---|
+| 1 | IDOR 교정 | 위 4건 교정 + `ShopClosureDeleteAuthzIntegrationTest`(I1~I4·I11)·`ShopPhoneNumberAuthzIntegrationTest`(I5~I10) |
+| 2 | 돈 | 배달팁 시간별·공휴일·해제 2종, 배달지역 일괄 2종·도형 2종·반경, 최소주문금액 |
+| 3 | 권한 | 영업시간·브레이크타임 6종, 공휴일휴무·정기휴무·임시휴무 생성, 주문정지 3종, 예약주문 |
+| 4 | 데이터 손상 | 공지·콘텐츠 게시판·메뉴모음컷·원산지·소개·편의정보·주문안내·편의시설·라이더 안내·심사 요청 6종 |
+
+규칙 본문은 `docs/conventions/domain-model.md`의 "점주 가게 관리(ceo-api) 소유권 검증 규칙" 절과 `application-core/AGENTS.md`의 "소유권 역조회를 생략하지 않는다 — 실제 IDOR 사고의 근거" 절입니다.
+
+#### 근거
+
+- **검증을 ceo 서비스에 둔다.** `ShopBusinessHourService`는 `application-core`에 있고 admin의 `ShopClosedDayDeleteService`도 `deleteClosedDay`를 씁니다. 관리자는 모든 가게를 다루므로 core에 점주 검증을 넣으면 admin이 깨집니다. 선례 `ShopDeliveryAreaDeleteService#removeDeliveryArea`(조회 → 검증 → 위임)와 같은 모양입니다. `ShopPhoneNumberRegistryService`는 ceo 전용이지만 같은 패턴으로 맞춥니다.
+- **403을 쓴다.** shop 컨텍스트의 기존 행 id 경로(배달지역 삭제, 영업시간·브레이크타임 수정/삭제)가 모두 `ShopOwnershipValidator`를 거쳐 403을 냅니다. product 컨텍스트(`ProductImageDeleteService`·`ProductOptionGroupOwnershipValidator`)는 404를 냅니다.
+- **휴무일 "없음"은 200을 유지한다.** 404로 바꾸려면 `SHOP_CLOSED_DAY_NOT_FOUND`가 필요한데, 이 코드는 `ErrorCatalogSnapshotTest`의 삭제 목록에 있어 되살리면 스냅샷이 깨집니다. 응답 계약 변경을 최소로 하려고 현행을 유지하고 I11로 고정합니다.
+- 새 에러코드는 없습니다.
+- 테스트를 먼저 쓰고 운영 코드를 고치기 전에 돌려 I1·I3·I7·I9가 200으로 실패하는 것을 확인했습니다. 테스트가 엉뚱한 이유로 통과하는 거짓 통과가 아님을 보이기 위해서입니다.
+
+#### 결과·감수한 손실
+
+- **403/404 이원화**: shop은 403, product는 404입니다. 통일은 별도 결정으로 남깁니다.
+- **휴무일 존재 여부 노출**: 없는 id는 200, 남의 id는 403이라 id 존재가 드러납니다. shop 컨텍스트 전반이 같은 수준입니다.
+- **가드 단독 미판정**: `ShopClosedDayOwnerDeleteService.java`에는 `OwnershipValidator`·`ACCESS_DENIED` 토큰이 없어 이 파일만 바꾸는 커밋은 `integration_guard.py`가 통합 테스트 대상으로 보지 않습니다. 검증기와 함께 바꾸면 판정되고, 단독 회귀는 push 뒤 CI가 사후에 잡습니다.
+- product 쪽 등 다른 행 id 경로의 IDOR 전수 점검은 범위 밖입니다.
