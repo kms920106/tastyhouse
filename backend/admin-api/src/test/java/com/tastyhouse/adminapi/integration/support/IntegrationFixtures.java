@@ -159,6 +159,24 @@ public final class IntegrationFixtures {
         );
     }
 
+    public long insertPendingTossPayment(long orderId, String pgOrderId, int amount) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PAYMENT (order_id, payment_method, payment_status, amount, pg_provider, pg_order_id, "
+                + "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            orderId, "CREDIT_CARD", "PENDING", amount, "TOSS", pgOrderId, now, now
+        );
+    }
+
+    public long insertPendingOnSitePayment(long orderId, String pgOrderId, int amount) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PAYMENT (order_id, payment_method, payment_status, amount, pg_order_id, "
+                + "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            orderId, "CASH_ON_SITE", "PENDING", amount, pgOrderId, now, now
+        );
+    }
+
     public void setEarnedPoint(long orderId, int earnedPoint) {
         jdbc.update("UPDATE ORDERS SET earned_point = ? WHERE id = ?", earnedPoint, orderId);
     }
