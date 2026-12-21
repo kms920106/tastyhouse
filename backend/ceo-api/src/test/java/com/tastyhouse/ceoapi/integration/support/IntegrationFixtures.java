@@ -1,5 +1,6 @@
 package com.tastyhouse.ceoapi.integration.support;
 
+import java.math.BigDecimal;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.time.LocalDate;
@@ -26,6 +27,9 @@ public final class IntegrationFixtures {
         "SHOP_DELIVERY_TIP_REGION",
         "SHOP_DELIVERY_TIP_TIER",
         "SHOP_DELIVERY_TIP_SETTING",
+        "SHOP_DELIVERY_TIP_SCHEDULE",
+        "SHOP_DELIVERY_TIP_HOLIDAY",
+        "SHOP_DELIVERY_AREA_POLYGON",
         "SHOP_DELIVERY_AREA",
         "ADMIN_DONG",
         "SHOP_CLOSED_DAY",
@@ -136,17 +140,43 @@ public final class IntegrationFixtures {
     }
 
     public long insertAdminDong(String code, String dongName) {
+        return insertAdminDong(code, dongName, null, null);
+    }
+
+    public long insertAdminDong(String code, String dongName, BigDecimal centerLatitude, BigDecimal centerLongitude) {
         return insert(
-            "INSERT INTO ADMIN_DONG (code, sido_name, sigungu_name, dong_name, is_active) VALUES (?, ?, ?, ?, ?)",
-            code, "서울특별시", "강남구", dongName, 1
+            "INSERT INTO ADMIN_DONG (code, sido_name, sigungu_name, dong_name, is_active, center_latitude, center_longitude) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            code, "서울특별시", "강남구", dongName, 1, centerLatitude, centerLongitude
         );
     }
 
     public long insertShopDeliveryArea(long shopId, long adminDongId) {
+        return insertShopDeliveryArea(shopId, adminDongId, "MANUAL");
+    }
+
+    public long insertShopDeliveryArea(long shopId, long adminDongId, String source) {
         LocalDateTime now = LocalDateTime.now();
         return insert(
             "INSERT INTO SHOP_DELIVERY_AREA (shop_id, admin_dong_id, source, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
-            shopId, adminDongId, "MANUAL", now, now
+            shopId, adminDongId, source, now, now
+        );
+    }
+
+    public long insertDeliveryAreaPolygon(
+        long shopId,
+        String rings,
+        BigDecimal centerLatitude,
+        BigDecimal centerLongitude,
+        int maxRadiusMeters,
+        int ringCount,
+        int vertexCount
+    ) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_DELIVERY_AREA_POLYGON (shop_id, rings, center_latitude, center_longitude, max_radius_meters, "
+                + "ring_count, vertex_count, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            shopId, rings, centerLatitude, centerLongitude, maxRadiusMeters, ringCount, vertexCount, now, now
         );
     }
 
@@ -156,6 +186,47 @@ public final class IntegrationFixtures {
             "INSERT INTO SHOP_DELIVERY_TIP_TIER (shop_id, tier_order, min_order_amount, tip_amount, created_at, updated_at) "
                 + "VALUES (?, ?, ?, ?, ?, ?)",
             shopId, tierOrder, minOrderAmount, tipAmount, now, now
+        );
+    }
+
+    public long insertDeliveryTipSetting(
+        long shopId,
+        String extraTipType,
+        Integer baseDistanceMeters,
+        String surchargeUnit,
+        Integer surchargeAmount
+    ) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_DELIVERY_TIP_SETTING (shop_id, extra_tip_type, base_distance_meters, surcharge_unit, "
+                + "surcharge_amount, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            shopId, extraTipType, baseDistanceMeters, surchargeUnit, surchargeAmount, now, now
+        );
+    }
+
+    public long insertDeliveryTipRegion(long shopId, long adminDongId, int tipAmount) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_DELIVERY_TIP_REGION (shop_id, admin_dong_id, tip_amount, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?)",
+            shopId, adminDongId, tipAmount, now, now
+        );
+    }
+
+    public long insertDeliveryTipSchedule(long shopId, String dayType, LocalTime startTime, LocalTime endTime, int tipAmount) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_DELIVERY_TIP_SCHEDULE (shop_id, day_type, start_time, end_time, tip_amount, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            shopId, dayType, startTime, endTime, tipAmount, now, now
+        );
+    }
+
+    public long insertDeliveryTipHoliday(long shopId, int tipAmount) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_DELIVERY_TIP_HOLIDAY (shop_id, tip_amount, created_at, updated_at) VALUES (?, ?, ?, ?)",
+            shopId, tipAmount, now, now
         );
     }
 

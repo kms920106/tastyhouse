@@ -22,6 +22,8 @@ class ShopDeliveryAreaAuthzIntegrationTest extends IntegrationTestSupport {
 
     private static final String CREATE_PATH = "/api/shops/v1/{id}/delivery-areas";
     private static final String DELETE_PATH = "/api/shops/v1/delivery-areas/{deliveryAreaId}";
+    private static final String BULK_CREATE_PATH = "/api/shops/v1/{id}/delivery-areas/bulk";
+    private static final String BULK_DELETE_PATH = "/api/shops/v1/{id}/delivery-areas/bulk-delete";
 
     private long ownerCeoId;
     private long otherCeoId;
@@ -81,6 +83,59 @@ class ShopDeliveryAreaAuthzIntegrationTest extends IntegrationTestSupport {
 
         assertThat(registeredAdminDongIds()).isEmpty();
         assertSingleChangeHistory("DELIVERY_AREA", "DELETE");
+    }
+
+    @Test
+    @DisplayName("D5 다른 점주가 남의 가게에 배달지역을 일괄 추가하면 403 SHOP_ACCESS_DENIED이고 배달지역은 X 1행 그대로이며 이력이 없다")
+    void otherOwnerCannotAddDeliveryAreasInBulk() throws Exception {
+        bulk(BULK_CREATE_PATH, tokens.ceo(otherCeoId), adminDongYId)
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.errorCode").value("SHOP_ACCESS_DENIED"));
+
+        assertThat(registeredAdminDongIds()).containsExactly(adminDongXId);
+        assertNoChangeHistory();
+    }
+
+    @Test
+    @DisplayName("D6 가게 점주가 배달지역을 일괄 추가하면 200이고 추가 1건·전체 2건으로 X·Y가 되며 DELIVERY_AREA UPDATE 이력이 1행 남는다")
+    void ownerAddsDeliveryAreasInBulk() throws Exception {
+        bulk(BULK_CREATE_PATH, tokens.ceo(ownerCeoId), adminDongYId)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.addedCount").value(1))
+            .andExpect(jsonPath("$.data.totalCount").value(2));
+
+        assertThat(registeredAdminDongIds()).containsExactlyInAnyOrder(adminDongXId, adminDongYId);
+        assertSingleChangeHistory("DELIVERY_AREA", "UPDATE");
+    }
+
+    @Test
+    @DisplayName("D7 다른 점주가 남의 가게 배달지역을 일괄 삭제하면 403 SHOP_ACCESS_DENIED이고 X 행이 남으며 이력이 없다")
+    void otherOwnerCannotDeleteDeliveryAreasInBulk() throws Exception {
+        bulk(BULK_DELETE_PATH, tokens.ceo(otherCeoId), adminDongXId)
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.errorCode").value("SHOP_ACCESS_DENIED"));
+
+        assertThat(registeredAdminDongIds()).containsExactly(adminDongXId);
+        assertNoChangeHistory();
+    }
+
+    @Test
+    @DisplayName("D8 가게 점주가 배달지역을 일괄 삭제하면 200이고 삭제 1건·전체 0건으로 배달지역이 비며 DELIVERY_AREA UPDATE 이력이 1행 남는다")
+    void ownerDeletesDeliveryAreasInBulk() throws Exception {
+        bulk(BULK_DELETE_PATH, tokens.ceo(ownerCeoId), adminDongXId)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.removedCount").value(1))
+            .andExpect(jsonPath("$.data.totalCount").value(0));
+
+        assertThat(registeredAdminDongIds()).isEmpty();
+        assertSingleChangeHistory("DELIVERY_AREA", "UPDATE");
+    }
+
+    private ResultActions bulk(String path, String token, long adminDongId) throws Exception {
+        return mockMvc.perform(post(path, shopId)
+            .header(HttpHeaders.AUTHORIZATION, tokens.bearer(token))
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"adminDongIds\":[" + adminDongId + "]}"));
     }
 
     private ResultActions create(String token) throws Exception {
