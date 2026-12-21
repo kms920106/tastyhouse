@@ -78,6 +78,8 @@
 
 수동 차감도 같은 방식이다. 금액과 사유를 입력해 회원의 포인트를 뺀다. 다만 보유 잔액보다 많은 금액은 차감할 수 없어, 잔액을 넘어서는 차감을 시도하면 포인트가 부족하다는 안내를 받고 아무것도 바뀌지 않는다.
 
+존재하지 않는 회원 번호로는 적립할 수 없다. 회원 번호를 잘못 입력하면 '회원을 찾을 수 없습니다' 안내를 받고 아무 포인트도 생기지 않는다. 포인트 정보가 없는 회원에게서는 차감할 수 없다([결정 0109](#decision-0109)).
+
 ### 회원이 자기 포인트를 확인한다
 
 회원은 사용 가능 포인트와 이번 달 소멸 예정 포인트를 확인한다. 포인트 내역 화면에서는 그 두 숫자와 함께 적립·사용 이력 목록을 함께 본다. 주문 화면에서는 이번 주문에 쓸 수 있는 포인트 금액을 확인한다.
@@ -113,7 +115,8 @@
 | 결제 취소 시 적립분 회수는 남은 잔액만큼만 한다 | 회원이 적립분을 이미 써 버렸어도 결제 취소가 실패하지 않는다. 회수는 가능한 만큼만 이루어지고 환불은 정상 진행된다 |
 | 아직 적립되지 않은 현장 결제의 취소는 회수하지 않는다 | 받지 않은 포인트가 다른 잔액에서 빠지지 않는다 |
 | 적립·환급·회수가 실패하면 배치가 다시 처리한다 | 일시적 장애로 포인트가 영구히 빠지지 않는다. 처리 완료 표시는 포인트 변경과 같은 트랜잭션에서만 바뀌어 중복 적립·환급이 없다 |
-| 포인트 정보가 없는 회원도 적립받을 수 있다 | 처음 적립 시 잔액 0인 정보가 자동으로 만들어져 적립이 정상 진행된다. 같은 회원에게 첫 적립이 동시에 여러 건 와도 정보는 하나만 만들어지고 모든 적립이 반영된다 |
+| 관리자는 존재하지 않는 회원 번호로 적립할 수 없다 | 회원 1234에게 줄 보상을 오타로 12345(없는 번호)에 넣으면 `MEMBER_NOT_FOUND`(404) '회원을 찾을 수 없습니다' 안내를 받고 포인트·이력이 생기지 않는다. 관리자가 성공으로 착각해 실제 회원이 보상을 못 받는 일을 막는다([결정 0109](#decision-0109)) |
+| 포인트 정보가 없는 실제 회원도 적립받을 수 있다 | 처음 적립 시 잔액 0인 정보가 자동으로 만들어져 적립이 정상 진행된다. 같은 회원에게 첫 적립이 동시에 여러 건 와도 정보는 하나만 만들어지고 모든 적립이 반영된다 |
 | 포인트 정보가 없는 회원은 사용·차감·환불할 수 없다 | 포인트 정보를 찾을 수 없다는 안내를 받는다. 한 번도 포인트가 붙은 적 없는 회원에게 차감을 시도한 경우다 |
 | 현장 결제 적립률은 10%로 고정되어 있다 | 회원이나 관리자가 적립률을 바꿀 수 없다. 변경하려면 시스템 설정 변경이 필요하다 |
 | 환불 요청 접수만으로는 포인트가 움직이지 않는다 | 요청 단계에서 잔액이 바뀌지 않고, 취소가 확정될 때 한 번만 환급·회수가 이루어져 같은 금액이 두 번 반영되지 않는다 |
@@ -250,3 +253,39 @@
 - **중복 인덱스 `idx_point_member_id`를 제거했습니다.** 옵티마이저가 비유니크 인덱스를 고르면 next-key·gap lock이 잡혀 잠금 범위가 넓어지기 때문입니다. `schema.sql`과 `PointJpaEntity`의 선언을 함께 지웠습니다. `ddl-auto: validate`는 인덱스를 검사하지 않으므로 부팅에는 영향이 없지만, 로컬·운영 DB에는 `ALTER TABLE POINT DROP INDEX idx_point_member_id`를 따로 적용해야 합니다.
 
 - **후속 과제 — 쿠폰 사용**: `CouponIssueService#useCoupon`에도 같은 계열의 read-modify-write 경합이 있는지 점검합니다.
+
+<a id="decision-0109"></a>
+
+### 0109. 관리자 수동 적립은 회원 존재를 먼저 확인한다
+
+- 상태: 채택
+- 결정 커밋: 미정
+- 대체한 결정: —
+
+#### 맥락
+
+원장 `PointLedgerService#earnPoints`는 첫 적립을 받는 회원을 위해 `PointSavePort#saveIfAbsent`로 `POINT` 행을 먼저 만듭니다([결정 0058](#decision-0058)). 관리자 수동 적립(`POST /api/points/v1/members/{memberId}/earn`, `backend/admin-application/src/main/java/com/tastyhouse/application/point/service/PointEarnService.java`)은 이 원장을 그대로 불러, 관리자가 회원 번호를 잘못 입력하면 `MEMBER`에 없는 `member_id`로 `POINT`·`POINT_HISTORY` 행이 생기고 200으로 응답했습니다. 관리자는 지급이 됐다고 믿고, 받아야 할 회원은 받지 못했습니다.
+
+#### 이전 규칙
+
+"포인트 정보가 없는 회원도 적립받을 수 있다"가 회원 존재 여부를 따지지 않았습니다.
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| `PointEarnService#earnPoint` | 원장 `earnPoints`만 호출 | `MemberLoadPort#findById`로 회원을 먼저 확인하고, 없으면 `ResourceNotFoundException(ApplicationErrorCode.MEMBER_NOT_FOUND)` |
+| 없는 회원 번호로 적립 | 200, 주인 없는 `POINT`·`POINT_HISTORY` 행 생성 | 404 `MEMBER_NOT_FOUND`, 행 생성 없음 |
+| 있는 회원 적립(포인트 행 유무 무관) | 200 | 200(같음) |
+| 차감 | 행 없음 404 `POINT_NOT_FOUND`, 잔액 초과 400 `POINT_INSUFFICIENT` | 같음(테스트로 고정만) |
+
+#### 근거
+
+- 원장이 아니라 admin 입구에서 막습니다. 원장 `earnPoints`는 추천 보상(`ReferralRegisteredEventListener`)과 현장결제 적립(`PaymentEventListener`)도 부르는데, 이 호출자들은 이미 존재하는 회원 id만 넘기고 커밋 뒤 리스너라 예외가 나면 적립이 조용히 사라집니다. 원장에 검사를 넣으면 이들의 실패 양상까지 바뀝니다. 잘못된 id가 들어오는 입구는 관리자 수동 입력 하나뿐입니다.
+- 새 에러코드가 필요 없습니다. `MEMBER_NOT_FOUND`(404)는 `ApplicationErrorCode`에 이미 있고 admin의 `MemberActivateService`가 같은 방식으로 씁니다.
+- 고정하는 테스트: `backend/admin-application/src/test/java/com/tastyhouse/application/point/service/PointEarnServiceTest.java`(회원 없으면 원장 미호출), `backend/admin-api/src/test/java/com/tastyhouse/adminapi/integration/point/PointAdjustIntegrationTest.java` J2(대조 짝 J1). J2는 이 변경 전 코드에서 200으로 실패하는 것을 확인했습니다.
+
+#### 결과·감수한 손실
+
+- **탈퇴·정지 회원에게는 여전히 적립됩니다.** 이번 검사는 회원 행이 있는지만 봅니다. 상태별 허용 여부는 제품 결정이 필요해 범위 밖에 두었습니다.
+- 존재 확인과 원장 호출 사이에 회원 행이 사라지는 경합은 다루지 않습니다. 회원 행은 물리 삭제되지 않는다고 가정했고, 확인하지 않았습니다.
