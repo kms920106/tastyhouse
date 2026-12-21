@@ -25,17 +25,29 @@ class OrderAmountTamperIntegrationTest extends IntegrationTestSupport {
     private static final int POINT_BALANCE = 1_000;
     private static final int TAMPER_DELTA = 1_000;
     private static final int TAMPERED_CUP_DEPOSIT = 300;
+    private static final String DELIVERY_METHOD = "DELIVERY";
+    private static final int BASE_TIP = 3_000;
+    private static final int BASE_DISTANCE_METERS = 1_000;
+    private static final String SURCHARGE_UNIT = "PER_500M";
+    private static final int SURCHARGE_AMOUNT = 500;
+    private static final int DISTANCE_SURCHARGE = 1_500;
+    private static final int REGION_SURCHARGE = 2_000;
+    private static final double SHOP_LONGITUDE = 127.0;
+    private static final double DISTANCE_ADDRESS_LATITUDE = 37.52;
+    private static final double REGION_ADDRESS_LATITUDE = 37.5005;
 
     private long memberId;
+    private long shopId;
+    private long productId;
     private long memberCouponId;
     private OrderCreateBody validBody;
 
     @BeforeEach
     void seedOrderableShop() {
         memberId = fixtures.insertMember("tamper-member");
-        long shopId = fixtures.insertShop("금액 위변조 통합 테스트 가게");
+        shopId = fixtures.insertShop("금액 위변조 통합 테스트 가게");
         fixtures.insertShopOrderMethod(shopId, ORDER_METHOD);
-        long productId = fixtures.insertProduct(shopId, "위변조 테스트 상품", PRODUCT_PRICE);
+        productId = fixtures.insertProduct(shopId, "위변조 테스트 상품", PRODUCT_PRICE);
         fixtures.insertProductPrice(productId, PRODUCT_PRICE);
         memberCouponId = fixtures.insertUnusedMemberCoupon(memberId, fixtures.insertAmountCoupon("위변조 쿠폰", COUPON_DISCOUNT));
         fixtures.insertPoint(memberId, POINT_BALANCE);
@@ -100,6 +112,75 @@ class OrderAmountTamperIntegrationTest extends IntegrationTestSupport {
         assertRejected(validBody.withFinalAmount(validBody.finalAmount() - TAMPER_DELTA), "ORDER_FINAL_AMOUNT_MISMATCH");
     }
 
+    @Test
+    @DisplayName("M8 거리 할증 배달 주문에 기본팁 3,000원과 거리 할증 1,500원을 더한 배달팁 4,500원을 보내면 200이고 거리가 주문에 기록된다")
+    void distanceSurchargedDeliveryIsAccepted() throws Exception {
+        long addressId = seedDistanceDelivery();
+
+        placeOrder(OrderCreateBody.delivery(shopId, productId, PRODUCT_PRICE, addressId, BASE_TIP + DISTANCE_SURCHARGE))
+            .andExpect(status().isOk());
+
+        assertThat(orderCount()).isEqualTo(1);
+        assertThat(orderedDeliveryTip()).isEqualTo(BASE_TIP + DISTANCE_SURCHARGE);
+        assertThat(jdbc.queryForObject("SELECT delivery_distance_meters FROM ORDERS", Integer.class))
+            .isBetween(2_001, 2_499);
+    }
+
+    @Test
+    @DisplayName("M9 거리 할증 배달 주문에 할증을 뺀 배달팁 3,000원을 보내면 400 ORDER_DELIVERY_TIP_AMOUNT_MISMATCH이고 주문이 롤백된다")
+    void distanceSurchargeOmittedIsRejected() throws Exception {
+        long addressId = seedDistanceDelivery();
+
+        assertDeliveryRejected(OrderCreateBody.delivery(shopId, productId, PRODUCT_PRICE, addressId, BASE_TIP));
+    }
+
+    @Test
+    @DisplayName("M10 지역 할증 배달 주문에 기본팁 3,000원과 지역 할증 2,000원을 더한 배달팁 5,000원을 보내면 200이고 행정동이 주문에 기록된다")
+    void regionSurchargedDeliveryIsAccepted() throws Exception {
+        long adminDongId = fixtures.insertAdminDong("1111000000", "할증동");
+        long addressId = seedRegionDelivery(adminDongId);
+
+        placeOrder(OrderCreateBody.delivery(shopId, productId, PRODUCT_PRICE, addressId, BASE_TIP + REGION_SURCHARGE))
+            .andExpect(status().isOk());
+
+        assertThat(orderCount()).isEqualTo(1);
+        assertThat(orderedDeliveryTip()).isEqualTo(BASE_TIP + REGION_SURCHARGE);
+        assertThat(jdbc.queryForObject("SELECT delivery_admin_dong_id FROM ORDERS", Long.class)).isEqualTo(adminDongId);
+    }
+
+    @Test
+    @DisplayName("M11 지역 할증 배달 주문에 할증을 뺀 배달팁 3,000원을 보내면 400 ORDER_DELIVERY_TIP_AMOUNT_MISMATCH이고 주문이 롤백된다")
+    void regionSurchargeOmittedIsRejected() throws Exception {
+        long adminDongId = fixtures.insertAdminDong("1111000000", "할증동");
+        long addressId = seedRegionDelivery(adminDongId);
+
+        assertDeliveryRejected(OrderCreateBody.delivery(shopId, productId, PRODUCT_PRICE, addressId, BASE_TIP));
+    }
+
+    private long seedDistanceDelivery() {
+        fixtures.insertShopOrderMethod(shopId, DELIVERY_METHOD);
+        fixtures.insertDeliveryTipTier(shopId, 0, 0, BASE_TIP);
+        fixtures.insertDistanceTipSetting(shopId, BASE_DISTANCE_METERS, SURCHARGE_UNIT, SURCHARGE_AMOUNT);
+        return fixtures.insertMemberDeliveryAddress(memberId, null, DISTANCE_ADDRESS_LATITUDE, SHOP_LONGITUDE);
+    }
+
+    private long seedRegionDelivery(long adminDongId) {
+        fixtures.insertShopOrderMethod(shopId, DELIVERY_METHOD);
+        fixtures.insertDeliveryTipTier(shopId, 0, 0, BASE_TIP);
+        fixtures.insertShopDeliveryArea(shopId, adminDongId);
+        fixtures.insertRegionTipSetting(shopId);
+        fixtures.insertRegionTip(shopId, adminDongId, REGION_SURCHARGE);
+        return fixtures.insertMemberDeliveryAddress(memberId, adminDongId, REGION_ADDRESS_LATITUDE, SHOP_LONGITUDE);
+    }
+
+    private void assertDeliveryRejected(OrderCreateBody body) throws Exception {
+        placeOrder(body)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errorCode").value("ORDER_DELIVERY_TIP_AMOUNT_MISMATCH"));
+
+        assertThat(orderCount()).isZero();
+    }
+
     private void assertRejected(OrderCreateBody tamperedBody, String expectedErrorCode) throws Exception {
         placeOrder(tamperedBody)
             .andExpect(status().isBadRequest())
@@ -120,6 +201,10 @@ class OrderAmountTamperIntegrationTest extends IntegrationTestSupport {
 
     private int orderCount() {
         return jdbc.queryForObject("SELECT COUNT(*) FROM ORDERS", Integer.class);
+    }
+
+    private int orderedDeliveryTip() {
+        return jdbc.queryForObject("SELECT delivery_tip_amount FROM ORDERS", Integer.class);
     }
 
     private int pointHistoryCount() {

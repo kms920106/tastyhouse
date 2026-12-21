@@ -27,8 +27,9 @@ STAMP_FILE = "integration-stamps"
 
 PACKAGE_KEYWORD = re.compile(
     r"/com/tastyhouse/(.+/)?(order|payment|coupon|point|reservation|auth|pg|tosspayments"
-    r"|security|emailverification|phoneverification)/"
+    r"|security|emailverification|phoneverification|product)/"
 )
+MONEY_INPUT_FILE = re.compile(r"/[^/]*(DeliveryTip|DeliveryArea|ShopOrderContext|GeoDistance)[^/]*\.java$")
 OWNERSHIP_TOKEN = re.compile(r"ACCESS_DENIED|OwnershipValidator")
 CROSS_APP_KEYWORD = re.compile(r"/(payment|pg|tosspayments|coupon|point|order)/")
 CROSS_APP_TRIGGER_TASKS = frozenset({WEB, ADMIN})
@@ -71,6 +72,8 @@ TASK_MAPPING = (
 
 def matches_keyword(path, before, after):
     if PACKAGE_KEYWORD.search(path):
+        return True
+    if MONEY_INPUT_FILE.search(path):
         return True
     if path.endswith(".java") and any(
         content is not None and OWNERSHIP_TOKEN.search(content) for content in (before, after)
