@@ -48,8 +48,7 @@ description: 요구사항·설계 질문을 받아 docs/tasks 플랜 문서(back
 ### 산출물별 필수 항목
 - `backend.md`·`frontend.md`·`playwright.md`·`api-verify.md`의 필수 항목은 루트 `CLAUDE.md`의 "플랜 산출물 문서 (docs/tasks)" 절을 그대로 따라.
 - 만들지 않은 문서는 **무엇을 왜 생략했는지** `backend.md`(덩어리 작업이면 `README.md`)의 "생략한 문서" 절에 적어. `/task-verify`가 이 절을 보고 의도된 생략인지 판단해.
-- 첫 산출물 문서(`backend.md`, 없으면 `frontend.md`, 덩어리 작업이면 덩어리 폴더마다 그 첫 문서) 제목 바로 아래에 `` - 브랜치: `{type}/{slug}` `` 줄을 둬. type은 커밋 컨벤션(`feat`·`fix`·`refactor`·`chore`·`docs`·`test`)을 따르고, 플랜 유형과 작업 주제로 정해. `/task-autopilot` 0단계가 이 줄을 읽어 브랜치를 만들어. 플랜 세션은 브랜치를 만들지 않아(`docs/tasks`만 쓰므로 필요 없음).
-- 독립적으로 구현·검증할 수 있는 기능이 여럿이면 덩어리별 하위 폴더로 나누고 `docs/tasks/README.md`에 목록·진행 순서·의존 관계·위험도를 적어. 진행 순서에는 "덩어리마다 브랜치·PR이 하나이며, 앞 덩어리 PR을 merge한 뒤 다음 덩어리를 `/task-autopilot {slug}`로 시작"을 명시해.
+- 독립적으로 구현·검증할 수 있는 기능이 여럿이면 덩어리별 하위 폴더로 나누고 `docs/tasks/README.md`에 목록·진행 순서·의존 관계·위험도를 적어.
 
 ### 결정형 플랜에 추가할 절 (`backend.md` 앞부분)
 - **문제 정의**: 지금 어떤 상황에서 무엇이 잘못될 수 있는지, 재현 타임라인과 함께.

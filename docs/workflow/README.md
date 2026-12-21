@@ -8,13 +8,12 @@
 
 ## 전체 흐름
 
-요구사항 문서 한 벌에서 main에 merge된 코드까지 아래 순서로 진행합니다. **리뷰는 검증보다 먼저, 보안 영향 경로가 바뀐 경우에만** 합니다.
+요구사항 문서 한 벌에서 커밋 가능한 코드까지 아래 순서로 진행합니다. **리뷰는 검증보다 먼저, 보안 영향 경로가 바뀐 경우에만** 합니다.
 
 ```
 1. 플랜 작성       /task-plan     → docs/tasks/{backend,frontend,api-verify,playwright}.md 생성
         ↓
-2. backend 구현    /task-autopilot → (0단계) main이면 {type}/{slug} 브랜치 생성
-                     → docs/tasks/backend.md 기준으로 구현  ┐ 인자 없이 /task-autopilot 한 번이면
+2. backend 구현    /task-autopilot → docs/tasks/backend.md 기준으로 구현  ┐ 인자 없이 /task-autopilot 한 번이면
                      (./gradlew build → integration_guard.py run)
         ↓
 3. frontend 구현   /task-autopilot → docs/tasks/frontend.md 기준으로 구현  ┘ 2 → 3을 순서대로 실행
@@ -24,7 +23,7 @@
 4. 검증            /task-verify → docs/tasks/api-verify.md(jar 기동 + curl) → playwright.md(MCP Playwright) 순서로 한 세션에서 실행
         ├─ 이슈 있음 → 4'. 이슈 수정  /task-autopilot docs/tasks/*-issue-v{N}.md (다른 탭) → 4 재실행
         │              같은 이슈 재현 또는 3라운드 초과 시 반복 중단 → 플랜 재검토
-        └─ 이슈 없음 → PR(사용자, "PR과 merge" 절): 커밋·push·gh pr create → integration 통과 → squash merge → 로컬 정리
+        └─ 이슈 없음 → 마무리: 추천 커밋 메시지, 커밋 가능
 ```
 
 **리뷰를 검증 앞에 두는 이유:** 리뷰에서 코드를 고치면 그 전에 한 검증은 무효가 됩니다. 리뷰를 먼저 끝내면 최종 코드를 한 번만 검증하면 됩니다. **조건부로 두는 이유:** 검증은 플랜이 적은 시나리오만 확인하므로, 시나리오 밖의 결함이 치명적인 인증·결제·IP 판별 같은 영역만 코드를 직접 읽는 리뷰로 보완합니다. 판정 기준은 아래 "리뷰 대상 판정" 절입니다.
@@ -53,42 +52,38 @@ plan 계열 명령과 `/task-*` 명령으로 시작한 세션은 응답 **맨 �
 - 명령이 여러 개면 코드 블록 안에 한 줄에 하나씩 적습니다. 덩어리 폴더 작업이면 slug나 경로를 붙입니다.
 - 다음 명령이 없으면(질문 대기·실패로 중단·지적 없음 등) 코드 블록 대신 `다음 명령 없음: {사유}` 한 줄을 적습니다.
 - **작업이 아직 진행 중인데 턴이 끝나면**(백그라운드 빌드·테스트·서브에이전트 결과 대기 등) "다른 탭에서 실행할 명령" 제목을 붙이지 않고 `다음 명령 없음: 진행 중({기다리는 것})` 한 줄만 적습니다. 제목이 붙으면 사람이 완료 보고로 오해합니다. 제목과 실제 다음 명령은 작업이 끝난 최종 보고에만 적습니다([결정 0090](#decision-0090)).
-- **`/task-verify`를 안내하는 행은 검증 문서가 있을 때만 적용합니다.** 대상 폴더(덩어리면 그 폴더, 아니면 `docs/tasks/`)에 `api-verify.md`와 `playwright.md`가 **둘 다 없으면** `/task-verify` 대신 `다음 명령 없음: 검증 문서 없음(의도된 생략), 커밋·PR 가능` 한 줄을 적습니다. plan 세션이 검증 문서를 생략한 작업(신규·변경 엔드포인트와 화면 변경이 없는 테스트 인프라·리팩터링·문서 작업)은 빌드와 테스트로 검증이 끝났기 때문입니다([결정 0086](#decision-0086)).
+- **`/task-verify`를 안내하는 행은 검증 문서가 있을 때만 적용합니다.** 대상 폴더(덩어리면 그 폴더, 아니면 `docs/tasks/`)에 `api-verify.md`와 `playwright.md`가 **둘 다 없으면** `/task-verify` 대신 `다음 명령 없음: 검증 문서 없음(의도된 생략), 커밋 가능` 한 줄을 적습니다. plan 세션이 검증 문서를 생략한 작업(신규·변경 엔드포인트와 화면 변경이 없는 테스트 인프라·리팩터링·문서 작업)은 빌드와 테스트로 검증이 끝났기 때문입니다([결정 0086](#decision-0086)).
 
 | 세션 | 결과 | 다음 명령 |
 |---|---|---|
 | plan 계열(`/task-plan` 포함) | `docs/tasks` 문서 작성 완료 | `/task-autopilot` (덩어리면 `/task-autopilot {slug}`) |
 | `/task-autopilot` (스펙) | 구현·빌드·통합 테스트 성공(대상 없음 포함), **리뷰 대상 경로 변경 있음** | `/task-review-loop` (덩어리면 기준 스펙 경로를 붙임). `*.sql`이 있으면 블록 위에 "DB 적용 후 실행" |
 | `/task-autopilot` (스펙) | 구현·빌드·통합 테스트 성공(대상 없음 포함), 리뷰 대상 경로 변경 없음 | `/task-verify` (덩어리면 `/task-verify {slug}`). `*.sql`이 있으면 블록 위에 "DB 적용 후 실행" |
-| `/task-autopilot` (스펙) | 구현·빌드·통합 테스트 성공(대상 없음 포함), 리뷰 대상 경로 변경 없음, **검증 문서 둘 다 없음** | `다음 명령 없음: 검증 문서 없음(의도된 생략), 커밋·PR 가능` |
+| `/task-autopilot` (스펙) | 구현·빌드·통합 테스트 성공(대상 없음 포함), 리뷰 대상 경로 변경 없음, **검증 문서 둘 다 없음** | `다음 명령 없음: 검증 문서 없음(의도된 생략), 커밋 가능` |
 | `/task-autopilot` (스펙) | backend 빌드 실패로 중단 | `다음 명령 없음: 빌드 실패` |
-| `/task-autopilot` (묶음 실행) | 0단계에서 main인데 미커밋 변경이 있어 중단 | `다음 명령 없음: 미커밋 변경이 남아 있어 브랜치 준비 중단` |
-| `/task-autopilot` (개별·이슈 파일 인자) | main에서 실행돼 중단 | `다음 명령 없음: main에서 실행됨, 작업 브랜치 필요` |
 | `/task-autopilot` (이슈 파일) | 수정·빌드·통합 테스트 성공(대상 없음 포함) | `/task-verify` |
 | `/task-autopilot` (스펙·이슈 파일) | 통합 테스트 실패(종료 1) | `다음 명령 없음: 통합 테스트 실패` |
 | `/task-autopilot` (스펙·이슈 파일) | Docker 미기동(종료 2) | `다음 명령 없음: Docker 미기동으로 통합 테스트 미실행(Docker 기동 후 python3 backend/scripts/integration_guard.py run)` |
 | `/task-autopilot` (스펙·이슈 파일) | 테스트 도중 대상 파일 변경(종료 3) | `다음 명령 없음: 통합 테스트 도중 대상 파일 변경, run 재실행 필요` |
 | `/task-verify` | 이슈 있음 | 이슈 파일마다 `/task-autopilot docs/tasks/…-issue-v{N}.md` |
 | `/task-verify` | 이슈 있음, **직전 라운드와 같은 이슈 재현 또는 N이 3 초과** | `다음 명령 없음: {같은 이슈 재현 \| 3라운드 초과}, 플랜 재검토 필요` |
-| `/task-verify` | 이슈 없음 | `다음 명령 없음: 검증 완료, 커밋·PR 가능` (보고에 추천 커밋 메시지) |
-| `/task-verify` | 검증 문서 둘 다 없음, 생략 사유가 기록돼 있음 | `다음 명령 없음: 검증 대상 문서 없음(의도된 생략), 커밋·PR 가능` |
+| `/task-verify` | 이슈 없음 | `다음 명령 없음: 검증 완료, 커밋 가능` (보고에 추천 커밋 메시지) |
+| `/task-verify` | 검증 문서 둘 다 없음, 생략 사유가 기록돼 있음 | `다음 명령 없음: 검증 대상 문서 없음(의도된 생략), 커밋 가능` |
 | `/task-review` | 지적 1건 이상 | `/task-fix-review` |
-| `/task-review` | 지적 없음 | `다음 명령 없음: 지적 없음, 커밋·PR 가능` |
+| `/task-review` | 지적 없음 | `다음 명령 없음: 지적 없음, 커밋 가능` |
 | `/task-fix-review` | 수정 1건 이상, 통합 테스트 성공(대상 없음 포함) | `/task-review`. backend 코드가 바뀌었으면 `/task-verify`도 함께 |
 | `/task-fix-review` | 통합 테스트 실패(종료 1) | `다음 명령 없음: 통합 테스트 실패` |
 | `/task-fix-review` | Docker 미기동(종료 2) | `다음 명령 없음: Docker 미기동으로 통합 테스트 미실행(Docker 기동 후 python3 backend/scripts/integration_guard.py run)` |
 | `/task-fix-review` | 테스트 도중 대상 파일 변경(종료 3) | `다음 명령 없음: 통합 테스트 도중 대상 파일 변경, run 재실행 필요` |
-| `/task-fix-review` | 전부 "수정 안 함" | `다음 명령 없음: 수정 없음, 커밋·PR 가능` |
+| `/task-fix-review` | 전부 "수정 안 함" | `다음 명령 없음: 수정 없음, 커밋 가능` |
 | `/task-review-loop` | HIGH·MEDIUM 0으로 종료 | `/task-verify` (리뷰·수정을 마친 최종 코드를 검증) |
-| `/task-review-loop` | HIGH·MEDIUM 0으로 종료, **검증 문서 둘 다 없음** | `다음 명령 없음: 검증 문서 없음(의도된 생략), 커밋·PR 가능` |
+| `/task-review-loop` | HIGH·MEDIUM 0으로 종료, **검증 문서 둘 다 없음** | `다음 명령 없음: 검증 문서 없음(의도된 생략), 커밋 가능` |
 | `/task-review-loop` | 반복 지적·라운드 한도·수정 없음으로 중단 | `/task-fix-review` |
 | `/task-review-loop` | 통합 테스트 실패(종료 1) | `다음 명령 없음: 통합 테스트 실패` |
 | `/task-review-loop` | Docker 미기동(종료 2) | `다음 명령 없음: Docker 미기동으로 통합 테스트 미실행(Docker 기동 후 python3 backend/scripts/integration_guard.py run)` |
 | `/task-review-loop` | 테스트 도중 대상 파일 변경(종료 3) | `다음 명령 없음: 통합 테스트 도중 대상 파일 변경, run 재실행 필요` |
 
 각 명령 파일(`.claude/commands/task-*.md`)의 "다른 탭에서 실행할 명령" 절에는 이 표에서 자기 행만 옮겨 둡니다. 행을 바꾸면 그 명령 파일도 함께 고칩니다.
-
-**PR 절차는 이 블록에 넣지 않습니다.** 커밋·push·`gh pr create`는 `/` 명령이 아니라 사용자가 실행하는 셸 명령이므로, 다른 탭 명령 블록이 아니라 보고 본문의 PR 절차 블록(루트 `CLAUDE.md`의 "GIT 규칙" 형식)에 둡니다. 그래서 `.claude/hooks/next-command-guard.py`는 바뀌지 않습니다 — 이 훅은 `/`로 시작하는 줄과 `다음 명령 없음:` 줄만 봅니다.
 
 `/task-review`·`/task-fix-review`는 기본 흐름에 들어 있지 않습니다. `/task-review-loop`가 중단됐을 때나 사람이 따로 리뷰를 원할 때 손으로 실행합니다.
 
@@ -97,14 +92,13 @@ plan 계열 명령과 `/task-*` 명령으로 시작한 세션은 응답 **맨 �
 `/task-autopilot`(스펙)이 끝날 때 다음 명령을 `/task-review-loop`로 할지 `/task-verify`로 할지 정하는 기준입니다. 세션의 감으로 "보안 관련인가"를 판단하면 리뷰가 빠질 수 있으므로, **변경 파일 경로로 기계적으로 판정합니다.**
 
 ```bash
-{ git diff --name-only $(git merge-base origin/main HEAD 2>/dev/null || echo HEAD); git ls-files --others --exclude-standard; } \
+{ git diff --name-only HEAD; git ls-files --others --exclude-standard; } \
   | grep -vE '\.md$' \
   | grep -iE '(auth|security|payment|tosspayments|(^|/)pg/|verification|ratelimit|logging|token|password|/roles?/|application[^/]*\.ya?ml$)'
 ```
 
 - **한 줄이라도 출력되면 리뷰 대상**입니다. 출력이 없으면 리뷰를 건너뛰고 바로 검증합니다.
 - 키워드가 가리키는 영역: 인증·소셜 로그인(`auth`·`oauth`·`security`·`token`·`password`·`roles`), 결제(`payment`·`tosspayments`·`pg`), 본인 확인(`verification`), 요청 제한·IP 판별(`ratelimit`), 요청 로그와 민감정보 마스킹(`logging`), 앱 설정(`application*.yml`). 어느 것도 시나리오 밖의 결함이 곧 보안 사고나 금전 사고로 이어지는 영역입니다.
-- 기준은 브랜치가 main에서 갈라진 지점(`git merge-base origin/main HEAD`)입니다. 작업 브랜치에 이미 커밋한 변경까지 판정에 넣기 위해서입니다. main에서 실행하면 기준이 `origin/main`과 갈라진 지점이 되므로, 로컬 main이 원격과 같으면 미커밋 변경만 봅니다. `origin/main`을 찾지 못하면 `HEAD`를 기준으로 씁니다.
 - 문서(`*.md`)는 제외합니다. 같은 키워드를 쓰는 문서만 바뀐 경우까지 리뷰를 돌릴 필요는 없습니다.
 - 작업 트리에 다른 세션의 변경이 섞여 있으면 그 변경도 판정에 들어갑니다. 리뷰를 덜 하는 것보다 더 하는 쪽이 안전하므로 그대로 둡니다.
 - 판정이 애매하거나 사람이 원하면 출력이 없어도 `/task-review-loop`를 실행해도 됩니다.
@@ -194,10 +188,9 @@ docs/tasks/
 
 - backend 빌드(`./gradlew build`)가 실패하면 frontend는 시작하지 않고 멈춥니다.
 - 두 문서는 **별도의 autopilot 호출**로 처리하고, 사이에는 backend 결과 요약(엔드포인트·컨트롤러 경로·스키마 변경)만 넘깁니다. 컨텍스트가 커지는 것을 막기 위해서입니다.
-- **0단계(브랜치 준비)**: 현재 브랜치가 `main`이면 `backend.md`(없으면 `frontend.md`) 머리의 `브랜치:` 줄로 `{type}/{slug}` 브랜치를 `origin/main`에서 만들고 전환합니다. main에 커밋되지 않은 변경이 있으면 다른 탭 세션의 작업일 수 있으므로 시작하지 않고 멈춥니다. 이미 작업 브랜치에 있으면(중단된 작업의 재개 포함) 미커밋 변경 목록을 보여 주며 계속할지 묻습니다.
-- 추천 커밋 메시지는 backend용·frontend용 두 개로 나오고, 그 아래에 PR 절차 블록이 붙습니다.
+- 추천 커밋 메시지는 backend용·frontend용 두 개로 나옵니다.
 
-한쪽만 구현하려면 인자를 줍니다. 개별 인자와 이슈 파일 인자는 브랜치를 만들지 않으므로 **작업 브랜치에서** 실행합니다(main이면 멈춥니다).
+한쪽만 구현하려면 인자를 줍니다.
 
 ```
 /task-autopilot backend
@@ -284,7 +277,7 @@ DDL은 AI가 실행하지 않고 `docs/tasks/*.sql`로 작성만 하므로, **�
 | 직전 라운드와 **같은 이슈가 재현** | 증상만 고치고 원인을 못 찾은 것 | 수정을 반복하지 말고 플랜(`docs/tasks` 스펙)부터 다시 봄 |
 | 라운드 `N`이 **3을 초과** | 이슈가 꼬리를 물고 계속 나옴 | 멈추고 사람이 상황을 판단 |
 
-이슈가 없으면 검증 세션이 브랜치 전체 변경을 요약한 추천 커밋 메시지와 PR 절차 블록을 내고 끝납니다. 리뷰 대상이면 검증 전에 이미 리뷰했고, 대상이 아니면 리뷰가 필요 없으므로 검증 뒤에 리뷰를 다시 하지 않습니다.
+이슈가 없으면 검증 세션이 커밋 대기 변경을 요약한 추천 커밋 메시지를 내고 끝납니다. 리뷰 대상이면 검증 전에 이미 리뷰했고, 대상이 아니면 리뷰가 필요 없으므로 검증 뒤에 리뷰를 다시 하지 않습니다.
 
 ### 4-3. 선택 — 자동 수정 루프 (`자동수정`)
 
@@ -309,7 +302,7 @@ DDL은 AI가 실행하지 않고 `docs/tasks/*.sql`로 작성만 하므로, **�
 
 ## 5. 리뷰 + 수정
 
-PR을 올리기 전에 브랜치 전체 변경(`git diff $(git merge-base origin/main HEAD 2>/dev/null || echo HEAD)` + 미추적 파일)을 리뷰하고, 지적을 처리합니다. **기본 흐름에서는 구현 직후·검증 전에, `/task-autopilot`이 리뷰 대상이라고 판정했을 때만 5-3의 `/task-review-loop`를 실행합니다**("리뷰 대상 판정" 절). 5-1·5-2는 루프가 중단됐거나 사람이 따로 리뷰를 원할 때 손으로 쓰는 명령입니다. 두 명령은 저장소의 `.claude/commands/`(`task-review.md`·`task-fix-review.md`)에 있는 프로젝트 슬래시 명령입니다. **리뷰 세션과 수정 세션은 나눕니다** — 지적한 세션이 스스로 고치면 자기 판단을 다시 검토하지 못합니다.
+커밋하기 전에 대기 중인 변경(`git status` / `git diff`)을 리뷰하고, 지적을 처리합니다. **기본 흐름에서는 구현 직후·검증 전에, `/task-autopilot`이 리뷰 대상이라고 판정했을 때만 5-3의 `/task-review-loop`를 실행합니다**("리뷰 대상 판정" 절). 5-1·5-2는 루프가 중단됐거나 사람이 따로 리뷰를 원할 때 손으로 쓰는 명령입니다. 두 명령은 저장소의 `.claude/commands/`(`task-review.md`·`task-fix-review.md`)에 있는 프로젝트 슬래시 명령입니다. **리뷰 세션과 수정 세션은 나눕니다** — 지적한 세션이 스스로 고치면 자기 판단을 다시 검토하지 못합니다.
 
 ### 5-1. 리뷰
 
@@ -354,48 +347,20 @@ HIGH·MEDIUM이 0이 될 때까지 5-1과 5-2를 손으로 번갈아 돌리는 �
 
 ---
 
-## PR과 merge
+## 커밋과 push
 
-main은 보호돼 있어 **직접 push할 수 없습니다(관리자 포함).** 모든 변경은 작업 브랜치 → PR → 필수 체크 `integration` 통과 → squash merge로 들어갑니다. 규칙은 루트 `CLAUDE.md`의 "GIT 규칙"이 소유하고, 경위는 [결정 0101](#decision-0101)입니다.
+변경은 main에 직접 커밋·push합니다. PR·branch protection·필수 체크는 없습니다. 규칙은 루트 `CLAUDE.md`의 "GIT 규칙"이 소유하고, 경위는 [결정 0103](#decision-0103)입니다.
 
-**한 폴더 = 한 작업.** plan·autopilot·verify 세션이 다른 탭에서 같은 폴더를 함께 쓰므로, 브랜치를 바꾸면 모든 탭의 작업 트리가 함께 바뀝니다. 그래서 브랜치를 만드는 것은 `/task-autopilot` 묶음 실행의 0단계뿐이고, 다른 명령은 브랜치를 바꾸지 않습니다. 한 작업의 PR을 merge한 뒤 다음 작업을 시작합니다.
+**한 폴더 = 한 작업.** plan·autopilot·verify 세션이 다른 탭에서 같은 폴더를 함께 쓰므로, 어느 세션도 브랜치를 만들거나 바꾸지 않습니다. 브랜치를 바꾸면 모든 탭의 작업 트리가 함께 바뀌기 때문입니다.
 
-### PR 절차 블록
+결제·인가 코드를 지키는 장치는 두 겹입니다.
 
-검증(또는 리뷰)까지 끝나면 세션 보고에 아래 블록이 나옵니다. AI는 실행하지 않고, 사용자가 실행합니다(사용자가 명시적으로 요청하면 AI가 현재 작업 브랜치에서 커밋·push·PR 생성까지 할 수 있습니다).
+| 장치 | 시점 | 하는 일 | 우회 |
+|---|---|---|---|
+| `.githooks/pre-commit` | 커밋 전 | 결제·인가 경로 변경의 통합 테스트 통과 기록(스탬프)을 검사해 없으면 커밋을 거절 | AI 세션은 `.claude/hooks/no-verify-guard.py`가 `--no-verify`·`-n`·`core.hooksPath` 변경을 거절하므로 우회할 수 없음. 사람은 우회 가능 |
+| GitHub Actions `backend-integration` | main push 뒤 | `backend/` 또는 워크플로 파일이 바뀐 push에서 `./gradlew build`와 통합 테스트 6종을 실행 | merge를 막지 않는 사후 검사. 실패하면 다음 작업 전에 고치거나 되돌림 |
 
-```bash
-git add -A
-git commit -m "{추천 커밋 메시지 제목}" -m "{본문}"
-git push -u origin HEAD
-gh pr create --title "{추천 커밋 메시지 제목}" --body "{본문}"
-```
-
-1. **결정 경위 항목이 있으면** `gh pr create`가 출력한 PR 번호 `N`으로 줄 머리의 `결정 PR: #미정`을 `[#N](https://github.com/kms920106/tastyhouse/pull/N) (YYYY-MM-DD)`로 바꾼 뒤 커밋·push합니다. 바꾸지 않으면 `integration`의 "결정 PR 자리표시자 검사"가 실패해 merge되지 않습니다.
-2. **`integration`이 통과하면** `gh pr merge --squash`로 merge합니다. squash 커밋 제목은 PR 제목에 `(#N)`이 붙은 형태입니다. 원격 브랜치는 자동으로 지워집니다.
-3. **로컬 정리**:
-
-   ```bash
-   git switch main && git pull && git fetch --prune && git branch -D {브랜치}
-   ```
-
-   `-D`(대문자)를 쓰는 이유: squash merge된 브랜치는 로컬 git이 "merge됨"으로 인식하지 못해 `-d`가 거절됩니다.
-
-### `integration` 체크가 하는 일
-
-`.github/workflows/backend-integration.yml`은 모든 PR과 main push에서 돕니다.
-
-| 단계 | 언제 | 하는 일 |
-|---|---|---|
-| 결정 PR 자리표시자 검사 | 항상 | 줄 머리(`-` 또는 `*` 목록)의 `결정 PR:` 뒤에 `#미정`·`미정`·템플릿 `{번호}`가 남아 있으면 실패. `git grep` 자체가 오류로 끝나도(종료 코드 2 이상) 통과시키지 않고 실패 |
-| backend 변경 감지 | 항상 | `backend/` 또는 이 워크플로 파일이 바뀌었는지 판정. 기준 커밋을 모르면 전체 실행 |
-| build + 통합 테스트 전체 등 | backend 변경이 있을 때만 | 지금까지와 같은 `./gradlew build`와 통합 테스트 6종 |
-
-문서·frontend만 바꾼 PR도 `integration` 체크가 생기고 1분 안팎에 성공합니다. 그래서 필수 체크를 기다리다 merge하지 못하는 PR이 없습니다.
-
-### 덩어리 작업
-
-덩어리마다 브랜치·PR이 하나입니다. 앞 덩어리 PR을 merge하고 로컬을 정리한 뒤, 다음 덩어리를 `/task-autopilot {덩어리-slug}`로 시작합니다(0단계가 최신 `origin/main`에서 새 브랜치를 만듭니다).
+덩어리 작업은 덩어리마다 커밋을 나눕니다. 앞 덩어리를 커밋한 뒤 다음 덩어리를 `/task-autopilot {덩어리-slug}`로 시작합니다.
 
 ---
 
@@ -429,7 +394,7 @@ jar mtime이 더 나중이면 실행 중에 덮어쓴 것입니다. `내리기 �
 3. 부분 스테이징(`git add -p`)은 거절됩니다. 전부 스테이징하거나 작업 트리를 커밋 내용과 맞춥니다.
 4. headless 수정 세션(`claude -p`, 검증 루프의 `자동수정`) 뒤에는 gradlew가 승인 거부돼 `run`을 하지 못했으므로, 대화형 세션에서 `run`을 실행합니다.
 5. Docker가 꺼져 있으면(종료 2) Docker를 기동한 뒤 `run`을 실행합니다.
-6. `--no-verify`로 커밋해도 PR의 필수 체크 `integration`이 backend 변경 시 build와 통합 테스트 전체를 돌리고, 실패하면 관리자도 merge할 수 없습니다([결정 0101](#decision-0101)).
+6. AI 세션은 `--no-verify`로 우회할 수 없습니다(`.claude/hooks/no-verify-guard.py`가 거절). 사람이 긴급히 우회하면 push 뒤 GitHub Actions가 통합 테스트 전체를 돌려 사후에 잡습니다([결정 0103](#decision-0103)).
 7. 스탬프 파일이 커지면 `.git/integration-stamps`를 지우고 `run`을 다시 실행합니다.
 
 훅은 클론마다 한 번 `git config core.hooksPath .githooks`를 실행해야 동작합니다.
@@ -910,27 +875,9 @@ backend와 frontend 구현을 각각 새 탭에서 `/task-autopilot backend`, `/
 
 ### 0101. main 직접 커밋을 없애고 작업 브랜치 → PR → 필수 체크 → squash merge로 바꾸며, 관리자도 보호 규칙을 받는다
 
-- 상태: 채택
+- 상태: 대체됨(→ [결정 0103](#decision-0103))
 - 결정 PR: [#1](https://github.com/kms920106/tastyhouse/pull/1) (2026-12-20)
 - 대체한 결정: —
-
-#### 맥락
-
-- **통합 테스트 우회.** `git commit --no-verify`나 `core.hooksPath`를 설정하지 않은 클론에서 커밋하면 스탬프 검사 없이 결제·인가 코드가 main에 들어갑니다. CI가 push 뒤에 실패를 알려도 코드는 이미 main에 있습니다. [결정 0091](../../backend/AGENTS.md#decision-0091)의 "결과·감수한 손실"이 PR과 branch protection이 필요하다고 남겨 둔 구멍입니다.
-- **필수 체크가 생기지 않는 PR.** 워크플로가 `paths: backend/**`로 필터링돼 문서·frontend만 바꾼 PR에는 `integration`이 생기지 않고 "Expected — Waiting" 상태로 남습니다. 관리자 우회(`enforce_admins=false`)가 없으면 아무도 merge할 수 없습니다.
-- **같은 폴더를 여러 세션이 씁니다.** plan·autopilot·verify 세션이 다른 탭에서 한 작업 트리를 공유하므로, 한 세션이 브랜치를 바꾸면 다른 탭도 함께 바뀝니다.
-- **결정 커밋 해시.** squash merge를 하면 브랜치의 커밋 해시가 main에 남지 않아, 브랜치에서 적은 해시가 존재하지 않는 커밋을 가리킵니다.
-
-#### 이전 규칙
-
-| 항목 | before |
-|---|---|
-| 변경 반영 | main에 직접 커밋·push. PR은 merge된 적 없음 |
-| branch protection | 필수 체크 `integration`, `enforce_admins=false`(관리자 우회), PR 필수 없음 |
-| 워크플로 트리거 | `paths: backend/**`, 워크플로 파일 |
-| merge 방식 | squash·merge commit·rebase 모두 허용, 브랜치 자동 삭제 없음 |
-| 결정 기록 | `결정 커밋: 해시`를 커밋 뒤 별도 커밋으로 기입 |
-| 루트 `CLAUDE.md` "GIT 규칙" | 기본 브랜치를 `prod`로 적은 낡은 문구, 요청 시 어느 브랜치든 커밋·push |
 
 #### 결정
 
@@ -943,20 +890,47 @@ backend와 frontend 구현을 각각 새 탭에서 `/task-autopilot backend`, `/
 | E. 작은 문서 수정 | main 직접 | PR을 거침. `enforce_admins=true` + PR 필수(승인 0명) |
 | 리뷰·검증 범위 | `git diff HEAD`(커밋 대기 변경) | `git diff $(git merge-base origin/main HEAD)` + 미추적 파일(브랜치 전체 변경) |
 
+<a id="decision-0103"></a>
+
+### 0103. PR·branch protection을 없애고 main 직접 커밋으로 돌아가며, 훅 우회는 Claude 훅으로 막고 CI는 사후 검사로 남긴다
+
+- 상태: 채택
+- 결정 커밋: 미정
+- 대체한 결정: [결정 0101](#decision-0101)
+
+#### 맥락
+
+- [결정 0101](#decision-0101)은 `--no-verify`와 훅 미설정 클론이라는 통합 테스트 우회 구멍을 막으려고 PR·필수 체크·관리자 포함 보호를 도입했습니다.
+- 운영해 보니 흐름을 유지하는 부속물이 계속 늘었습니다. paths 필터 때문에 생긴 "Expected — Waiting"을 피하는 변경 감지 단계, squash merge 때문에 생긴 `결정 PR` 자리표시자 규칙, 그 규칙을 검사하는 CI 단계, 그 검사의 변형 표기 누락을 고친 후속 PR까지 생겼습니다.
+- 저장소는 1인 운영이고 클론도 하나라서, "훅 미설정 클론"이 실제로 생길 일은 드뭅니다. 남은 현실적인 우회 경로는 AI 세션의 `--no-verify` 하나입니다.
+
+#### 이전 규칙
+
+결정 0101의 "결정" 표와 같습니다. 작업 브랜치 → PR → 필수 체크 `integration` → squash merge, `enforce_admins=true`, `결정 PR` 자리표시자와 CI 검사.
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| 변경 반영 | 작업 브랜치 → PR → `integration` 통과 → squash merge | main에 직접 커밋·push |
+| branch protection | 필수 체크 `integration`, PR 필수(승인 0명), `enforce_admins=true` | 없음(GitHub 설정에서 삭제) |
+| 브랜치 생성 | `/task-autopilot` 묶음 실행 0단계가 `{type}/{slug}` 생성, 플랜 문서 머리에 `브랜치:` 줄 | 없음. AI는 브랜치를 만들거나 바꾸지 않음 |
+| 훅 우회 차단 | PR 필수 체크가 merge 단계에서 차단 | `.claude/hooks/no-verify-guard.py`(PreToolUse·Bash)가 AI의 `--no-verify`·`commit -n`·`core.hooksPath` 변경을 거절 |
+| 워크플로 | 모든 PR과 main push, 결정 PR 자리표시자 검사, job 안의 backend 변경 감지 | main push 중 `backend/**`·워크플로 파일이 바뀐 경우와 수동 실행. 자리표시자 검사와 변경 감지 단계 제거 |
+| 결정 기록 | `결정 PR` 링크, PR 전 줄 머리 `#미정` | `결정 커밋: 해시`, 커밋 전 `미정`을 후속 커밋으로 기입. 기존 `결정 PR` 항목은 유지 |
+| 리뷰·검증 범위 | `git merge-base origin/main HEAD` 기준 브랜치 전체 변경 | `git diff HEAD` + 미추적 파일(커밋 대기 변경) |
+| 보고 | 추천 커밋 메시지 + PR 절차 블록 | 추천 커밋 메시지 |
+
 #### 근거
 
-- **A**: 단계 수준 `if`로 건너뛴 단계는 job 결과에 영향을 주지 않아 job이 success로 보고되므로, 필수 체크 이름과 보호 설정을 그대로 둔 채 문서 PR을 1분 안팎에 통과시킬 수 있습니다. job 수준 `if`는 job을 skipped로 만들어 필수 체크 인정 여부가 설정에 따라 달라지고, gate job 방식은 체크 이름을 바꾸는 순간의 대기 위험만 더합니다. 항상 전체 실행은 문서 한 줄에 수십 분이 걸립니다.
-- **B**: 추적 파일을 처음 바꾸는 단계가 `/task-autopilot`이라 시점이 정확히 맞고, 사람이 잊어도 기계적으로 만들어집니다. 작업별 `git worktree`는 `.env`·`node_modules`·고정 포트·`docs/tasks` 복사 비용이 커서 병행 작업이 실제로 필요해질 때 다시 검토합니다.
-- **C**: 커밋 직전에 사람이 확인하는 지점을 유지합니다.
-- **D**: PR 번호는 merge 전에 정해지므로 같은 PR 안에서 기입할 수 있어, 해시 기입용 후속 커밋이 사라집니다. squash 커밋 제목에 `(#N)`이 붙어 PR에서 main 커밋을 바로 찾습니다.
-- **E**: 예외 경로를 두지 않아야 통합 테스트 우회 구멍이 닫힙니다. 문서 PR은 A 덕분에 빨리 끝납니다.
+- 지키려던 것은 "결제·인가 코드가 통합 테스트 없이 들어가지 않는다"였고, 이 저장소에서 그 위험을 실제로 만드는 주체는 AI 세션입니다. AI의 우회 경로는 Claude Code 훅 하나로 막을 수 있어 PR 흐름 전체를 유지할 이유가 약합니다.
+- CI는 지우지 않습니다. 로컬 Docker로는 확인할 수 없는 CI 환경 차이(Docker API 버전 등)와 사람이 우회한 커밋을 사후에라도 잡는 유일한 장치이기 때문입니다. merge를 막지 않으므로 paths 필터를 되살려도 "Expected" 대기 문제가 생기지 않습니다.
+- squash merge가 없으면 커밋 해시가 main에 그대로 남으므로, 결정 기록은 해시로 돌아가도 됩니다.
 
 #### 결과·감수한 손실
 
-- **CI가 깨지면 관리자도 merge할 수 없습니다.** Actions 장애나 러너 변경으로 `integration`이 실패하면 모든 merge가 멈춥니다. 이때는 `enforce_admins`를 임시로 끕니다(`gh api -X DELETE repos/kms920106/tastyhouse/branches/main/protection/enforce_admins`).
-- squash merge는 브랜치 안의 개별 커밋을 main에 남기지 않습니다. 세부 이력은 PR 페이지에서 봅니다.
-- 한 폴더에서 진행하는 작업은 하나입니다.
-- `strict=false`를 유지하므로 main이 앞서 나간 뒤에도 오래된 체크 결과로 merge됩니다. 1인 운영이라 겹치는 PR이 드물어 감수합니다.
-- 필수 체크가 GitHub Actions(app_id 15368)의 job 이름 `integration`에 묶여 있어, 워크플로나 job 이름을 바꾸면 체크가 다시 "Expected" 대기가 됩니다.
-- 변경 감지는 `backend/`와 이 워크플로 파일만 봅니다. `.githooks/`·`.claude/` 변경은 빌드를 트리거하지 않습니다(둘 다 backend 빌드 결과에 영향이 없음).
-- GitHub 저장소 설정(merge 방식, branch protection)은 파일이 아니라 사람이 `gh api`로 바꿉니다. 저장소 안에 그 상태의 기록이 없으므로 이 항목이 기준입니다.
+- **사람이 `--no-verify`로 커밋하거나 훅 미설정 클론에서 커밋하면 아무것도 막지 않습니다.** push 뒤 CI가 실패로 알릴 뿐이고, 코드는 이미 main에 있습니다.
+- `bash -c "..."` 같은 중첩 셸 문자열 안의 git 명령은 훅이 해석하지 않습니다.
+- 결정 항목을 쓰면 해시 기입용 후속 커밋이 다시 필요합니다. 자리표시자 `미정`이 남아도 CI가 잡지 않습니다.
+- PR 페이지라는 변경 단위 기록이 사라집니다. 이력은 커밋 메시지가 전부입니다.
+- 되돌리려면 GitHub branch protection을 `gh api -X PUT repos/kms920106/tastyhouse/branches/main/protection`으로 다시 만들고 결정 0101의 흐름을 복원합니다.
