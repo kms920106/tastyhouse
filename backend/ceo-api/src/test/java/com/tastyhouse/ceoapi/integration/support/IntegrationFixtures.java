@@ -44,6 +44,9 @@ public final class IntegrationFixtures {
         "SHOP_DELIVERY_AREA_ADJUSTMENT_REQUEST",
         "SHOP_STORE_PRICE_VERIFICATION_ITEM",
         "SHOP_STORE_PRICE_VERIFICATION",
+        "PRODUCT_OPTION",
+        "PRODUCT_OPTION_GROUP_LINK",
+        "PRODUCT_OPTION_GROUP",
         "PRODUCT_PRICE",
         "PRODUCT",
         "SHOP_NOTICE_IMAGE",
@@ -385,6 +388,33 @@ public final class IntegrationFixtures {
         return insert(
             "INSERT INTO PRODUCT_PRICE (product_id, delivery_price, sort, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
             productId, deliveryPrice, 1, now, now
+        );
+    }
+
+    public long insertProductOptionGroup(long productId, String name) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PRODUCT_OPTION_GROUP (product_id, name, is_required, is_multiple_select, group_type, sort, "
+                + "is_visible, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            productId, name, 0, 0, "NORMAL", 0, 1, now, now
+        );
+    }
+
+    public long insertProductOptionGroupLink(long productId, long optionGroupId) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PRODUCT_OPTION_GROUP_LINK (product_id, option_group_id, sort, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?)",
+            productId, optionGroupId, 0, now, now
+        );
+    }
+
+    public long insertProductOption(long optionGroupId, String name, int additionalPrice) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PRODUCT_OPTION (option_group_id, name, additional_price, sort, is_sold_out, is_visible, "
+                + "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            optionGroupId, name, additionalPrice, 0, 0, 1, now, now
         );
     }
 

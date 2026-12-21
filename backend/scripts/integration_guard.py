@@ -29,7 +29,10 @@ PACKAGE_KEYWORD = re.compile(
     r"/com/tastyhouse/(.+/)?(order|payment|coupon|point|reservation|auth|pg|tosspayments"
     r"|security|emailverification|phoneverification|product)/"
 )
-MONEY_INPUT_FILE = re.compile(r"/[^/]*(DeliveryTip|DeliveryArea|ShopOrderContext|GeoDistance)[^/]*\.java$")
+MONEY_INPUT_FILE = re.compile(
+    r"/[^/]*(DeliveryTip|DeliveryArea|ShopOrderContext|GeoDistance"
+    r"|PublicHolidayCalendar|PointInPolygon|MemberDeliveryAddress|ShopOrderAvailability|ScheduledOrderSlot)[^/]*\.java$"
+)
 OWNERSHIP_TOKEN = re.compile(r"ACCESS_DENIED|OwnershipValidator")
 CROSS_APP_KEYWORD = re.compile(r"/(payment|pg|tosspayments|coupon|point|order)/")
 CROSS_APP_TRIGGER_TASKS = frozenset({WEB, ADMIN})

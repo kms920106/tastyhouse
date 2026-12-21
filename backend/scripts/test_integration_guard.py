@@ -24,6 +24,19 @@ WEB_SHOP_SERVICE = "backend/web-application/src/main/java/com/tastyhouse/applica
 SHOP_ORDER_CONTEXT = f"{WEB_SHOP_SERVICE}/ShopOrderContextService.java"
 SHOP_LATEST_LIST = f"{WEB_SHOP_SERVICE}/ShopLatestListQueryService.java"
 CEO_DELIVERY_TIP = f"{CEO_SERVICE}/shop/service/ShopDeliveryTipService.java"
+CORE = "backend/application-core/src/main/java/com/tastyhouse/application"
+JPA_MAIN = "backend/infrastructure/jpa/src/main/java/com/tastyhouse/infrastructure/jpa"
+PUBLIC_HOLIDAY_CALENDAR = f"{CORE}/holiday/service/PublicHolidayCalendar.java"
+POINT_IN_POLYGON = f"{DOMAIN}/shared/geo/PointInPolygon.java"
+MEMBER_DELIVERY_ADDRESS = f"{DOMAIN}/member/model/MemberDeliveryAddress.java"
+MEMBER_DELIVERY_ADDRESS_LOAD_PORT = f"{CORE}/member/port/out/write/MemberDeliveryAddressLoadPort.java"
+MEMBER_DELIVERY_ADDRESS_ENTITY = f"{JPA_MAIN}/member/persistence/MemberDeliveryAddressJpaEntity.java"
+WEB_SHOP_ORDER_AVAILABILITY = f"{WEB_SHOP_SERVICE}/ShopOrderAvailabilityService.java"
+CEO_SHOP_ORDER_AVAILABILITY = f"{CEO_SERVICE}/shop/service/ShopOrderAvailabilityDetailQueryService.java"
+SCHEDULED_ORDER_SLOT_CALCULATOR = f"{DOMAIN}/shop/model/ScheduledOrderSlotCalculator.java"
+ADMIN_SHOP_ORDER_NOTICE = (
+    "backend/admin-application/src/main/java/com/tastyhouse/application/shop/service/ShopOrderNoticeHideService.java"
+)
 
 WEB = frozenset({guard.WEB})
 WEB_CROSS = frozenset({guard.WEB, guard.CROSS})
@@ -173,6 +186,33 @@ class TasksForTest(unittest.TestCase):
     def test_unrelated_shop_file_is_not_target(self):
         self.assert_tasks(SHOP_LATEST_LIST, NONE)
         self.assert_tasks("frontend/ceo/src/app/product/page.tsx", NONE)
+
+    def test_delivery_tip_input_files_are_targets(self):
+        self.assert_tasks(PUBLIC_HOLIDAY_CALENDAR, ALL_BATCH)
+        self.assert_tasks(POINT_IN_POLYGON, ALL_BATCH)
+        self.assert_tasks(MEMBER_DELIVERY_ADDRESS, ALL_BATCH)
+        self.assert_tasks(MEMBER_DELIVERY_ADDRESS_LOAD_PORT, ALL_BATCH)
+        self.assert_tasks(MEMBER_DELIVERY_ADDRESS_ENTITY, ALL_WITH_JPA)
+        self.assert_tasks(WEB_SHOP_ORDER_AVAILABILITY, WEB)
+        self.assert_tasks(CEO_SHOP_ORDER_AVAILABILITY, CEO)
+        self.assert_tasks(SCHEDULED_ORDER_SLOT_CALCULATOR, ALL_BATCH)
+
+    def test_delivery_tip_input_paths_exist(self):
+        for path in (
+            PUBLIC_HOLIDAY_CALENDAR,
+            POINT_IN_POLYGON,
+            MEMBER_DELIVERY_ADDRESS,
+            MEMBER_DELIVERY_ADDRESS_LOAD_PORT,
+            MEMBER_DELIVERY_ADDRESS_ENTITY,
+            WEB_SHOP_ORDER_AVAILABILITY,
+            CEO_SHOP_ORDER_AVAILABILITY,
+            SCHEDULED_ORDER_SLOT_CALCULATOR,
+            ADMIN_SHOP_ORDER_NOTICE,
+        ):
+            self.assertTrue((REPO_ROOT / path).is_file(), path)
+
+    def test_neighbor_shop_file_without_money_token_is_not_target(self):
+        self.assert_tasks(ADMIN_SHOP_ORDER_NOTICE, NONE)
 
 
 def sh(root, *args):

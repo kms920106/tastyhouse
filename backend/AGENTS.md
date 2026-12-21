@@ -428,7 +428,7 @@ cd backend && ./gradlew dependencies --configuration runtimeClasspath
    - **막는 사고**: 이 테스트가 없으면 어떤 잘못이 운영에 나가는가
    - **사용자 피해**: 그 잘못이 고객·점주·운영자에게 무엇을 잃게 하는가
    - **피해 등급**: 돈 > 권한·개인정보 > 데이터 손상 > 개발 생산성 순
-2. **돈·권한·개인정보 경로를 바꾸면 앱 수준 통합 테스트를 함께 추가하거나 갱신합니다.** 대상 경로는 주문 금액 계산(배달팁·메뉴 가격 같은 입력 포함)·결제 승인·취소·환불·쿠폰·포인트·예약 정원·소유권 검증입니다. 통합 테스트 작성 규칙은 각 앱(web-api·admin-api·ceo-api·batch-module) `AGENTS.md`의 "앱 수준 통합 테스트" 절에 있습니다. 같은 코어 경로를 두 앱이 함께 쓰는 경합(예: 회원·관리자 동시 취소)은 `cross-app-integration-test`가 두 앱 jar를 띄워 검증하고([결정 0100](#decision-0100)), 실행 코드가 서로 다른 경합(batch 잡 × web 승인)은 각 앱 테스트가 상대 앱의 DB 동작을 JDBC 대역으로 흉내 내 나눠 검증합니다([결정 0099](#decision-0099)). 이 경로의 변경은 `python3 backend/scripts/integration_guard.py run`으로 해당 앱 통합 테스트를 통과시켜야 커밋됩니다(pre-commit 스탬프 검사). PR의 필수 체크 `integration`이 backend 변경 시 build와 통합 테스트 전체를 돌리고, 실패하면 관리자도 merge할 수 없습니다([결정 0101](../docs/workflow/README.md#decision-0101)). 판정 규칙은 그 스크립트가 소유합니다([결정 0091](#decision-0091)).
+2. **돈·권한·개인정보 경로를 바꾸면 앱 수준 통합 테스트를 함께 추가하거나 갱신합니다.** 대상 경로는 주문 금액 계산(배달팁·메뉴 가격·옵션 추가금 같은 입력 포함 — 점주 앱의 메뉴·가격·옵션 수정도 이 입력을 바꿉니다)·결제 승인·취소·환불·쿠폰·포인트·예약 정원·소유권 검증입니다. 통합 테스트 작성 규칙은 각 앱(web-api·admin-api·ceo-api·batch-module) `AGENTS.md`의 "앱 수준 통합 테스트" 절에 있습니다. 같은 코어 경로를 두 앱이 함께 쓰는 경합(예: 회원·관리자 동시 취소)은 `cross-app-integration-test`가 두 앱 jar를 띄워 검증하고([결정 0100](#decision-0100)), 실행 코드가 서로 다른 경합(batch 잡 × web 승인)은 각 앱 테스트가 상대 앱의 DB 동작을 JDBC 대역으로 흉내 내 나눠 검증합니다([결정 0099](#decision-0099)). 이 경로의 변경은 `python3 backend/scripts/integration_guard.py run`으로 해당 앱 통합 테스트를 통과시켜야 커밋됩니다(pre-commit 스탬프 검사). push 뒤에는 GitHub Actions `backend-integration`이 backend 변경 시 build와 통합 테스트 전체를 사후 검사로 돌립니다([결정 0103](../docs/workflow/README.md#decision-0103)). 판정 규칙은 그 스크립트가 소유합니다([결정 0091](#decision-0091)).
 3. **거절(403·400·409) 테스트에는 허용 대조 케이스를 짝으로 둡니다.** 예: 타인은 403, 소유자는 200. 테스트가 엉뚱한 이유(토큰 오류·시드 누락)로 거절돼도 통과하는 거짓 통과를 막기 위해서입니다. 대조 케이스는 같은 클래스에 두거나, 같은 시드를 쓰는 다른 테스트가 맡고 있으면 그 테스트 ID를 `@DisplayName`이나 문서에 밝힙니다.
 4. **실패 상황은 내부 빈을 mock하지 않고 만듭니다.** 쓸 수 있는 수단은 두 가지입니다.
    - 실제 DB 제약(컬럼 길이·UNIQUE). 예: `PaymentApplyFailureIntegrationTest`는 PG mock이 101자 `paymentKey`를 돌려줘 `PAYMENT.pg_tid VARCHAR(100)` 저장을 실패시킵니다(MySQL strict 모드 전제라 테스트가 `@@sql_mode`를 먼저 단언합니다).
@@ -2364,3 +2364,43 @@ backend 고유 컨벤션의 상세판은 전부 `backend/CLAUDE.md` 한 파일�
 - **휴무일 존재 여부 노출**: 없는 id는 200, 남의 id는 403이라 id 존재가 드러납니다. shop 컨텍스트 전반이 같은 수준입니다.
 - **가드 단독 미판정**: `ShopClosedDayOwnerDeleteService.java`에는 `OwnershipValidator`·`ACCESS_DENIED` 토큰이 없어 이 파일만 바꾸는 커밋은 `integration_guard.py`가 통합 테스트 대상으로 보지 않습니다. 검증기와 함께 바꾸면 판정되고, 단독 회귀는 push 뒤 CI가 사후에 잡습니다.
 - product 쪽 등 다른 행 id 경로의 IDOR 전수 점검은 범위 밖입니다.
+
+<a id="decision-0107"></a>
+
+### 0107. 점주 메뉴·가격·옵션 소유권 통합 테스트와 배달팁 입력 파일 가드 판정
+
+- 상태: 채택
+- 결정 커밋: 미정
+- 대체한 결정: —
+
+#### 맥락
+
+[결정 0102](#decision-0102)가 `product` 패키지를 가드 대상에 넣어 점주 메뉴 수정 코드를 바꾸면 `:ceo-api:integrationTest`가 돌게 됐지만, 그 태스크에는 메뉴 테스트가 0건이었습니다. 무관한 가게 설정 테스트만 돌고 스탬프가 찍혀, `ProductOwnerUpdateService#loadOwnedProduct`의 가게 비교를 지워도 아무것도 실패하지 않았습니다. 또 0102 "결과·감수한 손실"에 적은 대로 배달팁·주문 가능 판정의 입력 일부(`MemberDeliveryAddress*` 등)는 파일명에 토큰이 없어 가드 대상이 아니었습니다.
+
+#### 이전 규칙
+
+| 항목 | 이전 |
+|---|---|
+| ceo 메뉴 소유권 통합 테스트 | 없음 |
+| `MONEY_INPUT_FILE` 토큰 | `DeliveryTip`·`DeliveryArea`·`ShopOrderContext`·`GeoDistance` |
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| ceo 통합 테스트 | 없음 | `backend/ceo-api/src/test/java/com/tastyhouse/ceoapi/integration/product/ProductPriceAuthzIntegrationTest.java` P1~P7: 가격 교체 `PUT /api/products/v1/{id}/prices`·메뉴 수정 `PUT /api/products/v1/{id}`·옵션 수정 `PUT /api/products/v1/options/{id}`에 다른 점주가 자기 가게 id로 남의 메뉴·옵션을 보내면 404(`PRODUCT_NOT_FOUND`·`PRODUCT_OPTION_NOT_FOUND`), 남의 가게 id를 직접 실으면 403 `SHOP_ACCESS_DENIED`(가격 교체 P7·메뉴 수정 P8·옵션 수정 P9 — 세 경로 모두 `ShopOwnershipValidator` 호출이 빠지면 실패). 거절은 대상 행 불변까지 단언하고, 소유 점주의 허용 대조를 짝으로 둠 |
+| `MONEY_INPUT_FILE` 토큰 | 위 4개 | `PublicHolidayCalendar`·`PointInPolygon`·`MemberDeliveryAddress`·`ShopOrderAvailability`·`ScheduledOrderSlot` 추가. 태스크는 기존 모듈 매핑이 정함 |
+
+#### 근거
+
+- 메뉴 가격·옵션 추가금은 주문 금액의 직접 입력이라 피해 등급이 돈입니다. 다른 점주가 id만 알고 남의 메뉴를 0원으로 바꾸면 매출 손실로 이어집니다. 가드가 고른 태스크 안에 그 경로를 지키는 테스트가 있어야 스탬프가 의미를 갖습니다.
+- 반증 확인: `ProductOwnerUpdateService#loadOwnedProduct`의 가게 비교를 임시로 지우면 P3만 실패(404 대신 200)하고, 되돌리면 통과함을 확인했습니다.
+- 새 토큰 5개는 공휴일 배달팁·배달 가능 지역 도형·배달 좌표·주문 가능·예약 주문 시각 판정의 입력입니다. 0102와 같이 파일명 규칙을 써서 `shop`·`member` 패키지 전체를 넣지 않습니다.
+
+#### 결과·감수한 손실
+
+- **새 가드 대상 55개 파일**(단위 테스트 포함). `MemberDeliveryAddress`·`ShopOrderAvailability`는 조회 Result·컨트롤러·Request 파일명에도 들어 있어 판정이 넓습니다. 놓치는 쪽을 줄이는 0102와 같은 방향입니다.
+- 0102가 감수한 "파일명 규칙이 덮지 않는 배달팁 입력 경로" 중 `MemberDeliveryAddress*`는 이번에 덮었고, `ShopDeliveryResolution`과 공휴일 데이터 공급 포트(`application/holiday/port/out/write/PublicHolidayLoadPort.java`와 그 JPA 어댑터)는 여전히 대상이 아닙니다.
+- 기대 상태코드는 product 컨텍스트의 현행(404)을 따릅니다. shop(403)과의 이원화는 [결정 0104](#decision-0104)의 감수 항목이라 바꾸지 않았습니다.
+- 메뉴 소유권 테스트 범위 밖: 메뉴 삭제·노출·품절, 옵션 묶음 수정·연결, 대표 메뉴 등 같은 검증기 패턴의 다른 product 엔드포인트.
+- 가격 행 `priceName`이 null이면 `ProductPriceItemCommand`가 `INVALID_INPUT`(400)으로 거절합니다. Request의 `@Schema`는 "가격 행이 2개 이상이면 필수"라고 적어 1개일 때 생략할 수 있는 것처럼 보이지만 실제로는 항상 필수입니다. 운영 코드를 바꾸지 않는 작업이라 테스트 본문에 가격명을 넣고 불일치는 기록만 했습니다.
