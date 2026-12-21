@@ -43,6 +43,8 @@
 
 같은 쿠폰을 같은 회원에게 두 번 발급할 수는 없다. 이미 갖고 있는 회원에게 다시 발급하려 하면 이미 발급된 쿠폰이라는 안내를 받고 아무것도 늘어나지 않는다. 즉 한 회원은 한 쿠폰 원장에서 최대 한 장만 가진다.
 
+두 관리자가 같은 회원에게 같은 쿠폰을 동시에 발급하거나 관리자가 발급 버튼을 연달아 눌러도 쿠폰은 한 장만 생기고, 나중에 처리된 요청은 서버 오류가 아니라 같은 '이미 발급된 쿠폰' 안내(409 `COUPON_ALREADY_ISSUED`)를 받는다([결정 0110](#decision-0110)).
+
 관리자는 특정 쿠폰의 발급 현황도 확인할 수 있어, 누가 받았고 누가 썼는지를 목록으로 본다.
 
 ### 회원이 쿠폰함을 본다
@@ -206,3 +208,41 @@
 #### 결과·감수한 손실
 
 삭제 전에 받은 회원은 더 이상 그 쿠폰을 쓸 수 없다. 쿠폰함 전체 목록(`/api/members/v1/me/coupons`)은 삭제 원장 쿠폰을 사용 가능처럼 보여 준다(삭제 표시 필드 없음) — 후속 과제.
+
+<a id="decision-0110"></a>
+
+### 0110. 동시 중복 발급의 진 요청은 500이 아니라 409 COUPON_ALREADY_ISSUED로 응답한다
+
+- 상태: 채택
+- 결정 커밋: 미정
+- 대체한 결정: —
+
+#### 맥락
+
+관리자 쿠폰 발급(`POST /api/coupons/v1/{id}/issues`)은 "이미 발급됐는지" 잠금 없이 확인한 뒤 `MEMBER_COUPON`에 INSERT한다. 같은 회원·같은 원장 요청 두 건이 동시에 오면 둘 다 확인을 통과하고, 나중 INSERT가 `uk_member_coupon`(member_id, coupon_id)에 걸려 번역되지 않은 `DataIntegrityViolationException`으로 500이 났다. 유니크 키가 두 번째 행을 막으므로 데이터는 안전했지만, 같은 상황인데 타이밍에 따라 응답이 409와 500으로 갈렸고 500 알림이 실제 장애로 오인됐다.
+
+#### 이전 규칙
+
+| 항목 | 이전 |
+|---|---|
+| 순차 중복 발급 | 409 `COUPON_ALREADY_ISSUED`(존재 확인에서) |
+| 동시 중복 발급의 진 요청 | 500 |
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| `MemberCouponPersistenceAdapter#save` 신규 분기 | 예외 번역 없음 | `DataIntegrityViolationException` → `UniqueConstraintConflictException` |
+| `CouponIssueService#issueCoupon` 저장 단계 | 예외 그대로 전파 | `UniqueConstraintConflictException` → `ApplicationException(COUPON_ALREADY_ISSUED)`, 이벤트 미발행 |
+| 동시 중복 발급의 진 요청 | 500 | 409 `COUPON_ALREADY_ISSUED` |
+| 순차 중복 발급 | 409 | 409(같음) |
+
+대상: `backend/infrastructure/jpa/src/main/java/com/tastyhouse/infrastructure/jpa/coupon/persistence/MemberCouponPersistenceAdapter.java` → `save`, `backend/application-core/src/main/java/com/tastyhouse/application/coupon/service/CouponIssueService.java` → `issueCoupon`.
+
+#### 근거
+
+충돌은 "이미 한 장 발급됨"이라는 확정된 사실이라 다시 시도해도 결과가 같다. 그래서 재시도하지 않고 번역만 한다(`backend/docs/conventions/persistence.md`의 재시도 기준). 선례는 예약 신청(`ReservationPersistenceAdapter#save`의 어댑터 번역)과 결제 생성(`PaymentConfirmationService`가 `UniqueConstraintConflictException`을 `PAYMENT_ALREADY_IN_PROGRESS`로 번역)이다. application 계층은 Spring DAO 예외를 import할 수 없으므로(영속 포트 기술 중립 규칙) 어댑터가 기술 중립 포트 예외로 바꾸고 서비스가 에러코드로 바꾼다. `MemberCouponJpaEntity`의 id가 `IDENTITY` 생성이라 INSERT가 `save` 호출 안에서 실행되므로, 어댑터의 try 블록 안에서 충돌을 잡을 수 있다. 행 잠금으로 존재 확인을 직렬화하는 방법은 잠글 행이 아직 없어 갭 락이 필요하고 데드락 위험을 더하므로 택하지 않았다.
+
+#### 결과·감수한 손실
+
+진 요청의 트랜잭션은 리포지토리 프록시가 rollback-only로 표시하지만, 서비스가 `ApplicationException`을 다시 던져 커밋 없이 롤백된다. 앱 수준 통합 테스트(`CouponIssueIntegrationTest` I3)는 두 요청이 모두 존재 확인을 통과해야 INSERT 충돌 경로를 밟으므로 비결정적이다. 결정적 증거는 단위 테스트 `MemberCouponPersistenceAdapterTest#translatesUniqueViolationOnInsert`·`CouponIssueServiceTest#issueCoupon_translatesUniqueConflictToAlreadyIssued`가 맡는다. 없는 회원 id로 발급하는 경우는 여전히 검사하지 않는다(후속 과제).

@@ -22,6 +22,7 @@ import com.tastyhouse.application.shared.event.DomainEventPublisher;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
+import com.tastyhouse.application.shared.port.out.UniqueConstraintConflictException;
 
 @Service
 public class CouponIssueService {
@@ -52,9 +53,14 @@ public class CouponIssueService {
             throw new ApplicationException(ApplicationErrorCode.COUPON_ALREADY_ISSUED);
         }
 
-        MemberCoupon issued = memberCouponSavePort.save(
-            MemberCoupon.of(memberId, couponId, false, null, coupon.getUseEndAt())
-        );
+        MemberCoupon issued;
+        try {
+            issued = memberCouponSavePort.save(
+                MemberCoupon.of(memberId, couponId, false, null, coupon.getUseEndAt())
+            );
+        } catch (UniqueConstraintConflictException e) {
+            throw new ApplicationException(ApplicationErrorCode.COUPON_ALREADY_ISSUED);
+        }
         MemberCouponId memberCouponId = issued.getMemberCouponId();
 
         domainEventPublisher.publish(new MemberCouponIssuedEvent(

@@ -4,6 +4,7 @@ import java.util.Optional;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import jakarta.persistence.LockModeType;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.coupon.model.MemberCoupon;
@@ -12,6 +13,7 @@ import com.tastyhouse.domain.coupon.vo.MemberCouponId;
 import com.tastyhouse.domain.member.vo.MemberId;
 import com.tastyhouse.application.coupon.port.out.write.MemberCouponLoadPort;
 import com.tastyhouse.application.coupon.port.out.write.MemberCouponSavePort;
+import com.tastyhouse.application.shared.port.out.UniqueConstraintConflictException;
 
 import static com.tastyhouse.infrastructure.jpa.coupon.persistence.QMemberCouponJpaEntity.memberCouponJpaEntity;
 
@@ -51,8 +53,12 @@ class MemberCouponPersistenceAdapter implements MemberCouponLoadPort, MemberCoup
     @Override
     public MemberCoupon save(MemberCoupon memberCoupon) {
         if (memberCoupon.getId() == null) {
-            MemberCouponJpaEntity saved = memberCouponJpaRepository.save(MemberCouponMapper.toEntity(memberCoupon));
-            return MemberCouponMapper.toDomain(saved);
+            try {
+                MemberCouponJpaEntity saved = memberCouponJpaRepository.save(MemberCouponMapper.toEntity(memberCoupon));
+                return MemberCouponMapper.toDomain(saved);
+            } catch (DataIntegrityViolationException e) {
+                throw new UniqueConstraintConflictException("회원 쿠폰 회원·쿠폰 유니크 제약 충돌", e);
+            }
         }
 
         MemberCouponJpaEntity entity = memberCouponJpaRepository.findById(memberCoupon.getId())

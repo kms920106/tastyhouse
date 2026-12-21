@@ -20,7 +20,9 @@ import com.tastyhouse.application.coupon.port.out.write.MemberCouponLoadPort;
 import com.tastyhouse.application.coupon.port.out.write.MemberCouponSavePort;
 import com.tastyhouse.application.shared.event.DomainEventPublisher;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
+import com.tastyhouse.application.shared.exception.ApplicationException;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
+import com.tastyhouse.application.shared.port.out.UniqueConstraintConflictException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -40,13 +42,28 @@ class CouponIssueServiceTest {
     private final CouponLoadPort couponLoadPort = mock(CouponLoadPort.class);
     private final MemberCouponLoadPort memberCouponLoadPort = mock(MemberCouponLoadPort.class);
     private final MemberCouponSavePort memberCouponSavePort = mock(MemberCouponSavePort.class);
+    private final DomainEventPublisher domainEventPublisher = mock(DomainEventPublisher.class);
 
     private final CouponIssueService service = new CouponIssueService(
         couponLoadPort,
         memberCouponLoadPort,
         memberCouponSavePort,
-        mock(DomainEventPublisher.class)
+        domainEventPublisher
     );
+
+    @Test
+    @DisplayName("동시 발급에서 진 요청의 유니크 제약 충돌은 COUPON_ALREADY_ISSUED로 번역되고 발급 이벤트를 발행하지 않는다")
+    void issueCoupon_translatesUniqueConflictToAlreadyIssued() {
+        when(couponLoadPort.findActiveById(COUPON_ID)).thenReturn(Optional.of(amountCoupon()));
+        when(memberCouponLoadPort.existsByMemberIdAndCouponId(OWNER_ID, COUPON_ID)).thenReturn(false);
+        when(memberCouponSavePort.save(any()))
+            .thenThrow(new UniqueConstraintConflictException("uk_member_coupon", new RuntimeException()));
+
+        assertThatThrownBy(() -> service.issueCoupon(OWNER_ID, COUPON_ID))
+            .isInstanceOf(ApplicationException.class)
+            .hasFieldOrPropertyWithValue("errorCode", ApplicationErrorCode.COUPON_ALREADY_ISSUED);
+        verify(domainEventPublisher, never()).publish(any());
+    }
 
     @Test
     @DisplayName("쿠폰 사용은 회원 쿠폰을 잠금 조회로 읽어 사용 처리하고 할인액을 돌려준다")

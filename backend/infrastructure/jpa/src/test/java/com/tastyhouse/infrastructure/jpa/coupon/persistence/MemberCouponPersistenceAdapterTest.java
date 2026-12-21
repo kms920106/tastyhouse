@@ -1,5 +1,7 @@
 package com.tastyhouse.infrastructure.jpa.coupon.persistence;
 
+import java.time.LocalDateTime;
+
 import com.querydsl.core.types.Predicate;
 import com.querydsl.jpa.impl.JPAQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
@@ -7,11 +9,17 @@ import jakarta.persistence.LockModeType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 
+import com.tastyhouse.domain.coupon.model.MemberCoupon;
+import com.tastyhouse.domain.coupon.vo.CouponId;
 import com.tastyhouse.domain.coupon.vo.MemberCouponId;
+import com.tastyhouse.domain.member.vo.MemberId;
+import com.tastyhouse.application.shared.port.out.UniqueConstraintConflictException;
 
 import static com.tastyhouse.infrastructure.jpa.coupon.persistence.QMemberCouponJpaEntity.memberCouponJpaEntity;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -56,5 +64,19 @@ class MemberCouponPersistenceAdapterTest {
 
         assertThat(adapter.findByIdForUpdate(MemberCouponId.of(31L))).isEmpty();
         verify(entityQuery).setLockMode(LockModeType.PESSIMISTIC_WRITE);
+    }
+
+    @Test
+    @DisplayName("새 회원 쿠폰 insert의 유니크 제약 위반은 포트 예외 UniqueConstraintConflictException으로 번역되고 원인 예외가 보존된다")
+    void translatesUniqueViolationOnInsert() {
+        DataIntegrityViolationException cause = new DataIntegrityViolationException("uk_member_coupon");
+        when(memberCouponJpaRepository.save(any())).thenThrow(cause);
+
+        MemberCoupon newMemberCoupon = MemberCoupon.of(
+            MemberId.of(7L), CouponId.of(3L), false, null, LocalDateTime.now().plusDays(7));
+
+        assertThatThrownBy(() -> adapter.save(newMemberCoupon))
+            .isInstanceOf(UniqueConstraintConflictException.class)
+            .hasCause(cause);
     }
 }
