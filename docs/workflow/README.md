@@ -895,7 +895,7 @@ backend와 frontend 구현을 각각 새 탭에서 `/task-autopilot backend`, `/
 ### 0103. PR·branch protection을 없애고 main 직접 커밋으로 돌아가며, 훅 우회는 Claude 훅으로 막고 CI는 사후 검사로 남긴다
 
 - 상태: 채택
-- 결정 커밋: 미정
+- 결정 커밋: `fc7d5b117` (2026-12-21)
 - 대체한 결정: [결정 0101](#decision-0101)
 
 #### 맥락
