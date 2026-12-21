@@ -38,6 +38,27 @@ public final class IntegrationFixtures {
         "SHOP_BUSINESS_HOUR",
         "SHOP_BREAK_TIME",
         "SHOP_SUSPENSION",
+        "SHOP_REQUEST_COMMENT",
+        "SHOP_REQUEST_INDEX",
+        "SHOP_IMAGE_CHANGE_REQUEST",
+        "SHOP_DELIVERY_AREA_ADJUSTMENT_REQUEST",
+        "SHOP_STORE_PRICE_VERIFICATION_ITEM",
+        "SHOP_STORE_PRICE_VERIFICATION",
+        "PRODUCT_PRICE",
+        "PRODUCT",
+        "SHOP_NOTICE_IMAGE",
+        "SHOP_NOTICE",
+        "SHOP_CONTENT_BOARD",
+        "SHOP_MENU_COLLECTION_IMAGE",
+        "SHOP_ORIGIN_INFO",
+        "SHOP_OWNER_MESSAGE_HISTORY",
+        "SHOP_CONVENIENCE_INFO",
+        "SHOP_AMENITY",
+        "SHOP_AMENITY_CATEGORY",
+        "SHOP_ORDER_NOTICE",
+        "SHOP_RIDER_GUIDE_HISTORY",
+        "SHOP_RIDER_GUIDE",
+        "UPLOADED_FILE",
         "SHOP",
         "MEMBER"
     );
@@ -277,6 +298,93 @@ public final class IntegrationFixtures {
         return insert(
             "INSERT INTO SHOP_SUSPENSION (shop_id, reason, start_at, end_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
             shopId, reason, startAt, endAt, now, now
+        );
+    }
+
+    public long insertNotice(long shopId, String content) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_NOTICE (shop_id, content, is_exposed, is_hidden, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+            shopId, content, 0, 0, now, now
+        );
+    }
+
+    public long insertContentBoardVideo(long shopId, String topic, String youtubeUrl) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_CONTENT_BOARD (shop_id, content_type, topic, youtube_url, is_hidden, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            shopId, "VIDEO", topic, youtubeUrl, 0, now, now
+        );
+    }
+
+    public long insertMenuCollectionImage(long shopId, long imageFileId, int sort, String status) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_MENU_COLLECTION_IMAGE (shop_id, image_file_id, sort, status, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?)",
+            shopId, imageFileId, sort, status, now, now
+        );
+    }
+
+    public long insertAmenityCategory(String amenity, String displayName, int sort) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_AMENITY_CATEGORY (amenity, display_name, active_image_file_id, inactive_image_file_id, sort, "
+                + "is_visible, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            amenity, displayName, 1L, 2L, sort, 1, now, now
+        );
+    }
+
+    public long insertShopAmenity(long shopId, long categoryId) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_AMENITY (shop_id, shop_amenity_category_id, created_at, updated_at) VALUES (?, ?, ?, ?)",
+            shopId, categoryId, now, now
+        );
+    }
+
+    public long insertRiderGuide(long shopId, String pickupRoadAddress) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_RIDER_GUIDE (shop_id, pickup_road_address, pickup_latitude, pickup_longitude, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?)",
+            shopId, pickupRoadAddress, new BigDecimal("37.5"), new BigDecimal("127.0"), now, now
+        );
+    }
+
+    public long insertImageChangeRequest(long shopId, String imageType, String status) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_IMAGE_CHANGE_REQUEST (shop_id, image_type, image_file_id, status, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?)",
+            shopId, imageType, 1L, status, now, now
+        );
+    }
+
+    public long insertRequestIndex(long shopId, String requestType, long sourceRequestId, String status) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_REQUEST_INDEX (shop_id, request_type, source_request_id, summary, status, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            shopId, requestType, sourceRequestId, "통합 테스트 요청", status, now, now
+        );
+    }
+
+    public long insertProduct(long shopId, String name, int originalPrice) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PRODUCT (shop_id, name, original_price, is_sold_out, is_visible, is_rating_excluded, is_deleted, "
+                + "single_serving, sort, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            shopId, name, originalPrice, 0, 1, 0, 0, 0, 1, now, now
+        );
+    }
+
+    public long insertProductPrice(long productId, int deliveryPrice) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PRODUCT_PRICE (product_id, delivery_price, sort, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+            productId, deliveryPrice, 1, now, now
         );
     }
 
