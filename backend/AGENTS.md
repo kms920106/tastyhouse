@@ -428,7 +428,7 @@ cd backend && ./gradlew dependencies --configuration runtimeClasspath
    - **막는 사고**: 이 테스트가 없으면 어떤 잘못이 운영에 나가는가
    - **사용자 피해**: 그 잘못이 고객·점주·운영자에게 무엇을 잃게 하는가
    - **피해 등급**: 돈 > 권한·개인정보 > 데이터 손상 > 개발 생산성 순
-2. **돈·권한·개인정보 경로를 바꾸면 앱 수준 통합 테스트를 함께 추가하거나 갱신합니다.** 대상 경로는 주문 금액 계산·결제 승인·취소·환불·쿠폰·포인트·예약 정원·소유권 검증입니다. 통합 테스트 작성 규칙은 각 앱(web-api·admin-api·ceo-api·batch-module) `AGENTS.md`의 "앱 수준 통합 테스트" 절에 있습니다. 같은 코어 경로를 두 앱이 함께 쓰는 경합(예: 회원·관리자 동시 취소)은 `cross-app-integration-test`가 두 앱 jar를 띄워 검증하고([결정 0100](#decision-0100)), 실행 코드가 서로 다른 경합(batch 잡 × web 승인)은 각 앱 테스트가 상대 앱의 DB 동작을 JDBC 대역으로 흉내 내 나눠 검증합니다([결정 0099](#decision-0099)). 이 경로의 변경은 `python3 backend/scripts/integration_guard.py run`으로 해당 앱 통합 테스트를 통과시켜야 커밋됩니다(pre-commit 스탬프 검사). PR의 필수 체크 `integration`이 backend 변경 시 build와 통합 테스트 전체를 돌리고, 실패하면 관리자도 merge할 수 없습니다([결정 0101](../docs/workflow/README.md#decision-0101)). 판정 규칙은 그 스크립트가 소유합니다([결정 0091](#decision-0091)).
+2. **돈·권한·개인정보 경로를 바꾸면 앱 수준 통합 테스트를 함께 추가하거나 갱신합니다.** 대상 경로는 주문 금액 계산(배달팁·메뉴 가격 같은 입력 포함)·결제 승인·취소·환불·쿠폰·포인트·예약 정원·소유권 검증입니다. 통합 테스트 작성 규칙은 각 앱(web-api·admin-api·ceo-api·batch-module) `AGENTS.md`의 "앱 수준 통합 테스트" 절에 있습니다. 같은 코어 경로를 두 앱이 함께 쓰는 경합(예: 회원·관리자 동시 취소)은 `cross-app-integration-test`가 두 앱 jar를 띄워 검증하고([결정 0100](#decision-0100)), 실행 코드가 서로 다른 경합(batch 잡 × web 승인)은 각 앱 테스트가 상대 앱의 DB 동작을 JDBC 대역으로 흉내 내 나눠 검증합니다([결정 0099](#decision-0099)). 이 경로의 변경은 `python3 backend/scripts/integration_guard.py run`으로 해당 앱 통합 테스트를 통과시켜야 커밋됩니다(pre-commit 스탬프 검사). PR의 필수 체크 `integration`이 backend 변경 시 build와 통합 테스트 전체를 돌리고, 실패하면 관리자도 merge할 수 없습니다([결정 0101](../docs/workflow/README.md#decision-0101)). 판정 규칙은 그 스크립트가 소유합니다([결정 0091](#decision-0091)).
 3. **거절(403·400·409) 테스트에는 허용 대조 케이스를 짝으로 둡니다.** 예: 타인은 403, 소유자는 200. 테스트가 엉뚱한 이유(토큰 오류·시드 누락)로 거절돼도 통과하는 거짓 통과를 막기 위해서입니다. 대조 케이스는 같은 클래스에 두거나, 같은 시드를 쓰는 다른 테스트가 맡고 있으면 그 테스트 ID를 `@DisplayName`이나 문서에 밝힙니다.
 4. **실패 상황은 내부 빈을 mock하지 않고 만듭니다.** 쓸 수 있는 수단은 두 가지입니다.
    - 실제 DB 제약(컬럼 길이·UNIQUE). 예: `PaymentApplyFailureIntegrationTest`는 PG mock이 101자 `paymentKey`를 돌려줘 `PAYMENT.pg_tid VARCHAR(100)` 저장을 실패시킵니다(MySQL strict 모드 전제라 테스트가 `@@sql_mode`를 먼저 단언합니다).
@@ -2245,3 +2245,57 @@ backend 고유 컨벤션의 상세판은 전부 `backend/CLAUDE.md` 한 파일�
 - **파일 저장소 배선**: `file.provider: firebase`로 운영 배선 그대로 띄우려고, 테스트가 생성한 RSA 키로 만든 가짜 서비스 계정 JSON을 `SECRETS_DIR`에 씁니다. `FirebaseStorageConfig`·`FirebaseFileStorage`가 기동 시 네트워크를 쓰게 바뀌면 이 전제가 깨집니다.
 - **적립 회수 픽스처 가정**: C1~C5의 `earned_point=200`은 실제 온라인 결제에서 나오지 않는 값입니다. 회수 분기를 밟기 위한 것임을 `@DisplayName`과 모듈 `AGENTS.md`에 밝혔습니다.
 - **공유 워킹트리**: 이 태스크의 `bootJar`가 다른 세션이 실행 중인 web·admin jar를 덮어쓸 수 있어, 실행 전에 프로세스를 확인합니다.
+
+<a id="decision-0102"></a>
+
+### 0102. 결정 0089 적용 공백 보강 — 주문 금액 입력 경로 판정·점주 가게 설정 소유권 테스트·명령 파일 점검
+
+- 상태: 채택
+- 결정 PR: [#6](https://github.com/kms920106/tastyhouse/pull/6) (2026-12-21)
+- 대체한 결정: —
+
+#### 맥락
+
+[결정 0089](#decision-0089)의 사용자 피해 기준과 [결정 0091](#decision-0091)의 커밋 시 스탬프 검사를 실측하니 세 군데 구멍이 남아 있었습니다.
+
+| # | 공백 | 실측 근거 |
+|---|---|---|
+| A | 주문 최종 금액의 **입력값**(배달팁 계산기·정책, 메뉴 가격)을 바꿔도 `integration_guard.py`가 대상으로 보지 않음 | `ShopDeliveryTipCalculator.java`·`DeliveryTipPolicy.java`·`domain/product/model/Product.java`·`ShopOrderContextService.java`의 `tasks_for()`가 모두 빈 집합. `OrderAmountTamperIntegrationTest`는 포장 주문만 다뤄 거리·지역 배달팁을 한 번도 계산하지 않음 |
+| B | ceo `shop` 서비스 85개가 `ShopOwnershipValidator`를 쓰지만 ceo 통합 테스트는 예약·현장결제뿐 | 가드는 이 파일들을 `:ceo-api:integrationTest` 대상으로 판정하지만, 그 태스크에 가게 설정 소유권 테스트가 없어 무관한 테스트만 돌고 스탬프가 찍힘 |
+| C | 0089 규칙 1·3·4는 리뷰로만 강제되는데 리뷰·플랜 명령이 이를 점검 항목으로 갖지 않음 | `.claude/commands/task-review.md` 하드 규칙, `.claude/commands/task-plan.md` 테스트 계획 절에 없음 |
+
+#### 이전 규칙
+
+| 항목 | 이전 |
+|---|---|
+| 가드 키워드 | `order\|payment\|coupon\|point\|reservation\|auth\|pg\|tosspayments\|security\|emailverification\|phoneverification` 패키지와 소유권 토큰 |
+| web 주문 금액 대조 | 포장 주문 M0~M7 |
+| ceo 소유권 통합 테스트 | 예약 거절·확정, 현장결제 |
+| 명령 파일 | 0089 규칙 점검 항목 없음 |
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| `integration_guard.py` `PACKAGE_KEYWORD` | 위 목록 | `product` 추가(경로 세그먼트 `/product/` 정확히 일치 — `productfeedback`은 안 걸림) |
+| `integration_guard.py` 파일명 규칙 | 없음 | `MONEY_INPUT_FILE`: 파일명에 `DeliveryTip`·`DeliveryArea`·`ShopOrderContext`·`GeoDistance`가 들어간 `.java`. 어느 태스크를 돌릴지는 기존 모듈 매핑이 정함. 교차 앱 키워드는 그대로 |
+| web `OrderAmountTamperIntegrationTest` | M0~M7(포장) | M8~M11 추가: 거리 할증(M8 허용·M9 거절)·지역 할증(M10 허용·M11 거절) 대조 |
+| ceo 통합 테스트 | 예약·현장결제 | `ShopDeliveryTipAuthzIntegrationTest`(T1~T6)·`ShopDeliveryAreaAuthzIntegrationTest`(D1~D4)·`ShopStatusAuthzIntegrationTest`(V1~V2). 403 케이스는 대상 테이블·`SHOP_CHANGE_HISTORY` 불변까지 단언 |
+| `/task-plan` | 테스트 계획 절에 3줄 요구 없음 | 가드·통합 테스트 항목마다 막는 사고·사용자 피해·피해 등급 3줄, critic 점검 목록에도 추가 |
+| `/task-review` | 하드 규칙에 0089 없음 | 하드 규칙 2번에 0089 규칙 1·3·4 위반 점검 추가(위반은 MEDIUM) |
+
+규칙 본문은 이 문서의 "가드·통합 테스트 추가 판단 기준 (사용자 피해 질문)" 절 규칙 2입니다.
+
+#### 근거
+
+- 배달팁·메뉴 가격은 `final_amount`의 직접 입력이라 피해 등급이 돈입니다. 계산 결과가 틀리면 고객 과다 청구나 점주 매출 손실로 바로 이어집니다.
+- 파일명 규칙은 배달팁 계열이 `shop` 패키지에 흩어져 있어 패키지 키워드로는 `shop` 전체를 넣어야 하는 문제를 피하려고 택했습니다. `product`는 메뉴 가격·옵션이 패키지 하나에 모여 있어 패키지 단위가 정확합니다.
+- 소유권 테스트는 가드가 대상으로 판정한 태스크 안에 실제로 그 경로를 지키는 테스트가 있어야 스탬프가 의미를 갖습니다. 사용자 피해 순서(배달팁 > 배달지역 > 노출 상태)로 골랐습니다.
+- 리뷰·플랜 명령이 점검하지 않는 규칙은 지켜지지 않습니다. 거짓 통과 테스트가 돈·권한 회귀를 놓치는 간접 피해를 막습니다.
+
+#### 결과·감수한 손실
+
+- **신규 가드 대상 약 968개 파일**(파일명 규칙 약 200개, `product` 패키지 약 770개, 단위 테스트 포함). 메뉴 관리(ceo·admin)와 JPA 어댑터만 바꿔도 통합 테스트(1.5~5분)가 필요합니다. 놓치는 쪽을 줄이는 것을 택했습니다.
+- **ceo 소유권 테스트 범위 밖**: 시간별·공휴일 배달팁(`ShopDeliveryTipSchedulesUpdateService`·`ShopDeliveryTipHolidayUpdateService`), 배달팁 해제 2종, 배달지역 일괄·도형·반경, 영업 임시중지는 같은 검증기 패턴이지만 이번에 덮지 않았습니다. 다음 투자 후보입니다.
+- **시간·공휴일 배달팁의 주문 대조는 검증하지 않습니다.** 실행 시각에 의존해 시계 주입 없이는 결정적으로 쓸 수 없습니다. 메뉴 옵션 가격·할인가(`discount_price`) 위변조 대조도 남은 공백입니다.
+- **파일명 규칙이 덮지 않는 배달팁 입력 경로**: `ShopDeliveryResolution`(서버 계산 거리·배달팁 내역을 주문 서비스에 넘기는 record)과 `MemberDeliveryAddress*`(배달 주소의 좌표·행정동 공급)는 이름에 규칙 토큰이 없어 가드 대상이 아닙니다. 사용자가 고른 범위(배달팁 계열 파일명 + `product` 패키지)를 지킨 결과이며, 회귀는 CI가 사후에 잡습니다.

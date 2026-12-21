@@ -22,6 +22,12 @@ public final class IntegrationFixtures {
         "POINT",
         "RESERVATION",
         "RESERVATION_SLOT",
+        "SHOP_CHANGE_HISTORY",
+        "SHOP_DELIVERY_TIP_REGION",
+        "SHOP_DELIVERY_TIP_TIER",
+        "SHOP_DELIVERY_TIP_SETTING",
+        "SHOP_DELIVERY_AREA",
+        "ADMIN_DONG",
         "SHOP",
         "MEMBER"
     );
@@ -123,6 +129,30 @@ public final class IntegrationFixtures {
         return insert(
             "INSERT INTO POINT (member_id, available_points, created_at, updated_at) VALUES (?, ?, ?, ?)",
             memberId, availablePoints, now, now
+        );
+    }
+
+    public long insertAdminDong(String code, String dongName) {
+        return insert(
+            "INSERT INTO ADMIN_DONG (code, sido_name, sigungu_name, dong_name, is_active) VALUES (?, ?, ?, ?, ?)",
+            code, "서울특별시", "강남구", dongName, 1
+        );
+    }
+
+    public long insertShopDeliveryArea(long shopId, long adminDongId) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_DELIVERY_AREA (shop_id, admin_dong_id, source, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+            shopId, adminDongId, "MANUAL", now, now
+        );
+    }
+
+    public long insertDeliveryTipTier(long shopId, int tierOrder, int minOrderAmount, int tipAmount) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_DELIVERY_TIP_TIER (shop_id, tier_order, min_order_amount, tip_amount, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?)",
+            shopId, tierOrder, minOrderAmount, tipAmount, now, now
         );
     }
 

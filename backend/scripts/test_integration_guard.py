@@ -15,10 +15,21 @@ SHOP_OWNERSHIP = f"{CEO_SERVICE}/shop/service/ShopOwnershipValidator.java"
 NOTICE = "backend/web-api/src/main/java/com/tastyhouse/webapi/notice/X.java"
 WEB_PAYMENT = "backend/web-api/src/main/java/com/tastyhouse/webapi/payment/X.java"
 
+DOMAIN = "backend/domain/src/main/java/com/tastyhouse/domain"
+DELIVERY_TIP_CALCULATOR = f"{DOMAIN}/shop/model/ShopDeliveryTipCalculator.java"
+DELIVERY_TIP_POLICY = f"{DOMAIN}/shop/model/DeliveryTipPolicy.java"
+GEO_DISTANCE = f"{DOMAIN}/shared/geo/GeoDistance.java"
+PRODUCT_MODEL = f"{DOMAIN}/product/model/Product.java"
+WEB_SHOP_SERVICE = "backend/web-application/src/main/java/com/tastyhouse/application/shop/service"
+SHOP_ORDER_CONTEXT = f"{WEB_SHOP_SERVICE}/ShopOrderContextService.java"
+SHOP_LATEST_LIST = f"{WEB_SHOP_SERVICE}/ShopLatestListQueryService.java"
+CEO_DELIVERY_TIP = f"{CEO_SERVICE}/shop/service/ShopDeliveryTipService.java"
+
 WEB = frozenset({guard.WEB})
 WEB_CROSS = frozenset({guard.WEB, guard.CROSS})
 CROSS = frozenset({guard.CROSS})
 CEO = frozenset({guard.CEO})
+ADMIN = frozenset({guard.ADMIN})
 BATCH = frozenset({guard.BATCH})
 ALL_APPS = guard.ALL_APPS
 ALL_BATCH = guard.ALL_APPS | {guard.BATCH}
@@ -136,6 +147,32 @@ class TasksForTest(unittest.TestCase):
 
     def test_frontend_is_not_target(self):
         self.assert_tasks("frontend/web/src/app/payment/page.tsx", NONE)
+
+    def test_delivery_tip_domain_files_are_targets(self):
+        self.assert_tasks(DELIVERY_TIP_CALCULATOR, ALL_BATCH)
+        self.assert_tasks(DELIVERY_TIP_POLICY, ALL_BATCH)
+        self.assert_tasks(GEO_DISTANCE, ALL_BATCH)
+
+    def test_product_package_is_target(self):
+        self.assert_tasks(PRODUCT_MODEL, ALL_BATCH)
+        self.assert_tasks(
+            "backend/web-application/src/main/java/com/tastyhouse/application/product/X.java", WEB
+        )
+        self.assert_tasks(
+            "backend/admin-application/src/main/java/com/tastyhouse/application/product/X.java", ADMIN
+        )
+        self.assert_tasks(
+            "backend/infrastructure/jpa/src/main/java/com/tastyhouse/infrastructure/jpa/product/X.java",
+            ALL_WITH_JPA,
+        )
+
+    def test_order_context_and_ceo_tip_service_are_targets(self):
+        self.assert_tasks(SHOP_ORDER_CONTEXT, WEB)
+        self.assert_tasks(CEO_DELIVERY_TIP, CEO, before=None, after=real(CEO_DELIVERY_TIP))
+
+    def test_unrelated_shop_file_is_not_target(self):
+        self.assert_tasks(SHOP_LATEST_LIST, NONE)
+        self.assert_tasks("frontend/ceo/src/app/product/page.tsx", NONE)
 
 
 def sh(root, *args):

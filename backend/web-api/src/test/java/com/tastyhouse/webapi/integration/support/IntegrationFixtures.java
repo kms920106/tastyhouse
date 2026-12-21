@@ -32,6 +32,12 @@ public final class IntegrationFixtures {
         "RESERVATION",
         "RESERVATION_SLOT",
         "SHOP_ORDER_METHOD",
+        "SHOP_DELIVERY_TIP_REGION",
+        "SHOP_DELIVERY_TIP_TIER",
+        "SHOP_DELIVERY_TIP_SETTING",
+        "SHOP_DELIVERY_AREA",
+        "MEMBER_DELIVERY_ADDRESS",
+        "ADMIN_DONG",
         "SHOP",
         "MEMBER"
     );
@@ -250,6 +256,65 @@ public final class IntegrationFixtures {
             "INSERT INTO RESERVATION (member_id, shop_id, reservation_date, reservation_time, party_size, status, "
                 + "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             memberId, shopId, date, time, 2, status, now, now
+        );
+    }
+
+    public long insertAdminDong(String code, String dongName) {
+        return insert(
+            "INSERT INTO ADMIN_DONG (code, sido_name, sigungu_name, dong_name, is_active) VALUES (?, ?, ?, ?, ?)",
+            code, "서울특별시", "종로구", dongName, true
+        );
+    }
+
+    public long insertShopDeliveryArea(long shopId, long adminDongId) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_DELIVERY_AREA (shop_id, admin_dong_id, source, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+            shopId, adminDongId, "MANUAL", now, now
+        );
+    }
+
+    public long insertDeliveryTipTier(long shopId, int tierOrder, int minOrderAmount, int tipAmount) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_DELIVERY_TIP_TIER (shop_id, tier_order, min_order_amount, tip_amount, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?)",
+            shopId, tierOrder, minOrderAmount, tipAmount, now, now
+        );
+    }
+
+    public long insertDistanceTipSetting(long shopId, int baseDistanceMeters, String surchargeUnit, int surchargeAmount) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_DELIVERY_TIP_SETTING (shop_id, extra_tip_type, base_distance_meters, surcharge_unit, "
+                + "surcharge_amount, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            shopId, "DISTANCE", baseDistanceMeters, surchargeUnit, surchargeAmount, now, now
+        );
+    }
+
+    public long insertRegionTipSetting(long shopId) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_DELIVERY_TIP_SETTING (shop_id, extra_tip_type, created_at, updated_at) VALUES (?, ?, ?, ?)",
+            shopId, "REGION", now, now
+        );
+    }
+
+    public long insertRegionTip(long shopId, long adminDongId, int tipAmount) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_DELIVERY_TIP_REGION (shop_id, admin_dong_id, tip_amount, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?)",
+            shopId, adminDongId, tipAmount, now, now
+        );
+    }
+
+    public long insertMemberDeliveryAddress(long memberId, Long adminDongId, double latitude, double longitude) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO MEMBER_DELIVERY_ADDRESS (member_id, road_address, admin_dong_id, latitude, longitude, is_default, "
+                + "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            memberId, "서울특별시 종로구 테스트로 1", adminDongId, latitude, longitude, false, now, now
         );
     }
 
