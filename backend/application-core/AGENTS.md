@@ -1889,7 +1889,7 @@ application 모듈의 어떤 클래스도 `@ComponentScan`(직접·메타)이나
 
 예약 생성은 "슬롯 정원 검증 → 정원 차감 → 예약 저장"이, 취소·거절은 "예약 상태 전이 → 슬롯 정원 반납"이 반드시 함께 일어나야 하는 원자 연산이다. **트리거 액터(회원 취소 · 점주 거절)가 달라도 "예약 건수와 슬롯 점유 수는 항상 함께 움직인다"는 규칙이 갈리지 않게** 취소·거절은 core의 `ReservationReleaseService`(package-private `@Service`) 한 클래스에 둔다. 호출자인 web `ReservationCancelService`와 ceo `ReservationRejectService`가 같은 패키지(split package)에 있으므로 `PUBLIC_BY_NECESSITY` 등재 대상이 아니다. 생성(`book`)은 web 전용 `ShopOrderAvailabilityService`를 의존하므로 web `ReservationBookingService`에 남는다. `rejectByShop`은 예약이 그 가게 소속이 아니면(`Reservation#belongsTo`가 false) `ApplicationErrorCode.RESERVATION_NOT_FOUND`(404)를 던진다 — 403을 주면 다른 가게에 그 예약이 존재한다는 사실이 새어 나간다.
 
-**동시성**: 정원 차감은 슬롯의 낙관적 락(`@Version`)으로 보호한다. `ReservationBookingService#book`은 차감 직후 `saveImmediately`로 **충돌을 트랜잭션 커밋 전에 노출시키기만 하고 재시도는 하지 않는다** — 재시도는 매 시도마다 새 트랜잭션이 필요하므로 트랜잭션 경계 **바깥**(소비 모듈의 command 서비스)에서 수행해야 한다. 충돌 예외는 프레임워크-프리 `OptimisticLockConflictException`(낙관적 락)·`UniqueConstraintConflictException`(유니크 충돌)으로 번역되어 올라간다(infrastructure 어댑터가 번역).
+**동시성**: 정원 차감은 슬롯의 낙관적 락(`@Version`)으로 보호한다. `ReservationBookingService#book`은 차감 직후 `saveImmediately`로 **충돌을 트랜잭션 커밋 전에 노출시키기만 하고 재시도는 하지 않는다** — 재시도는 매 시도마다 새 트랜잭션이 필요하므로 트랜잭션 경계 **바깥**(소비 모듈의 command 서비스)에서 수행해야 한다. 충돌 예외는 프레임워크-프리 `OptimisticLockConflictException`(낙관적 락)·`UniqueConstraintConflictException`(유니크 충돌)으로 번역되어 올라간다(infrastructure 어댑터가 번역). **상태 전이(회원 취소·점주 거절·확정·방문 완료)는 예약 행 비관적 락으로 직렬화한다** — `ReservationLoadPort#findByIdForUpdate`로 읽으므로 같은 예약에 동시에 온 뒤 요청은 앞 요청의 커밋 결과로 판정받고, 슬롯은 한 예약당 한 번만 반납된다([결정 0108](../../docs/domain/reservation.md#decision-0108)).
 
 #### 자주 쓰는 문구 — 5개 상한은 완전하지 않다 (의도된 감수)
 

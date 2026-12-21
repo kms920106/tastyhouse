@@ -52,7 +52,7 @@ class ReservationReleaseService {
     }
 
     private Reservation getReservation(ReservationId reservationId) {
-        return reservationLoadPort.findById(reservationId)
+        return reservationLoadPort.findByIdForUpdate(reservationId)
             .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.RESERVATION_NOT_FOUND));
     }
 

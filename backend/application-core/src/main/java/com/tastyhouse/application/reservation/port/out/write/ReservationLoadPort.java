@@ -10,7 +10,7 @@ import com.tastyhouse.domain.shop.vo.ShopId;
 
 public interface ReservationLoadPort {
 
-    Optional<Reservation> findById(ReservationId id);
+    Optional<Reservation> findByIdForUpdate(ReservationId id);
 
     boolean existsBlockingByMemberShopDate(MemberId memberId, ShopId shopId, LocalDate date);
 }

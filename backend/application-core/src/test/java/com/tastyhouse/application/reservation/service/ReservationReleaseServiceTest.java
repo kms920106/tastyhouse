@@ -59,13 +59,14 @@ class ReservationReleaseServiceTest {
     void cancelByMember_cancelsAndReleasesSlot() {
         Reservation reservation = pendingReservation();
         ReservationSlot slot = slotWithReservedCount(2);
-        when(reservationLoadPort.findById(RESERVATION_ID)).thenReturn(Optional.of(reservation));
+        when(reservationLoadPort.findByIdForUpdate(RESERVATION_ID)).thenReturn(Optional.of(reservation));
         when(slotLoadPort.findByShopAndDateAndTime(SHOP_ID, DATE, TIME)).thenReturn(Optional.of(slot));
 
         service.cancelByMember(RESERVATION_ID, MEMBER_ID);
 
         assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.CANCELED);
         assertThat(slot.getReservedCount()).isEqualTo(1);
+        verify(reservationLoadPort).findByIdForUpdate(RESERVATION_ID);
         verify(reservationSavePort).save(reservation);
         verify(slotSavePort).save(slot);
     }
@@ -73,7 +74,7 @@ class ReservationReleaseServiceTest {
     @Test
     @DisplayName("다른 회원의 예약을 취소하면 RESERVATION_ACCESS_DENIED로 막고 슬롯을 반납하지 않는다")
     void cancelByMember_otherMember_throws() {
-        when(reservationLoadPort.findById(RESERVATION_ID)).thenReturn(Optional.of(pendingReservation()));
+        when(reservationLoadPort.findByIdForUpdate(RESERVATION_ID)).thenReturn(Optional.of(pendingReservation()));
 
         assertThatThrownBy(() -> service.cancelByMember(RESERVATION_ID, MemberId.of(99L)))
             .isInstanceOf(BusinessException.class)
@@ -89,13 +90,14 @@ class ReservationReleaseServiceTest {
     void rejectByShop_rejectsAndReleasesSlot() {
         Reservation reservation = pendingReservation();
         ReservationSlot slot = slotWithReservedCount(3);
-        when(reservationLoadPort.findById(RESERVATION_ID)).thenReturn(Optional.of(reservation));
+        when(reservationLoadPort.findByIdForUpdate(RESERVATION_ID)).thenReturn(Optional.of(reservation));
         when(slotLoadPort.findByShopAndDateAndTime(SHOP_ID, DATE, TIME)).thenReturn(Optional.of(slot));
 
         service.rejectByShop(RESERVATION_ID, SHOP_ID);
 
         assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.REJECTED);
         assertThat(slot.getReservedCount()).isEqualTo(2);
+        verify(reservationLoadPort).findByIdForUpdate(RESERVATION_ID);
         verify(reservationSavePort).save(reservation);
         verify(slotSavePort).save(slot);
     }
@@ -104,7 +106,7 @@ class ReservationReleaseServiceTest {
     @DisplayName("다른 가게의 예약을 거절하면 RESERVATION_NOT_FOUND로 막고 슬롯을 반납하지 않는다")
     void rejectByShop_otherShop_throwsNotFound() {
         Reservation reservation = pendingReservation();
-        when(reservationLoadPort.findById(RESERVATION_ID)).thenReturn(Optional.of(reservation));
+        when(reservationLoadPort.findByIdForUpdate(RESERVATION_ID)).thenReturn(Optional.of(reservation));
 
         assertThatThrownBy(() -> service.rejectByShop(RESERVATION_ID, ShopId.of(99L)))
             .isInstanceOf(BusinessException.class)
@@ -119,7 +121,7 @@ class ReservationReleaseServiceTest {
     @Test
     @DisplayName("예약이 없으면 RESERVATION_NOT_FOUND를 던진다")
     void rejectByShop_missingReservation_throwsNotFound() {
-        when(reservationLoadPort.findById(RESERVATION_ID)).thenReturn(Optional.empty());
+        when(reservationLoadPort.findByIdForUpdate(RESERVATION_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.rejectByShop(RESERVATION_ID, SHOP_ID))
             .isInstanceOf(BusinessException.class)
@@ -133,7 +135,7 @@ class ReservationReleaseServiceTest {
     @DisplayName("슬롯 행이 없으면 반납을 생략하고 예외 없이 거절한다")
     void rejectByShop_withoutSlot_skipsRelease() {
         Reservation reservation = pendingReservation();
-        when(reservationLoadPort.findById(RESERVATION_ID)).thenReturn(Optional.of(reservation));
+        when(reservationLoadPort.findByIdForUpdate(RESERVATION_ID)).thenReturn(Optional.of(reservation));
         when(slotLoadPort.findByShopAndDateAndTime(SHOP_ID, DATE, TIME)).thenReturn(Optional.empty());
 
         service.rejectByShop(RESERVATION_ID, SHOP_ID);

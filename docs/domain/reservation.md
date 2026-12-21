@@ -108,6 +108,9 @@
 **존재하지 않는 가게나 회원으로는 예약할 수 없다**
 예약 신청 시 대상 가게와 신청 회원이 실제로 있는지 확인하며, 없으면 해당 대상을 찾을 수 없다는 안내가 나온다.
 
+**같은 예약에 처리 요청이 동시에 오면 차례로 처리한다**
+회원의 취소와 점주의 승인·거절·방문 완료 처리가 같은 예약에 거의 동시에 도착해도, 한 요청이 끝난 뒤에 다음 요청이 처리된다. 뒤 요청은 **앞 요청이 바꿔 놓은 상태를 기준으로** 허용 여부를 판정받는다. 예를 들어 회원이 취소한 직후 도착한 점주 승인은 "현재 상태에서는 해당 처리를 할 수 없습니다"로 거절되고 예약은 취소 상태로 남는다. 점주가 승인과 거절을 연달아 눌러도 둘 중 먼저 처리된 하나만 반영된다. 회원이 취소 버튼을 두 번 눌러도 한 번만 취소되고 두 번째는 "이미 취소된 예약입니다"를 받는다. 그래서 시간대 자리는 한 예약당 한 번만 반납되고, 취소된 예약이 확정으로 되살아나 정원보다 많은 예약을 받는 일이 생기지 않는다([결정 0108](#decision-0108)).
+
 **취소 불가 사유는 각각 다르게 안내된다**
 이미 취소된 예약은 "이미 취소된 예약입니다", 점주가 거절한 예약은 "점주가 거절한 예약은 취소할 수 없습니다", 이미 방문한 예약은 "이미 방문 완료된 예약은 취소할 수 없습니다"로 사유가 구분되어 표시된다.
 
@@ -195,3 +198,67 @@
 - 어댑터 catch가 `DataIntegrityViolationException` 전체를 잡아 NOT NULL 위반 같은 다른 무결성 오류도 중복 예약으로 보일 수 있다. `RESERVATION`에는 FK가 없고 매퍼가 필수 값을 채우므로 위험이 낮다고 보고 감수한다.
 - 3건 이상 경합 중 먼저 INSERT한 tx가 커밋 전에 롤백하면 대기하던 tx끼리 InnoDB 데드락이 날 수 있고 이것은 500이 된다. 앞 tx는 INSERT가 마지막 단계라 감수한다.
 - 마이그레이션 도구가 없어 로컬·운영 DB에는 DDL을 사람이 적용해야 하고, 기존 중복 데이터가 있으면 DDL이 실패한다. 미적용 DB에서도 부팅은 되지만(엔티티 미매핑) 동시 중복은 막히지 않는다.
+
+<a id="decision-0108"></a>
+
+### 0108. 예약 상태 전이는 예약 행 비관적 락으로 직렬화한다
+
+- 상태: 채택
+- 결정 커밋: 미정
+- 대체한 결정: —
+
+#### 맥락
+
+예약 상태를 바꾸는 경로는 회원 취소(web `PATCH /api/reservations/v1/{id}/cancel` → `ReservationReleaseService#cancelByMember`), 점주 거절(ceo `…/reject` → `ReservationReleaseService#rejectByShop`), 점주 확정(ceo `…/confirm` → `ReservationConfirmService`), 방문 완료(ceo `…/complete` → `ReservationCompleteService`) 넷이다. 네 경로 모두 `ReservationLoadPort#findById`로 예약을 **잠그지 않고** 읽었고, 예약 행에는 `@Version`도 없었다. 전이 가능 여부는 도메인 메서드 `Reservation#confirm`·`#reject`·`#cancel`·`#complete`가 메모리에 읽어 온 상태만 보고 판단했으므로, 두 요청이 같은 예약을 동시에 읽으면 둘 다 판정을 통과하고 나중에 커밋한 쪽이 앞의 결과를 덮어썼다(lost update).
+
+재현 타임라인(회원 취소 ∥ 점주 확정):
+
+| 시각 | 회원 취소(T1, web) | 점주 확정(T2, ceo) |
+|---|---|---|
+| t1 | 예약 읽음: `PENDING` | |
+| t2 | | 예약 읽음: `PENDING` |
+| t3 | `cancel()` 통과 → `CANCELED`, 슬롯 `reserved_count` 3→2 | |
+| t4 | 커밋 | |
+| t5 | | `confirm()` 통과(메모리 상태가 `PENDING`) → `CONFIRMED` |
+| t6 | | 커밋: 예약 행을 `CONFIRMED`로 덮어씀 |
+
+결과는 "확정인데 자리는 반납된" 예약이고, 그만큼 초과 예약이 생긴다. 점주 거절 ∥ 회원 취소, 확정 ∥ 거절 동시 클릭, 회원 취소 두 번 동시도 같은 방식으로 상태 역전이나 슬롯 이중 반납(또는 슬롯 `@Version` 충돌 500)을 만들었다. 운영 코드 수정 전 ceo `ReservationTransitionConcurrencyIntegrationTest` C-R2(잠금 대기 순서를 고정한 결정적 검사)가 200을 받아 실패함을 확인했다. 동시 실행만 만드는 확률적 검사 C-R1도 그 실행에서는 두 요청 모두 200으로 실패했다.
+
+#### 이전 규칙
+
+| 항목 | before |
+|---|---|
+| 예약 로드 | `ReservationLoadPort#findById` — 잠금 없음 |
+| 동시 전이 결과 | 나중 커밋이 승리, 상태 역전·슬롯 이중 반납 가능 |
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| 포트 | `Optional<Reservation> findById(ReservationId)` | `Optional<Reservation> findByIdForUpdate(ReservationId)` — `findById`는 포트에서 삭제 |
+| 어댑터 | `reservationJpaRepository.findById` | `ReservationPersistenceAdapter#findByIdForUpdate`: `selectFrom … setLockMode(PESSIMISTIC_WRITE)` |
+| 서비스 | 세 곳이 `findById` | `ReservationReleaseService#getReservation`·`ReservationConfirmService`·`ReservationCompleteService`가 `findByIdForUpdate` |
+| 진 요청 응답 | 200(잘못된 성공) 또는 500 | 기존 도메인 에러 그대로: 400 `RESERVATION_INVALID_STATUS`, 409 `RESERVATION_ALREADY_CANCELED` 등. 새 에러코드 없음 |
+| 스키마 | — | 변경 없음(PK 행 잠금) |
+
+선택지 비교:
+
+| 기준 | A. 현행 유지 | B. 예약 행 `@Version` | **C. `findByIdForUpdate` 비관적 락 (채택)** | D. 조건부 UPDATE `WHERE status = ?` |
+|---|---|---|---|---|
+| 정합성 | 깨짐 | 진 쪽이 저장 시 실패 | 뒤 요청이 앞 커밋을 기다렸다가 최신 상태로 판정 | 진 쪽 UPDATE가 0행 |
+| 진 요청의 응답 | 200(잘못된 성공) | 번역하지 않으면 500, 경로마다 번역 필요 | 도메인 예외 그대로(400/409) | "0행"을 도메인 에러로 바꾸는 분기를 4곳에 신설 |
+| 구현 비용 | 0 | 스키마 변경 + 엔티티 + 번역 | 포트 메서드 1개 교체, 어댑터 1개, 서비스 3개 | 도메인 규칙이 SQL로 새어 이중 원천 |
+| 선례 | — | 슬롯 | 포인트·쿠폰·결제·주문의 `find…ForUpdate` | 결제 취소 리스 |
+
+#### 근거
+
+- 뒤 요청이 최신 상태를 읽으므로 도메인 메서드의 기존 판정이 그대로 진 쪽을 거절한다. 새 에러코드도 스키마 변경도 필요 없다.
+- `findById`를 포트에서 지워 "상태 전이 경로가 잠금 없이 예약을 읽지 않는다"를 컴파일러가 보장한다(`MemberCouponPersistenceAdapter` 선례).
+- A는 초과 예약 사고를 감시 수단 없이 방치한다. B는 결과는 같은데 DDL·번역 비용이 크고 기본 응답이 500이다. D는 "어떤 상태에서 어떤 상태로 갈 수 있는가"를 도메인과 SQL 두 곳에 둔다.
+
+#### 결과·감수한 손실
+
+- 없는 id를 잠금 조회하면 gap lock이 생겨 같은 범위의 예약 신청 INSERT가 잠시 기다릴 수 있다. 짧은 대기이므로 감수한다(쿠폰 항목과 같은 판단, `backend/infrastructure/jpa/AGENTS.md`의 비관적 락 항목).
+- 상태 전이는 "예약 행 → 슬롯 행", 예약 신청은 "슬롯 UPDATE → 예약 INSERT" 순서로 잠근다. 신청은 기존 예약 행을 잠그지 않으므로 교착 가능성은 낮다고 보지만 gap lock이 겹치는 경우는 실측하지 않았다.
+- **서로 다른** 두 예약이 같은 슬롯을 동시에 반납하면 슬롯 `@Version` 충돌로 한쪽이 500이 되는 공백은 그대로 남는다(데이터는 롤백돼 안전).
+- 가드: 단위 테스트 `ReservationPersistenceAdapterTest`(잠금 호출)·`ReservationReleaseServiceTest`·`ReservationConfirmServiceTest`·`ReservationCompleteServiceTest`(잠금 조회 사용), 통합 테스트 jpa `ReservationConcurrencyIntegrationTest`, web·ceo `ReservationTransitionConcurrencyIntegrationTest`.

@@ -54,12 +54,13 @@ class ReservationCompleteServiceTest {
     @DisplayName("소유한 가게의 CONFIRMED 예약을 방문 완료 처리하면 COMPLETED로 전이하고 저장한다")
     void transitionsOwnedShopReservation() {
         Reservation reservation = reservation(SHOP_ID, ReservationStatus.CONFIRMED);
-        when(reservationLoadPort.findById(ReservationId.of(RESERVATION_ID))).thenReturn(Optional.of(reservation));
+        when(reservationLoadPort.findByIdForUpdate(ReservationId.of(RESERVATION_ID))).thenReturn(Optional.of(reservation));
 
         service.completeReservation(command());
 
         assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.COMPLETED);
         verify(shopOwnershipValidator).validateOwnership(CEO_ID, SHOP_ID);
+        verify(reservationLoadPort).findByIdForUpdate(ReservationId.of(RESERVATION_ID));
         verify(reservationSavePort).save(reservation);
     }
 
@@ -80,7 +81,7 @@ class ReservationCompleteServiceTest {
     @Test
     @DisplayName("예약이 없으면 RESERVATION_NOT_FOUND를 던진다")
     void throwsWhenReservationMissing() {
-        when(reservationLoadPort.findById(ReservationId.of(RESERVATION_ID))).thenReturn(Optional.empty());
+        when(reservationLoadPort.findByIdForUpdate(ReservationId.of(RESERVATION_ID))).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.completeReservation(command()))
             .isInstanceOf(BusinessException.class)
@@ -94,7 +95,7 @@ class ReservationCompleteServiceTest {
     @DisplayName("다른 가게의 예약이면 RESERVATION_NOT_FOUND로 막고 상태를 바꾸지 않으며 저장하지 않는다")
     void throwsNotFoundForOtherShopReservation() {
         Reservation reservation = reservation(99L, ReservationStatus.CONFIRMED);
-        when(reservationLoadPort.findById(ReservationId.of(RESERVATION_ID))).thenReturn(Optional.of(reservation));
+        when(reservationLoadPort.findByIdForUpdate(ReservationId.of(RESERVATION_ID))).thenReturn(Optional.of(reservation));
 
         assertThatThrownBy(() -> service.completeReservation(command()))
             .isInstanceOf(BusinessException.class)
@@ -109,7 +110,7 @@ class ReservationCompleteServiceTest {
     @DisplayName("PENDING 상태 예약은 RESERVATION_INVALID_STATUS로 거부하고 저장하지 않는다")
     void throwsInvalidStatus() {
         Reservation reservation = reservation(SHOP_ID, ReservationStatus.PENDING);
-        when(reservationLoadPort.findById(ReservationId.of(RESERVATION_ID))).thenReturn(Optional.of(reservation));
+        when(reservationLoadPort.findByIdForUpdate(ReservationId.of(RESERVATION_ID))).thenReturn(Optional.of(reservation));
 
         assertThatThrownBy(() -> service.completeReservation(command()))
             .isInstanceOf(BusinessException.class)

@@ -44,7 +44,7 @@ class ReservationConfirmService implements ReservationConfirmUseCase {
     }
 
     private Reservation getShopReservation(ReservationId reservationId, ShopId shopId) {
-        Reservation reservation = reservationLoadPort.findById(reservationId)
+        Reservation reservation = reservationLoadPort.findByIdForUpdate(reservationId)
             .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.RESERVATION_NOT_FOUND));
         if (!reservation.belongsTo(shopId)) {
             throw new ApplicationException(ApplicationErrorCode.RESERVATION_NOT_FOUND);

@@ -1,5 +1,9 @@
 package com.tastyhouse.ceoapi.integration.support;
 
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -62,5 +66,13 @@ public abstract class IntegrationTestSupport {
         tokens = new AccessTokenIssuer(ceoJwtTokenProvider);
         fixtures.cleanUp();
         reset(fileStoragePort);
+    }
+
+    protected Connection openAppUserConnection() throws SQLException {
+        return DriverManager.getConnection(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword());
+    }
+
+    protected Connection openRootConnection() throws SQLException {
+        return DriverManager.getConnection(MYSQL.getJdbcUrl(), "root", MYSQL.getPassword());
     }
 }

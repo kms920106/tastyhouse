@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 
@@ -31,8 +32,13 @@ class ReservationPersistenceAdapter implements ReservationLoadPort, ReservationS
     }
 
     @Override
-    public Optional<Reservation> findById(ReservationId id) {
-        return reservationJpaRepository.findById(id.value()).map(ReservationMapper::toDomain);
+    public Optional<Reservation> findByIdForUpdate(ReservationId id) {
+        ReservationJpaEntity entity = queryFactory
+            .selectFrom(reservationJpaEntity)
+            .where(reservationJpaEntity.id.eq(id.value()))
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetchOne();
+        return Optional.ofNullable(entity).map(ReservationMapper::toDomain);
     }
 
     @Override
