@@ -230,6 +230,51 @@ class PaymentBenefitSettlementRetryIntegrationTest extends IntegrationTestSuppor
         )).isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("S8 같은 결제의 PENDING 적립 정산과 PENDING 취소 정산을 재처리 2실행이 동시에 처리해도 교착 없이 둘 다 PENDING을 벗어나고, 적립 후 회수(둘 다 COMPLETED) 또는 적립 VOIDED·이력 0행 중 정확히 하나이며 잔액 순합은 0이다(확률적, 갈래는 단언하지 않음, 허용 대조 S2·S4)")
+    void concurrentEarnAndCancellationNetToZero() throws Exception {
+        long paymentId = seedPayment("BATCH-SETTLE-EARN-CANCEL-RACE", "CANCELLED", "CANCELLED", "CASH_ON_SITE");
+        fixtures.insertPoint(memberId, POINT_BALANCE);
+        long earnId = fixtures.insertSettlement(
+            paymentId, ON_SITE_EARN, "PENDING", memberId, null, 0, EARNED_POINT, sixMinutesAgo
+        );
+        long cancellationId = fixtures.insertSettlement(
+            paymentId, CANCELLATION, "PENDING", memberId, null, 0, EARNED_POINT, sixMinutesAgo
+        );
+        fixtures.setSettlementRetryNextAt(earnId, LocalDateTime.now().minusMinutes(1));
+        fixtures.setSettlementRetryNextAt(cancellationId, LocalDateTime.now().minusMinutes(1));
+
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            List<Future<?>> jobs = List.of(
+                executor.submit(() -> runAfter(start)),
+                executor.submit(() -> runAfter(start))
+            );
+            start.countDown();
+            for (Future<?> job : jobs) {
+                job.get(JOB_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+
+        String earnStatus = settlementStatus(earnId);
+        String cancellationStatus = settlementStatus(cancellationId);
+        int earnedHistory = earnedHistoryCount();
+        int reclaimHistory = historyCount(RECLAIM_REASON);
+
+        assertThat(earnStatus).isNotEqualTo("PENDING");
+        assertThat(cancellationStatus).isEqualTo("COMPLETED");
+        assertThat(pointBalance()).isEqualTo(POINT_BALANCE);
+
+        boolean earnedThenReclaimed = earnStatus.equals("COMPLETED") && earnedHistory == 1 && reclaimHistory == 1;
+        boolean voidedBeforeEarn = earnStatus.equals("VOIDED") && earnedHistory == 0 && reclaimHistory == 0;
+        assertThat(earnedThenReclaimed ^ voidedBeforeEarn)
+            .as("적립 정산=%s, 적립 이력=%d, 회수 이력=%d", earnStatus, earnedHistory, reclaimHistory)
+            .isTrue();
+    }
+
     private void runAfter(CountDownLatch start) {
         try {
             start.await();
@@ -287,6 +332,12 @@ class PaymentBenefitSettlementRetryIntegrationTest extends IntegrationTestSuppor
     private int historyCount(String reason) {
         return jdbc.queryForObject(
             "SELECT COUNT(*) FROM POINT_HISTORY WHERE member_id = ? AND reason = ?", Integer.class, memberId, reason
+        );
+    }
+
+    private int earnedHistoryCount() {
+        return jdbc.queryForObject(
+            "SELECT COUNT(*) FROM POINT_HISTORY WHERE member_id = ? AND point_type = 'EARNED'", Integer.class, memberId
         );
     }
 

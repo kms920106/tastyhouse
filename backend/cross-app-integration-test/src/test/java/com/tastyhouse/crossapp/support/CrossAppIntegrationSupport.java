@@ -12,6 +12,7 @@ public abstract class CrossAppIntegrationSupport {
     protected CrossAppFixtures fixtures;
     protected FakeTossServer fakeToss;
     protected ApiClient api;
+    protected AppProcess webApp;
     protected long memberId;
     protected long shopId;
 
@@ -21,6 +22,7 @@ public abstract class CrossAppIntegrationSupport {
         fixtures = current.fixtures();
         fakeToss = current.fakeToss();
         api = current.api();
+        webApp = current.web();
         memberId = current.memberId();
         shopId = current.shopId();
         current.assertAppsAlive();

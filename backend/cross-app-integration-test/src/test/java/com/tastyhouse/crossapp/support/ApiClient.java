@@ -56,7 +56,11 @@ public final class ApiClient {
     }
 
     public ApiResult adminCancel(long orderId) {
-        Map<String, Object> body = Map.of("status", "CANCELLED");
+        return adminChangeStatus(orderId, "CANCELLED");
+    }
+
+    public ApiResult adminChangeStatus(long orderId, String status) {
+        Map<String, Object> body = Map.of("status", status);
         return send(ADMIN, "PATCH", adminBaseUrl + "/api/orders/v1/" + orderId + "/status", adminToken, body);
     }
 

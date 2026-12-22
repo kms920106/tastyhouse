@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
-final class AppProcess {
+public final class AppProcess {
 
     private static final Duration POLL_INTERVAL = Duration.ofMillis(500);
     private static final Duration STOP_TIMEOUT = Duration.ofSeconds(10);
@@ -85,6 +85,17 @@ final class AppProcess {
         if (!process.isAlive()) {
             throw new IllegalStateException(name + " 프로세스가 종료됨(exit " + process.exitValue() + ")\n" + tail());
         }
+    }
+
+    public int countLogOccurrences(String marker) {
+        String log = readLog();
+        int occurrences = 0;
+        int from = log.indexOf(marker);
+        while (from >= 0) {
+            occurrences++;
+            from = log.indexOf(marker, from + marker.length());
+        }
+        return occurrences;
     }
 
     String baseUrl() {

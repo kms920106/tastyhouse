@@ -1,6 +1,10 @@
 package com.tastyhouse.batch.integration.payment;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -19,6 +23,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import com.tastyhouse.application.payment.port.in.ReconcileUnconfirmedPaymentsUseCase;
 import com.tastyhouse.batch.integration.support.IntegrationTestSupport;
+import com.tastyhouse.batch.integration.support.LockWaits;
 import com.tastyhouse.batch.integration.support.PgLookupResults;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,6 +44,8 @@ class PaymentReconcileIntegrationTest extends IntegrationTestSupport {
     private static final String PG_DB_MISMATCH_MARKER = "PG_DB_MISMATCH";
     private static final String PG_CONFIRM_UNKNOWN_MARKER = "PG_CONFIRM_UNKNOWN";
     private static final long JOB_TIMEOUT_SECONDS = 10;
+    private static final Duration LOCK_WAIT_TIMEOUT = Duration.ofSeconds(10);
+    private static final String WEB_PAYMENT_KEY = "web-confirm-payment-key";
 
     @Autowired
     private ReconcileUnconfirmedPaymentsUseCase reconcileUnconfirmedPaymentsUseCase;
@@ -189,6 +196,102 @@ class PaymentReconcileIntegrationTest extends IntegrationTestSupport {
         assertThat(orderStatus()).isEqualTo("CONFIRMED");
         assertThat(tossRecordCount()).isEqualTo(1);
         assertThat(attemptCount(paymentId)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("R8 web 승인 반영 대역(PaymentConfirmationService#applyPgConfirmation: 결제 FOR UPDATE → 주문 FOR UPDATE → 토스 거래기록 INSERT → 결제 COMPLETED·주문 CONFIRMED)이 잠금을 쥐고 미커밋인 사이 대사가 같은 결제를 고르면, 대사는 차례 선점 UPDATE에서 기다렸다가(LOCK WAIT 관측) 대역 커밋 뒤 PG 조회 1회·시도 횟수 1로 reconcileApproved가 ALREADY_COMPLETED로 끝나 토스 거래기록은 대역의 1행뿐이고 PG_DB_MISMATCH는 없다(허용 대조 R1)")
+    void reconcileYieldsToWebConfirmation(CapturedOutput output) throws Exception {
+        fixtures.setReconcileSchedule(paymentId, 0, null);
+        given(pgPaymentGatewayPort.lookupPayment(PG_PROVIDER, PG_ORDER_ID))
+            .willReturn(PgLookupResults.approved(PAYMENT_KEY, PG_ORDER_ID, AMOUNT, AMOUNT));
+        int outputStart = output.getAll().length();
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        Connection web = openAppUserConnection();
+        Future<?> job = null;
+        boolean committed = false;
+        try {
+            web.setAutoCommit(false);
+            lockForUpdate(web, "SELECT id FROM PAYMENT WHERE pg_order_id = ? FOR UPDATE", PG_ORDER_ID);
+            lockForUpdate(web, "SELECT id FROM ORDERS WHERE id = ? FOR UPDATE", orderId);
+            applyPgConfirmationAsWeb(web);
+
+            job = executor.submit(() -> reconcileUnconfirmedPaymentsUseCase.reconcileUnconfirmedPayments());
+            try (Connection root = openRootConnection()) {
+                LockWaits.awaitLockWait(root, LOCK_WAIT_TIMEOUT);
+            }
+            web.commit();
+            committed = true;
+
+            job.get(JOB_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } finally {
+            if (!committed) {
+                rollbackQuietly(web);
+            }
+            web.close();
+            awaitQuietly(job);
+            executor.shutdownNow();
+        }
+
+        verify(pgPaymentGatewayPort, times(1)).lookupPayment(any(), any());
+        assertThat(attemptCount(paymentId)).isEqualTo(1);
+        assertThat(paymentStatus()).isEqualTo("COMPLETED");
+        assertThat(jdbc.queryForObject("SELECT pg_tid FROM PAYMENT WHERE id = ?", String.class, paymentId))
+            .isEqualTo(WEB_PAYMENT_KEY);
+        assertThat(orderStatus()).isEqualTo("CONFIRMED");
+        assertThat(tossRecordCount()).isEqualTo(1);
+        assertThat(countOccurrences(output.getAll().substring(outputStart), PG_DB_MISMATCH_MARKER)).isZero();
+    }
+
+    private void applyPgConfirmationAsWeb(Connection connection) throws SQLException {
+        Timestamp now = Timestamp.valueOf(LocalDateTime.now());
+        try (PreparedStatement record = connection.prepareStatement(
+                 "INSERT INTO TOSS_PAYMENT_RECORD (payment_id, payment_key, order_id, total_amount, status, approved_at, "
+                     + "created_at, updated_at) VALUES (?, ?, ?, ?, 'DONE', ?, ?, ?)");
+             PreparedStatement payment = connection.prepareStatement(
+                 "UPDATE PAYMENT SET payment_status = 'COMPLETED', pg_tid = ?, approved_at = ?, updated_at = ? WHERE id = ?");
+             PreparedStatement order = connection.prepareStatement(
+                 "UPDATE ORDERS SET order_status = 'CONFIRMED', updated_at = ? WHERE id = ?")) {
+            record.setLong(1, paymentId);
+            record.setString(2, WEB_PAYMENT_KEY);
+            record.setString(3, PG_ORDER_ID);
+            record.setInt(4, AMOUNT);
+            record.setTimestamp(5, now);
+            record.setTimestamp(6, now);
+            record.setTimestamp(7, now);
+            record.executeUpdate();
+            payment.setString(1, WEB_PAYMENT_KEY);
+            payment.setTimestamp(2, now);
+            payment.setTimestamp(3, now);
+            payment.setLong(4, paymentId);
+            payment.executeUpdate();
+            order.setTimestamp(1, now);
+            order.setLong(2, orderId);
+            order.executeUpdate();
+        }
+    }
+
+    private static void lockForUpdate(Connection connection, String sql, Object key) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, key);
+            statement.executeQuery().close();
+        }
+    }
+
+    private static void rollbackQuietly(Connection connection) {
+        try {
+            connection.rollback();
+        } catch (SQLException ignored) {
+        }
+    }
+
+    private static void awaitQuietly(Future<?> job) {
+        if (job == null) {
+            return;
+        }
+        try {
+            job.get(JOB_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (Exception ignored) {
+        }
     }
 
     private long seedPayment(String orderNumber, String pgOrderId, String pgProvider, LocalDateTime createdAt) {

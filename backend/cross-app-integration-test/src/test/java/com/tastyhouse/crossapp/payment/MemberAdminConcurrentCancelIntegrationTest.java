@@ -40,6 +40,8 @@ class MemberAdminConcurrentCancelIntegrationTest extends CrossAppIntegrationSupp
     private static final Duration TIMEOUT = Duration.ofSeconds(30);
     private static final Duration ENTER_TIMEOUT = Duration.ofSeconds(10);
     private static final Duration SETTLEMENT_TIMEOUT = Duration.ofSeconds(5);
+    private static final Duration LOG_TIMEOUT = Duration.ofSeconds(5);
+    private static final String PG_DB_MISMATCH_MARKER = "PG_DB_MISMATCH";
 
     private long memberCouponId;
     private long orderId;
@@ -172,6 +174,53 @@ class MemberAdminConcurrentCancelIntegrationTest extends CrossAppIntegrationSupp
         assertThat(fixtures.pointHistoryAmounts(memberId, "REFUND", REFUND_REASON)).containsExactly(USED_POINT);
         assertThat(fixtures.pointHistoryAmounts(memberId, "USE", RECLAIM_REASON)).isEmpty();
         assertSingleCompletedCancellationSettlement();
+    }
+
+    @Test
+    @DisplayName("C7 회원 취소가 토스 취소 응답을 기다리는 동안 관리자가 주문을 PREPARING으로 바꾸면 관리자는 200이고, 회원은 재판정에서 200 ALREADY_PREPARING·토스 취소 1회·web 로그 PG_DB_MISMATCH 1회 증가이며 결제 COMPLETED·주문 PREPARING·쿠폰·포인트 그대로·정산 0행이다(현행 결함 고정, 허용 대조 C1)")
+    void adminStartsPreparingWhileMemberInTossLeavesPgDbMismatch() throws Exception {
+        seedConfirmedTossPayment("CROSSAPP-C7");
+        int mismatchBefore = webApp.countLogOccurrences(PG_DB_MISMATCH_MARKER);
+        fakeToss.holdCancel();
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<ApiResult> member = executor.submit(() -> api.memberCancel(paymentId));
+            assertThat(fakeToss.awaitCancelEntered(ENTER_TIMEOUT)).isTrue();
+
+            ApiResult admin = api.adminChangeStatus(orderId, "PREPARING");
+
+            assertThat(admin.status()).as(admin.toString()).isEqualTo(200);
+
+            fakeToss.releaseCancel();
+            ApiResult memberResult = member.get(TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+            assertThat(memberResult.status()).as(memberResult.toString()).isEqualTo(200);
+            assertThat(memberResult.code()).isEqualTo("ALREADY_PREPARING");
+        } finally {
+            fakeToss.releaseCancel();
+            executor.shutdownNow();
+        }
+
+        assertThat(awaitLogCount(PG_DB_MISMATCH_MARKER, mismatchBefore + 1)).isEqualTo(mismatchBefore + 1);
+        List<FakeTossCancelRequest> cancels = fakeToss.cancelRequests();
+        assertThat(cancels).hasSize(1);
+        assertThat(cancels.get(0).paymentKey()).isEqualTo(PG_TID);
+        assertThat(fixtures.paymentStatus(paymentId)).isEqualTo("COMPLETED");
+        assertThat(fixtures.orderStatus(orderId)).isEqualTo("PREPARING");
+        assertThat(fixtures.couponUsed(memberCouponId)).isTrue();
+        assertThat(fixtures.pointBalance(memberId)).isEqualTo(STARTING_BALANCE_WITH_EARN);
+        assertThat(fixtures.pointHistoryAmounts(memberId, "REFUND", REFUND_REASON)).isEmpty();
+        assertThat(fixtures.pointHistoryAmounts(memberId, "USE", RECLAIM_REASON)).isEmpty();
+        assertThat(fixtures.settlements(paymentId)).isEmpty();
+    }
+
+    private int awaitLogCount(String marker, int expected) throws InterruptedException {
+        long deadline = System.nanoTime() + LOG_TIMEOUT.toNanos();
+        int count = webApp.countLogOccurrences(marker);
+        while (count < expected && System.nanoTime() < deadline) {
+            Thread.sleep(100);
+            count = webApp.countLogOccurrences(marker);
+        }
+        return count;
     }
 
     private void seedConfirmedTossPayment(String orderNumber) {

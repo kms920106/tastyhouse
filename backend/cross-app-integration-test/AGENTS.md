@@ -39,11 +39,11 @@ TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock \
 |---|---|
 | `support/CrossAppIntegrationSupport` | 모든 테스트의 부모(abstract, `@Tag("integration")`). JVM당 한 번 `CrossAppEnvironment`를 띄우고, 테스트마다 두 프로세스 생존 확인 + DB 정리 + 가짜 토스 초기화 |
 | `support/CrossAppEnvironment` | 컨테이너·`schema.sql` 적용·회원/가게 시드·가짜 토스·두 앱 병렬 기동·로그인을 한 번에 준비한다. 띄운 자원을 시작 순서의 역순으로 정리하는 목록을 들고 있어, 기동 도중 실패하면 그 자리에서 이미 띄운 것만 내리고, 정상 기동이면 JVM 종료 훅에서 내린다. `CrossAppIntegrationSupport`는 첫 기동 실패를 기억해 다음 테스트가 120초 기동을 반복하지 않고 같은 원인으로 바로 실패한다 |
-| `support/AppProcess` | jar 하나를 자식 프로세스로 띄우고(아래 표), 로그 마커를 기다리고, 내린다 |
+| `support/AppProcess` | jar 하나를 자식 프로세스로 띄우고(아래 표), 로그 마커를 기다리고, 내린다. `countLogOccurrences(marker)`는 그 프로세스 로그 파일 전체에서 마커 개수를 센다(테스트가 다른 패키지에서 쓰므로 클래스와 이 메서드만 `public`). 같은 JVM의 앞선 테스트가 남긴 로그가 쌓여 있으므로 **실행 전후 차이로** 센다. 부모 클래스가 web 프로세스를 `webApp` 필드로 노출한다 |
 | `support/FakeTossServer` · `FakeTossCancelRequest` | JDK `HttpServer` 가짜 토스와 받은 취소 요청 기록 |
 | `support/CrossAppFixtures` | JDBC 정리·시드·조회 헬퍼. admin-api `IntegrationFixtures`의 SQL을 옮겨 썼다(앱별 기반 원칙, [결정 0085](../AGENTS.md#decision-0085)) |
-| `support/ApiClient` · `ApiResult` | `java.net.http` 로그인·취소 호출(요청 타임아웃 30초). `ApiResult.code`는 `data.code`가 있으면 그것, 없으면 `errorCode` |
-| `payment/MemberAdminConcurrentCancelIntegrationTest` | 시나리오 C1~C6 |
+| `support/ApiClient` · `ApiResult` | `java.net.http` 로그인·취소·관리자 주문 상태 변경(`adminChangeStatus(orderId, status)` — `PATCH /api/orders/v1/{id}/status`, `adminCancel`은 이것에 `CANCELLED`를 넘김) 호출(요청 타임아웃 30초). `ApiResult.code`는 `data.code`가 있으면 그것, 없으면 `errorCode` |
+| `payment/MemberAdminConcurrentCancelIntegrationTest` | 시나리오 C1~C7 |
 
 패키지 루트 `com.tastyhouse.crossapp`은 import 순서 규칙의 5순위 세그먼트입니다(`backend/docs/conventions/code-style.md` 순위 표, `ImportOrderConventionTest#TOP_SEGMENT_RANK`).
 
@@ -110,7 +110,9 @@ TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock \
 | C4 | 회원 취소 200 `SUCCESS` → 관리자 취소 | 관리자 409 `ORDER_ALREADY_CANCELLED`. `assertCancelledOnce` |
 | C5 | 관리자 200 → 회원 취소 | 회원 200 `ALREADY_CANCELLED`. `assertCancelledOnce` |
 | C6 | `PENDING` 주문 + `pg_provider` NULL `PENDING` 결제, 동시 취소 | 승자 1, 토스 요청 0. 결제·주문 `CANCELLED`, 쿠폰 복원, 잔액 1,000, `REFUND` 1행(500), 회수 0행, `CANCELLATION` 1행 `COMPLETED` |
+| C7 (**현행 결함 고정**) | `holdCancel` → 회원 취소 비동기 → 토스 진입 확인 → 관리자 `adminChangeStatus(orderId, "PREPARING")` → 해제 | 관리자 200. 회원 200 `ALREADY_PREPARING`, 토스 취소 1회, web 로그 `PG_DB_MISMATCH` 실행 전 대비 +1(최대 5초 폴링). 결제 `COMPLETED`·주문 `PREPARING`·쿠폰 사용 중·잔액 700 그대로·`REFUND`/회수 이력 0행·정산 0행. 허용 대조 C1 |
 
 - C1은 순서가 비결정이라 결과 집합으로 단언하고 5회 반복합니다. 로컬 실측에서는 5회 모두 회원이 이겼으므로, C1 통과가 "두 순서 모두 안전"을 증명하지는 않습니다. "리스가 다른 앱의 요청까지 막는다"는 결정론적 증거는 두 방향을 각각 고정한 C2·C3입니다(web-api D1a의 교차 앱판).
 - 409 거절 단언은 모두 같은 테스트 안의 200 승자와 짝입니다([가드·통합 테스트 추가 판단 기준](../AGENTS.md#가드통합-테스트-추가-판단-기준-사용자-피해-질문) 3번, 허용 대조).
 - C6은 리스를 쓰지 않는 경로(PG 미호출)가 결제 → 주문 `FOR UPDATE` 잠금 순서와 재판정만으로 직렬화되는지 확인합니다.
+- **C7은 사고를 막는 테스트가 아니라 현행 동작을 고정하는 테스트입니다.** 회원 취소(`PaymentCancellationProcessor#cancel`)는 PG 취소 응답을 기다리는 동안 주문 행 잠금을 쥐지 않고, 관리자 `PREPARING` 전이(`OrderManagementStatusTransitionService#changeStatus`)는 결제를 보지 않으므로 그 사이에 통과합니다. PG 취소 뒤 새 트랜잭션의 재판정이 주문 `PREPARING`을 보고 `ALREADY_PREPARING`으로 거절하면서 `PG_DB_MISMATCH`를 남깁니다. 결과는 "카드는 환불됐는데 주문은 조리 진행"이고, 운영자는 이 로그로만 알 수 있습니다. 목적은 (1) 재판정이 PG 취소 뒤에도 주문 상태를 다시 본다는 것을 실제 관리자 HTTP 경로로 확인하고(web-api `PaymentCancelPgFailureIntegrationTest` C9는 PG 스텁 안에서 SQL로 흉내 냄), (2) 불일치가 조용히 다른 모습으로 바뀌는 회귀(특히 `PG_DB_MISMATCH` 로그 소실)를 잡는 것입니다. 해소 방안(PG 취소 중 조리 시작 차단, 재판정 거절 시 취소 쪽으로 종결 등)은 사람의 결정이 필요한 별도 플랜 후보이며, 동작을 바꾸면 C7 기대값도 함께 바꿉니다.
