@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import com.tastyhouse.domain.coupon.vo.MemberCouponId;
 import com.tastyhouse.domain.exception.BusinessException;
@@ -226,13 +227,37 @@ class OrderTest {
     }
 
     @Test
-    @DisplayName("delete는 삭제 플래그를 true로 만든다(soft delete)")
+    @DisplayName("delete는 취소된 주문의 삭제 플래그를 true로 만든다(soft delete)")
     void delete_marksDeleted() {
-        Order order = newOrder();
+        Order order = orderWithStatus(OrderStatus.CANCELLED);
 
         order.delete();
 
         assertThat(order.isDeleted()).isTrue();
+    }
+
+    @Test
+    @DisplayName("delete는 이미 삭제된 취소 주문을 다시 삭제해도 삭제 상태를 유지한다")
+    void delete_isIdempotentForCancelledOrder() {
+        Order order = orderWithStatus(OrderStatus.CANCELLED);
+        order.delete();
+
+        order.delete();
+
+        assertThat(order.isDeleted()).isTrue();
+    }
+
+    @ParameterizedTest(name = "{0} 주문은 삭제할 수 없다")
+    @EnumSource(value = OrderStatus.class, names = "CANCELLED", mode = EnumSource.Mode.EXCLUDE)
+    @DisplayName("delete는 취소되지 않은 주문을 ORDER_NOT_DELETABLE로 거부하고 삭제 플래그를 바꾸지 않는다")
+    void delete_rejectsNotCancelledOrder(OrderStatus status) {
+        Order order = orderWithStatus(status);
+
+        assertThatThrownBy(order::delete)
+            .isInstanceOf(BusinessException.class)
+            .extracting("errorCode")
+            .isEqualTo(DomainErrorCode.ORDER_NOT_DELETABLE);
+        assertThat(order.isDeleted()).isFalse();
     }
 
     @Test

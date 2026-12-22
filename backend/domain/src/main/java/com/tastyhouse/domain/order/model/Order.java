@@ -371,6 +371,9 @@ public class Order {
     }
 
     public void delete() {
+        if (this.orderStatus != OrderStatus.CANCELLED) {
+            throw new DomainException(DomainErrorCode.ORDER_NOT_DELETABLE);
+        }
         this.deleted = true;
     }
 

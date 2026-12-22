@@ -193,6 +193,7 @@ class OrderTransitionServiceTest {
     @DisplayName("삭제는 주문을 잠금 조회로 읽어 soft delete 후 저장한다")
     void delete_softDeletesAndSaves() {
         Fixture fixture = new Fixture();
+        fixture.orderPersistence.stored = Fixture.orderWithStatus(OrderStatus.CANCELLED);
 
         fixture.service.delete(OrderId.of(ORDER_ID));
 
@@ -200,6 +201,20 @@ class OrderTransitionServiceTest {
         assertThat(fixture.orderPersistence.saved.getFirst().isDeleted()).isTrue();
         assertThat(fixture.orderPersistence.lockedLoads).isEqualTo(1);
         assertThat(fixture.orderPersistence.plainLoads).isZero();
+    }
+
+    @Test
+    @DisplayName("삭제는 취소되지 않은 주문이면 ORDER_NOT_DELETABLE로 거부하고 저장하지 않는다")
+    void delete_rejectsNotCancelledOrderWithoutSaving() {
+        Fixture fixture = new Fixture();
+        fixture.orderPersistence.stored = Fixture.orderWithStatus(OrderStatus.CONFIRMED);
+
+        assertThatThrownBy(() -> fixture.service.delete(OrderId.of(ORDER_ID)))
+            .isInstanceOf(BusinessException.class)
+            .extracting("errorCode")
+            .isEqualTo(DomainErrorCode.ORDER_NOT_DELETABLE);
+        assertThat(fixture.orderPersistence.saved).isEmpty();
+        assertThat(fixture.orderPersistence.lockedLoads).isEqualTo(1);
     }
 
     private static final class Fixture {
