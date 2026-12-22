@@ -1,5 +1,6 @@
 package com.tastyhouse.webapi.integration.order;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -52,10 +53,15 @@ class OrderAmountTamperIntegrationTest extends IntegrationTestSupport {
     private static final int OPTION_QUANTITY = 3;
     private static final int OPTION_PRODUCT_AMOUNT = (PRODUCT_PRICE + OPTION_PRICE) * OPTION_QUANTITY;
     private static final int OPTION_OMITTED_PRODUCT_AMOUNT = PRODUCT_PRICE * OPTION_QUANTITY;
+    private static final int MIN_ORDER_AMOUNT = 15_000;
+    private static final int DISCOUNTED_ORIGINAL_PRICE = 16_000;
+    private static final int BELOW_MIN_DISCOUNT_PRICE = 14_000;
+    private static final int BELOW_MIN_DELIVERY_PRICE = 13_000;
 
     private long memberId;
     private long shopId;
     private long productId;
+    private long couponId;
     private long memberCouponId;
     private OrderCreateBody validBody;
 
@@ -66,7 +72,8 @@ class OrderAmountTamperIntegrationTest extends IntegrationTestSupport {
         fixtures.insertShopOrderMethod(shopId, ORDER_METHOD);
         productId = fixtures.insertProduct(shopId, "위변조 테스트 상품", PRODUCT_PRICE);
         fixtures.insertProductPrice(productId, PRODUCT_PRICE);
-        memberCouponId = fixtures.insertUnusedMemberCoupon(memberId, fixtures.insertAmountCoupon("위변조 쿠폰", COUPON_DISCOUNT));
+        couponId = fixtures.insertAmountCoupon("위변조 쿠폰", COUPON_DISCOUNT);
+        memberCouponId = fixtures.insertUnusedMemberCoupon(memberId, couponId);
         fixtures.insertPoint(memberId, POINT_BALANCE);
         validBody = OrderCreateBody.singleProduct(
             shopId, ORDER_METHOD, productId, PRODUCT_PRICE, memberCouponId, COUPON_DISCOUNT, USE_POINT);
@@ -343,6 +350,111 @@ class OrderAmountTamperIntegrationTest extends IntegrationTestSupport {
             .andExpect(jsonPath("$.errorCode").value("ORDER_OPTION_GROUP_NOT_FOUND"));
 
         assertThat(orderCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("M21 정가 16,000원·할인가 14,000원 메뉴에 최소주문금액 15,000원 쿠폰을 쓰면 400 ORDER_MINIMUM_AMOUNT_NOT_MET이고 주문·쿠폰·포인트가 모두 롤백된다")
+    void couponMinOrderAmountIsJudgedAfterProductDiscount() throws Exception {
+        fixtures.setCouponMinOrderAmount(couponId, MIN_ORDER_AMOUNT);
+        long discountedProductId = seedDiscountedProduct(BELOW_MIN_DISCOUNT_PRICE);
+
+        assertRejected(discountedCouponOrder(discountedProductId, BELOW_MIN_DISCOUNT_PRICE), "ORDER_MINIMUM_AMOUNT_NOT_MET");
+    }
+
+    @Test
+    @DisplayName("M22 M21의 허용 대조: 할인가가 쿠폰 최소주문금액과 같은 15,000원이면 200이고 쿠폰이 사용된다")
+    void couponMinOrderAmountBoundaryIsAccepted() throws Exception {
+        fixtures.setCouponMinOrderAmount(couponId, MIN_ORDER_AMOUNT);
+        long discountedProductId = seedDiscountedProduct(MIN_ORDER_AMOUNT);
+
+        placeOrder(discountedCouponOrder(discountedProductId, MIN_ORDER_AMOUNT))
+            .andExpect(status().isOk());
+
+        assertThat(orderCount()).isEqualTo(1);
+        assertThat(isCouponUsed()).isTrue();
+        assertThat(pointBalance()).isEqualTo(POINT_BALANCE - USE_POINT);
+    }
+
+    @Test
+    @DisplayName("M23 가게 최소주문금액 15,000원에 13,000원 메뉴를 배달 주문하면 배달팁을 더한 금액이 넘어도 400 SHOP_MINIMUM_ORDER_AMOUNT_NOT_MET이고 주문이 만들어지지 않는다")
+    void shopMinOrderAmountExcludesDeliveryTip() throws Exception {
+        fixtures.setShopMinOrderAmount(shopId, MIN_ORDER_AMOUNT);
+        long cheapProductId = seedProduct(BELOW_MIN_DELIVERY_PRICE);
+        long addressId = seedDistanceDelivery();
+
+        placeOrder(OrderCreateBody.delivery(shopId, cheapProductId, BELOW_MIN_DELIVERY_PRICE, addressId, BASE_TIP + DISTANCE_SURCHARGE))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errorCode").value("SHOP_MINIMUM_ORDER_AMOUNT_NOT_MET"));
+
+        assertThat(orderCount()).isZero();
+        assertThat(isCouponUsed()).isFalse();
+        assertThat(pointBalance()).isEqualTo(POINT_BALANCE);
+        assertThat(pointHistoryCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("M24 M23의 허용 대조: 같은 가게에 15,000원 메뉴를 배달 주문하면 200이고 주문 1건이 생긴다")
+    void shopMinOrderAmountBoundaryIsAccepted() throws Exception {
+        fixtures.setShopMinOrderAmount(shopId, MIN_ORDER_AMOUNT);
+        long boundaryProductId = seedProduct(MIN_ORDER_AMOUNT);
+        long addressId = seedDistanceDelivery();
+
+        placeOrder(OrderCreateBody.delivery(shopId, boundaryProductId, MIN_ORDER_AMOUNT, addressId, BASE_TIP + DISTANCE_SURCHARGE))
+            .andExpect(status().isOk());
+
+        assertThat(orderCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("M25 M23의 면제 대조: 같은 가게·같은 13,000원 메뉴를 포장 주문하면 가게 최소주문금액이 면제돼 200이다")
+    void takeoutIsExemptFromShopMinOrderAmount() throws Exception {
+        fixtures.setShopMinOrderAmount(shopId, MIN_ORDER_AMOUNT);
+        long cheapProductId = seedProduct(BELOW_MIN_DELIVERY_PRICE);
+
+        placeOrder(OrderCreateBody.singleProduct(shopId, ORDER_METHOD, cheapProductId, BELOW_MIN_DELIVERY_PRICE, null, 0, 0))
+            .andExpect(status().isOk());
+
+        assertThat(orderCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("M26 원장이 삭제된 쿠폰으로 주문하면 400 COUPON_NOT_AVAILABLE이고 주문·쿠폰·포인트가 모두 롤백된다(허용 대조 M0)")
+    void deletedCouponIsRejected() throws Exception {
+        fixtures.setCouponDeleted(couponId);
+
+        assertRejected(validBody, "COUPON_NOT_AVAILABLE");
+    }
+
+    @Test
+    @DisplayName("M27 사용 기간이 내일부터인 쿠폰으로 주문하면 400 COUPON_NOT_YET_USABLE이고 주문·쿠폰·포인트가 모두 롤백된다(허용 대조 M0)")
+    void notYetUsableCouponIsRejected() throws Exception {
+        fixtures.setCouponUseStartAt(couponId, LocalDateTime.now().plusDays(1));
+
+        assertRejected(validBody, "COUPON_NOT_YET_USABLE");
+    }
+
+    @Test
+    @DisplayName("M28 만료 일시가 어제인 회원 쿠폰으로 주문하면 400 COUPON_NOT_AVAILABLE이고 주문·쿠폰·포인트가 모두 롤백된다(허용 대조 M0)")
+    void expiredMemberCouponIsRejected() throws Exception {
+        fixtures.setMemberCouponExpiredAt(memberCouponId, LocalDateTime.now().minusDays(1));
+
+        assertRejected(validBody, "COUPON_NOT_AVAILABLE");
+    }
+
+    private long seedDiscountedProduct(int discountPrice) {
+        long id = seedProduct(DISCOUNTED_ORIGINAL_PRICE);
+        fixtures.setProductDiscountPrice(id, discountPrice);
+        return id;
+    }
+
+    private OrderCreateBody discountedCouponOrder(long discountedProductId, int discountPrice) {
+        int productDiscount = DISCOUNTED_ORIGINAL_PRICE - discountPrice;
+        int totalDiscount = productDiscount + COUPON_DISCOUNT + USE_POINT;
+        return OrderCreateBody.singleProduct(
+                shopId, ORDER_METHOD, discountedProductId, DISCOUNTED_ORIGINAL_PRICE, memberCouponId, COUPON_DISCOUNT, USE_POINT)
+            .withProductDiscountAmount(productDiscount)
+            .withTotalDiscountAmount(totalDiscount)
+            .withFinalAmount(DISCOUNTED_ORIGINAL_PRICE - totalDiscount);
     }
 
     private OrderOptionSelection seedLinkedOption(long linkedProductId) {

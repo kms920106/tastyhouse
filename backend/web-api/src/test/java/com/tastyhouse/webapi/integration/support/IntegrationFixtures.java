@@ -185,6 +185,30 @@ public final class IntegrationFixtures {
         );
     }
 
+    public void setCouponMinOrderAmount(long couponId, int minOrderAmount) {
+        jdbc.update("UPDATE COUPON SET min_order_amount = ? WHERE id = ?", minOrderAmount, couponId);
+    }
+
+    public void setCouponDeleted(long couponId) {
+        jdbc.update("UPDATE COUPON SET is_deleted = 1 WHERE id = ?", couponId);
+    }
+
+    public void setCouponUseStartAt(long couponId, LocalDateTime useStartAt) {
+        jdbc.update("UPDATE COUPON SET use_start_at = ? WHERE id = ?", useStartAt, couponId);
+    }
+
+    public void setMemberCouponExpiredAt(long memberCouponId, LocalDateTime expiredAt) {
+        jdbc.update("UPDATE MEMBER_COUPON SET expired_at = ? WHERE id = ?", expiredAt, memberCouponId);
+    }
+
+    public void setShopMinOrderAmount(long shopId, int minOrderAmount) {
+        jdbc.update("UPDATE SHOP SET min_order_amount = ? WHERE id = ?", minOrderAmount, shopId);
+    }
+
+    public void setProductDiscountPrice(long productId, int discountPrice) {
+        jdbc.update("UPDATE PRODUCT SET discount_price = ? WHERE id = ?", discountPrice, productId);
+    }
+
     public long insertPoint(long memberId, int availablePoints) {
         LocalDateTime now = LocalDateTime.now();
         return insert(
