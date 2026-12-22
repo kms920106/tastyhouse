@@ -20,6 +20,12 @@ public final class IntegrationFixtures {
         "PAYMENT_BENEFIT_SETTLEMENT",
         "PAYMENT_REFUND",
         "PAYMENT",
+        "SHOP_REQUEST_INDEX",
+        "REVIEW_BLIND_REQUEST",
+        "REVIEW_IMAGE",
+        "REVIEW_TAG",
+        "REVIEW",
+        "MENU_REVIEW",
         "ORDER_PRODUCT_OPTION",
         "ORDER_PRODUCT",
         "ORDERS",
@@ -42,6 +48,7 @@ public final class IntegrationFixtures {
         "MEMBER_DELIVERY_ADDRESS",
         "ADMIN_DONG",
         "SHOP",
+        "STATION",
         "MEMBER"
     );
 
@@ -76,6 +83,19 @@ public final class IntegrationFixtures {
             "INSERT INTO SHOP (station_id, name, latitude, longitude, created_at, updated_at) "
                 + "VALUES (?, ?, ?, ?, ?, ?)",
             1L, name, 37.5, 127.0, now, now
+        );
+    }
+
+    public long insertStation(String stationName) {
+        return insert("INSERT INTO STATION (station_name) VALUES (?)", stationName);
+    }
+
+    public long insertShop(String name, long stationId) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP (station_id, name, latitude, longitude, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?)",
+            stationId, name, 37.5, 127.0, now, now
         );
     }
 
@@ -358,6 +378,48 @@ public final class IntegrationFixtures {
                 + "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             memberId, "서울특별시 종로구 테스트로 1", adminDongId, latitude, longitude, false, now, now
         );
+    }
+
+    public long insertOrderProduct(long orderId, long productId, String name, int price) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO ORDER_PRODUCT (order_id, product_id, name, quantity, original_price, total_price, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            orderId, productId, name, 1, price, price, now, now
+        );
+    }
+
+    public long insertReview(long memberId, long shopId, long productId, String content, int rating) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO REVIEW (shop_id, product_id, member_id, content, total_rating, taste_rating, amount_rating, "
+                + "price_rating, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            shopId, productId, memberId, content, (double) rating, (double) rating, (double) rating, (double) rating, now, now
+        );
+    }
+
+    public long insertMenuReview(long memberId, long shopId, long productId, long orderId, long orderProductId, int rating) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO MENU_REVIEW (member_id, shop_id, product_id, order_id, order_product_id, rating, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            memberId, shopId, productId, orderId, orderProductId, rating, now, now
+        );
+    }
+
+    public long insertApprovedReviewBlindRequest(long reviewId, long shopId, long ceoId) {
+        LocalDateTime now = LocalDateTime.now();
+        long requestId = insert(
+            "INSERT INTO REVIEW_BLIND_REQUEST (review_id, shop_id, ceo_id, reason, status, blind_until, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            reviewId, shopId, ceoId, "PROFANITY", "APPROVED", now.plusDays(30), now, now
+        );
+        insert(
+            "INSERT INTO SHOP_REQUEST_INDEX (shop_id, request_type, source_request_id, summary, status, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            shopId, "REVIEW_BLIND", requestId, "통합 테스트 게시중단 요청", "APPROVED", now, now
+        );
+        return requestId;
     }
 
     private long insert(String sql, Object... args) {

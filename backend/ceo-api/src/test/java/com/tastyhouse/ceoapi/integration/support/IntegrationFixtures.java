@@ -21,6 +21,11 @@ public final class IntegrationFixtures {
         "ORDERS",
         "POINT_HISTORY",
         "POINT",
+        "NOTIFICATION",
+        "REVIEW_OWNER_REPLY",
+        "REVIEW_BLIND_REQUEST_ATTACHMENT",
+        "REVIEW_BLIND_REQUEST",
+        "REVIEW",
         "RESERVATION",
         "RESERVATION_SLOT",
         "SHOP_CHANGE_HISTORY",
@@ -415,6 +420,33 @@ public final class IntegrationFixtures {
             "INSERT INTO PRODUCT_OPTION (option_group_id, name, additional_price, sort, is_sold_out, is_visible, "
                 + "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             optionGroupId, name, additionalPrice, 0, 0, 1, now, now
+        );
+    }
+
+    public long insertReview(long memberId, long shopId, long productId, String content) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO REVIEW (shop_id, product_id, member_id, content, total_rating, taste_rating, amount_rating, "
+                + "price_rating, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            shopId, productId, memberId, content, 4.0, 4.0, 4.0, 4.0, now, now
+        );
+    }
+
+    public long insertReviewOwnerReply(long reviewId, long shopId, long ceoId, String content) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO REVIEW_OWNER_REPLY (review_id, shop_id, ceo_id, content, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?)",
+            reviewId, shopId, ceoId, content, now, now
+        );
+    }
+
+    public long insertPendingReviewBlindRequest(long reviewId, long shopId, long ceoId) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO REVIEW_BLIND_REQUEST (review_id, shop_id, ceo_id, reason, status, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            reviewId, shopId, ceoId, "PROFANITY", "PENDING", now, now
         );
     }
 
