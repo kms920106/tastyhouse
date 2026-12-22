@@ -61,7 +61,7 @@ export interface ProductOptionAvailabilityGroupResponse {
 /** 부분실패 항목. `message` 는 서버가 내려준 한국어 문구라 그대로 노출한다 */
 export interface ProductAvailabilityFailureResponse {
   id: number;
-  name: string;
+  name: string | null;
   errorCode: string;
   message: string;
 }

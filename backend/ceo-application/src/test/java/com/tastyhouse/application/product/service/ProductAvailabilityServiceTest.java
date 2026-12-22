@@ -341,6 +341,38 @@ class ProductAvailabilityServiceTest {
             .isEqualTo(DomainErrorCode.PRODUCT_OPTION_MIN_SELECT_VIOLATION);
     }
 
+    @Test
+    @DisplayName("다른 가게 소유 일반 옵션은 이름 없이 PRODUCT_NOT_FOUND로 실패한다")
+    void releaseOptions_foreignShopOption_failsWithoutName() {
+        ProductOption foreign = option(100L, "치즈추가", 1);
+        Fixture fixture = Fixture.withOptions(List.of(foreign), optionGroup(null));
+
+        ProductAvailabilityChangeResult result = fixture.optionService.releaseOptions(
+            ShopId.of(2L), List.of(ProductOptionId.of(100L)), List.of(), ReleaseTarget.ALL);
+
+        assertThat(result.succeeded()).isEmpty();
+        assertThat(result.failed()).hasSize(1);
+        assertThat(result.failed().getFirst().id()).isEqualTo(100L);
+        assertThat(result.failed().getFirst().errorCode()).isEqualTo(ApplicationErrorCode.PRODUCT_NOT_FOUND);
+        assertThat(result.failed().getFirst().name()).isNull();
+    }
+
+    @Test
+    @DisplayName("다른 가게 소유 공통 옵션은 이름 없이 PRODUCT_NOT_FOUND로 실패한다")
+    void releaseOptions_foreignShopCommonOption_failsWithoutName() {
+        ProductCommonOption foreign = commonOption(200L, "포크", 1);
+        Fixture fixture = Fixture.withCommonOptions(List.of(foreign), commonOptionGroup());
+
+        ProductAvailabilityChangeResult result = fixture.optionService.releaseOptions(
+            ShopId.of(2L), List.of(), List.of(ProductCommonOptionId.of(200L)), ReleaseTarget.ALL);
+
+        assertThat(result.succeeded()).isEmpty();
+        assertThat(result.failed()).hasSize(1);
+        assertThat(result.failed().getFirst().id()).isEqualTo(200L);
+        assertThat(result.failed().getFirst().errorCode()).isEqualTo(ApplicationErrorCode.PRODUCT_NOT_FOUND);
+        assertThat(result.failed().getFirst().name()).isNull();
+    }
+
     private static Product product(Long id, String name, boolean visible, boolean representative, int sort) {
         return Product.reconstitute(
             id, SHOP_ID, ProductCategoryId.of(2L), name, "설명", 10000,

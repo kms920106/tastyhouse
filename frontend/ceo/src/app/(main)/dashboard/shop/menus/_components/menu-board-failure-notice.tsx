@@ -34,7 +34,9 @@ export function MenuBoardFailureNotice({ failures, onDismiss }: MenuBoardFailure
         <ul className="flex list-disc flex-col gap-1 pl-4">
           {failures.map((failure) => (
             <li key={`${failure.id}-${failure.errorCode}`}>
-              <span className="font-medium">{failure.name}</span> — {failure.message}
+              <span className="font-medium">
+                {failure.name ?? PRODUCT_AVAILABILITY_COPY.FAILURE_UNKNOWN_TARGET(failure.id)}
+              </span> — {failure.message}
             </li>
           ))}
         </ul>

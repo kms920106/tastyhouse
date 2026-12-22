@@ -55,7 +55,7 @@ export interface AvailabilityOptionGroup {
 /** 일괄 처리 결과. 부분실패는 `failed` 에 담겨 HTTP 200 으로 돌아온다 */
 export interface AvailabilityChangeOutcome {
   succeededIds: number[];
-  failed: { id: number; name: string; errorCode: string; message: string }[];
+  failed: { id: number; name: string | null; errorCode: string; message: string }[];
 }
 
 /** 선택 대상. 옵션은 id 만으로 갈래를 알 수 없어 `optionType` 을 함께 들고 다닌다 */

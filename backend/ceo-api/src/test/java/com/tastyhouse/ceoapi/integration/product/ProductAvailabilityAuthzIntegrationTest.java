@@ -122,7 +122,7 @@ class ProductAvailabilityAuthzIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("V5 옵션 일괄 품절은 남의 가게 id면 403, 자기 가게 id에 남의 옵션을 섞으면 그 옵션만 PRODUCT_NOT_FOUND이고 자기 옵션은 품절된다")
+    @DisplayName("V5 옵션 일괄 품절은 남의 가게 id면 403, 자기 가게 id에 남의 옵션을 섞으면 그 옵션만 PRODUCT_NOT_FOUND이며 이름은 내려주지 않고 자기 옵션은 품절된다")
     void optionSoldOutRejectsForeignShopAndForeignOption() throws Exception {
         send(patch(OPTION_SOLD_OUT_PATH), optionsBody(ownerShopId, ownerOptionId))
             .andExpect(status().isForbidden())
@@ -132,6 +132,7 @@ class ProductAvailabilityAuthzIntegrationTest extends IntegrationTestSupport {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.succeededIds[0]").value(otherOptionId))
             .andExpect(jsonPath("$.data.failed[0].id").value(ownerOptionId))
+            .andExpect(jsonPath("$.data.failed[0].name").doesNotExist())
             .andExpect(jsonPath("$.data.failed[0].errorCode").value("PRODUCT_NOT_FOUND"));
 
         assertThat(optionFlag("is_sold_out", ownerOptionId)).isZero();
@@ -139,7 +140,7 @@ class ProductAvailabilityAuthzIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("V6 옵션 일괄 숨김은 남의 가게 id면 403, 자기 가게 id에 남의 옵션을 섞으면 그 옵션만 PRODUCT_NOT_FOUND이고 자기 옵션은 숨겨진다")
+    @DisplayName("V6 옵션 일괄 숨김은 남의 가게 id면 403, 자기 가게 id에 남의 옵션을 섞으면 그 옵션만 PRODUCT_NOT_FOUND이며 이름은 내려주지 않고 자기 옵션은 숨겨진다")
     void optionHideRejectsForeignShopAndForeignOption() throws Exception {
         send(patch(OPTION_HIDDEN_PATH), optionsBody(ownerShopId, ownerOptionId))
             .andExpect(status().isForbidden())
@@ -149,6 +150,7 @@ class ProductAvailabilityAuthzIntegrationTest extends IntegrationTestSupport {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.succeededIds[0]").value(otherOptionId))
             .andExpect(jsonPath("$.data.failed[0].id").value(ownerOptionId))
+            .andExpect(jsonPath("$.data.failed[0].name").doesNotExist())
             .andExpect(jsonPath("$.data.failed[0].errorCode").value("PRODUCT_NOT_FOUND"));
 
         assertThat(optionFlag("is_visible", ownerOptionId)).isEqualTo(1);

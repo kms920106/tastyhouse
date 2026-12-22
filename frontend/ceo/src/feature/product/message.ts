@@ -75,6 +75,7 @@ export const PRODUCT_AVAILABILITY_COPY = {
   FAILURE_NOTICE_TITLE: "처리되지 않은 항목",
   FAILURE_NOTICE_DESCRIPTION: "아래 항목은 조건에 맞지 않아 처리되지 않았습니다. 나머지 항목은 정상 적용되었습니다.",
   FAILURE_NOTICE_DISMISS: "닫기",
+  FAILURE_UNKNOWN_TARGET: (id: number) => `확인할 수 없는 항목 (ID ${id})`,
 
   EMPTY: "등록된 메뉴가 없습니다.",
   EMPTY_OPTION: "등록된 옵션이 없습니다.",

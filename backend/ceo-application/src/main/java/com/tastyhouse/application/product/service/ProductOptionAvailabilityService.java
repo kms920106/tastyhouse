@@ -240,7 +240,7 @@ class ProductOptionAvailabilityService {
             ProductOptionGroup group = optionGroups.get(option.getOptionGroupId().value());
             if (group == null || notOwnedBy(shopId, optionGroupShopIds, option.getOptionGroupId().value())) {
                 failed.add(ProductAvailabilityFailure.of(
-                    option.getId(), option.getName(), ApplicationErrorCode.PRODUCT_NOT_FOUND));
+                    option.getId(), null, ApplicationErrorCode.PRODUCT_NOT_FOUND));
                 continue;
             }
             ownedOptions.add(option);
@@ -260,7 +260,7 @@ class ProductOptionAvailabilityService {
             if (group == null
                 || notOwnedBy(shopId, commonOptionGroupShopIds, option.getOptionGroupId().value())) {
                 failed.add(ProductAvailabilityFailure.of(
-                    option.getId(), option.getName(), ApplicationErrorCode.PRODUCT_NOT_FOUND));
+                    option.getId(), null, ApplicationErrorCode.PRODUCT_NOT_FOUND));
                 continue;
             }
             ownedCommonOptions.add(option);
