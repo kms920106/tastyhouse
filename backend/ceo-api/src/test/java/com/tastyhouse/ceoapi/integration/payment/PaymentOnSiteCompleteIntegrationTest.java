@@ -148,6 +148,25 @@ class PaymentOnSiteCompleteIntegrationTest extends IntegrationTestSupport {
         assertCompletedOnce(paymentId, orderId);
     }
 
+    @Test
+    @DisplayName("O7 회원 취소가 커밋된 현장결제(결제·주문 CANCELLED)를 점주가 완료하면 400 PAYMENT_NOT_PENDING이고 적립 이력 0행·ON_SITE_EARN 정산 0행, 결제·주문은 CANCELLED 그대로다(허용 대조 O3)")
+    void completeAfterCommittedCancelIsRejected() throws Exception {
+        seedOnSitePayment(CASH_ON_SITE);
+        fixtures.setPaymentStatus(paymentId, "CANCELLED");
+        fixtures.setOrderStatus(orderId, "CANCELLED");
+
+        complete(tokens.ceo(ownerCeoId), shopId, paymentId)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errorCode").value("PAYMENT_NOT_PENDING"));
+
+        assertThat(paymentStatus(paymentId)).isEqualTo("CANCELLED");
+        assertThat(orderStatus(orderId)).isEqualTo("CANCELLED");
+        assertThat(orderEarnedPoint(orderId)).isZero();
+        assertThat(settlements(paymentId)).isEmpty();
+        assertThat(pointBalance()).isEqualTo(INITIAL_POINT);
+        assertThat(earnedHistories()).isEmpty();
+    }
+
     private void seedOnSitePayment(String paymentMethod) {
         seedPayment(shopId, paymentMethod, null);
     }

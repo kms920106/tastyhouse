@@ -163,6 +163,16 @@ public final class IntegrationFixtures {
         );
     }
 
+    public void setPaymentStatus(long paymentId, String paymentStatus) {
+        jdbc.update("UPDATE PAYMENT SET payment_status = ?, updated_at = ? WHERE id = ?",
+            paymentStatus, LocalDateTime.now(), paymentId);
+    }
+
+    public void setOrderStatus(long orderId, String orderStatus) {
+        jdbc.update("UPDATE ORDERS SET order_status = ?, updated_at = ? WHERE id = ?",
+            orderStatus, LocalDateTime.now(), orderId);
+    }
+
     public long insertPoint(long memberId, int availablePoints) {
         LocalDateTime now = LocalDateTime.now();
         return insert(

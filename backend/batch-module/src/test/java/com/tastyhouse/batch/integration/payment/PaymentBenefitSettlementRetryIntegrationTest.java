@@ -198,6 +198,38 @@ class PaymentBenefitSettlementRetryIntegrationTest extends IntegrationTestSuppor
         assertThat(pointBalance()).isEqualTo(POINT_BALANCE + USED_POINT);
     }
 
+    @Test
+    @DisplayName("S7 같은 PENDING 현장 결제 적립 정산에 재처리 2실행이 동시에 돌아도 적립 이력은 1행이고 잔액은 +500 한 번, 정산 행 COMPLETED·시도 1회다(허용 대조 S2)")
+    void concurrentOnSiteEarnRetriesEarnOnce() throws Exception {
+        long paymentId = seedPayment("BATCH-SETTLE-EARN-CONCURRENT", "CONFIRMED", "COMPLETED", "CASH_ON_SITE");
+        long settlementId = fixtures.insertSettlement(
+            paymentId, ON_SITE_EARN, "PENDING", memberId, null, 0, EARNED_POINT, sixMinutesAgo
+        );
+
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            List<Future<?>> jobs = List.of(
+                executor.submit(() -> runAfter(start)),
+                executor.submit(() -> runAfter(start))
+            );
+            start.countDown();
+            for (Future<?> job : jobs) {
+                job.get(JOB_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertThat(settlementStatus(settlementId)).isEqualTo("COMPLETED");
+        assertThat(retryAttemptCount(settlementId)).isEqualTo(1);
+        assertThat(pointBalance()).isEqualTo(EARNED_POINT);
+        assertThat(jdbc.queryForObject(
+            "SELECT COUNT(*) FROM POINT_HISTORY WHERE member_id = ? AND point_type = 'EARNED'",
+            Integer.class, memberId
+        )).isEqualTo(1);
+    }
+
     private void runAfter(CountDownLatch start) {
         try {
             start.await();

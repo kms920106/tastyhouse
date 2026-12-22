@@ -35,6 +35,7 @@ class AbandonedOrderCancelRaceIntegrationTest extends IntegrationTestSupport {
     private static final int USED_POINT = 1_000;
     private static final int POINT_BALANCE = 4_000;
     private static final String REFUND_REASON = "미결제 주문 자동 취소 환불";
+    private static final String ADMIN_REFUND_REASON = "관리자 주문 취소 환불";
     private static final String PG_ORDER_ID = "batch-abandoned-pg-order-1";
     private static final long JOB_TIMEOUT_SECONDS = 10;
     private static final Duration LOCK_WAIT_TIMEOUT = Duration.ofSeconds(10);
@@ -156,6 +157,55 @@ class AbandonedOrderCancelRaceIntegrationTest extends IntegrationTestSupport {
         assertCancelledWithBenefitsReturnedOnce();
     }
 
+    @Test
+    @DisplayName("A6 관리자 미결제 취소 대역(PaymentCancellationService#cancelUnpaid: 결제 FOR UPDATE → 주문 FOR UPDATE → 주문 CANCELLED·쿠폰 복원·포인트 1,000 환급)이 잠금을 쥐고 미커밋인 사이 배치가 같은 주문(결제 FAILED)을 고르면, 배치는 결제 행 잠금을 기다렸다가(LOCK WAIT 관측) 대역 커밋 뒤 재판정에서 탈락해 환급 이력은 대역이 만든 1행뿐이고 잔액은 +1,000 한 번이다(허용 대조 A1)")
+    void batchYieldsToAdminUnpaidCancel(CapturedOutput output) throws Exception {
+        jdbc.update("UPDATE PAYMENT SET payment_status = 'FAILED', pg_provider = 'TOSS' WHERE id = ?", paymentId);
+        int outputStart = output.getAll().length();
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        Connection admin = openAppUserConnection();
+        Future<?> job = null;
+        boolean committed = false;
+        try {
+            admin.setAutoCommit(false);
+            lockForUpdate(admin, "SELECT id FROM PAYMENT WHERE order_id = ? FOR UPDATE", orderId);
+            lockForUpdate(admin, "SELECT id FROM ORDERS WHERE id = ? FOR UPDATE", orderId);
+            cancelUnpaidAsAdmin(admin);
+
+            job = executor.submit(() -> cancelAbandonedOrdersUseCase.cancelAbandonedOrders());
+            try (Connection root = openRootConnection()) {
+                LockWaits.awaitLockWait(root, LOCK_WAIT_TIMEOUT);
+            }
+            admin.commit();
+            committed = true;
+
+            job.get(JOB_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } finally {
+            if (!committed) {
+                rollbackQuietly(admin);
+            }
+            admin.close();
+            awaitQuietly(job);
+            executor.shutdownNow();
+        }
+
+        assertThat(orderStatus()).isEqualTo("CANCELLED");
+        assertThat(paymentStatus()).isEqualTo("FAILED");
+        assertThat(couponUsed()).isFalse();
+        assertThat(pointBalance()).isEqualTo(POINT_BALANCE + USED_POINT);
+        assertThat(refundHistoryCount()).isZero();
+        assertThat(jdbc.queryForObject(
+            "SELECT COUNT(*) FROM POINT_HISTORY WHERE member_id = ? AND point_type = 'REFUND'", Integer.class, memberId
+        )).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+            "SELECT point_amount FROM POINT_HISTORY WHERE member_id = ? AND reason = ?", Integer.class, memberId, ADMIN_REFUND_REASON
+        )).isEqualTo(USED_POINT);
+        String jobOutput = output.getAll().substring(outputStart);
+        assertThat(countOccurrences(jobOutput, RECHECK_SKIPPED_MARKER)).isEqualTo(1);
+        assertThat(jobOutput).contains(JOB_SUMMARY_SKIPPED_ONE);
+        assertThat(jobOutput).doesNotContain(JOB_FAILURE_MARKER);
+    }
+
     private void runAfter(CountDownLatch start) {
         try {
             start.await();
@@ -175,6 +225,39 @@ class AbandonedOrderCancelRaceIntegrationTest extends IntegrationTestSupport {
             statement.setTimestamp(2, Timestamp.valueOf(LocalDateTime.now().plusMinutes(10)));
             statement.setLong(3, paymentId);
             statement.executeUpdate();
+        }
+    }
+
+    private void cancelUnpaidAsAdmin(Connection connection) throws SQLException {
+        Timestamp now = Timestamp.valueOf(LocalDateTime.now());
+        try (PreparedStatement order = connection.prepareStatement(
+                 "UPDATE ORDERS SET order_status = 'CANCELLED', updated_at = ? WHERE id = ? AND order_status = 'PENDING'");
+             PreparedStatement coupon = connection.prepareStatement(
+                 "UPDATE MEMBER_COUPON SET is_used = 0, used_at = NULL, updated_at = ? WHERE id = ?");
+             PreparedStatement point = connection.prepareStatement(
+                 "UPDATE POINT SET available_points = available_points + ?, updated_at = ? WHERE member_id = ?");
+             PreparedStatement history = connection.prepareStatement(
+                 "INSERT INTO POINT_HISTORY (member_id, point_type, point_amount, reason, created_at, updated_at) "
+                     + "VALUES (?, 'REFUND', ?, ?, ?, ?)")) {
+            order.setTimestamp(1, now);
+            order.setLong(2, orderId);
+            assertThat(order.executeUpdate()).isEqualTo(1);
+
+            coupon.setTimestamp(1, now);
+            coupon.setLong(2, memberCouponId);
+            assertThat(coupon.executeUpdate()).isEqualTo(1);
+
+            point.setInt(1, USED_POINT);
+            point.setTimestamp(2, now);
+            point.setLong(3, memberId);
+            assertThat(point.executeUpdate()).isEqualTo(1);
+
+            history.setLong(1, memberId);
+            history.setInt(2, USED_POINT);
+            history.setString(3, ADMIN_REFUND_REASON);
+            history.setTimestamp(4, now);
+            history.setTimestamp(5, now);
+            assertThat(history.executeUpdate()).isEqualTo(1);
         }
     }
 

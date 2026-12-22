@@ -7,7 +7,7 @@ import java.time.Duration;
 
 public final class LockWaits {
 
-    private static final long POLL_MILLIS = 50;
+    private static final long POLL_MILLIS = 200;
 
     private LockWaits() {
     }
