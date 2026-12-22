@@ -235,7 +235,7 @@ reference 구현: `NoticeLoadPort#findActiveById`·`NoticeSavePort#save`(`applic
 
 ## application 서비스 CQRS 분리 규칙 (`{도메인}CommandService`/`{도메인}QueryService`)
 
-**유스케이스 하나 = 포트 하나 = 서비스 하나다.** 제목의 `{도메인}CommandService`/`{도메인}QueryService`는 다른 문서가 이 앵커를 링크해 남겨 둔 이름이다 — 지금은 도메인당 서비스 한 쌍이 아니라 연산마다 서비스가 하나다([결정 0043](../../application-core/AGENTS.md#decision-0043)). batch의 `*SchedulerService` 10개도 UseCase 1개 = 서비스 1개다.
+**유스케이스 하나 = 포트 하나 = 서비스 하나다.** 제목의 `{도메인}CommandService`/`{도메인}QueryService`는 다른 문서가 이 앵커를 링크해 남겨 둔 이름이다 — 지금은 도메인당 서비스 한 쌍이 아니라 연산마다 서비스가 하나다([결정 0043](../../application-core/AGENTS.md#decision-0043)). batch의 `*SchedulerService` 11개도 UseCase 1개 = 서비스 1개다.
 
 | 항목 | 규칙 |
 |---|---|

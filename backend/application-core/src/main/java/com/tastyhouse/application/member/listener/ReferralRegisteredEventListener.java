@@ -37,6 +37,11 @@ class ReferralRegisteredEventListener {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handle(ReferralRegisteredEvent event) {
+        if (referralRewardCompletionService.lockPending(event.referralId()).isEmpty()) {
+            log.info("보상 대기가 아닌 추천 관계라 적립을 건너뜀 — referralId={}", event.referralId().value());
+            return;
+        }
+
         pointLedgerService.earnPoints(event.referrerId(), REFERRER_REWARD_POINT, REFERRER_REWARD_REASON);
         pointLedgerService.earnPoints(event.refereeId(), REFEREE_REWARD_POINT, REFEREE_REWARD_REASON);
 

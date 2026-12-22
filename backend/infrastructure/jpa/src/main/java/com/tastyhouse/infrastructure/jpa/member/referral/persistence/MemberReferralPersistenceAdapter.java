@@ -1,11 +1,15 @@
 package com.tastyhouse.infrastructure.jpa.member.referral.persistence;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.member.referral.model.MemberReferral;
+import com.tastyhouse.domain.member.referral.model.MemberReferralStatus;
 import com.tastyhouse.domain.member.referral.vo.ReferralId;
 import com.tastyhouse.domain.member.vo.MemberId;
 import com.tastyhouse.application.member.referral.port.out.write.MemberReferralLoadPort;
@@ -37,6 +41,33 @@ class MemberReferralPersistenceAdapter implements MemberReferralLoadPort, Member
     public Optional<MemberReferral> findById(ReferralId id) {
         return memberReferralJpaRepository.findById(id.value())
             .map(MemberReferralMapper::toDomain);
+    }
+
+    @Override
+    public Optional<MemberReferral> findByIdForUpdate(ReferralId id) {
+        MemberReferralJpaEntity entity = queryFactory
+            .selectFrom(memberReferralJpaEntity)
+            .where(memberReferralJpaEntity.id.eq(id.value()))
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetchOne();
+        return Optional.ofNullable(entity).map(MemberReferralMapper::toDomain);
+    }
+
+    @Override
+    public List<ReferralId> findAllPendingIdsCreatedBefore(LocalDateTime createdBefore, int limit) {
+        return queryFactory
+            .select(memberReferralJpaEntity.id)
+            .from(memberReferralJpaEntity)
+            .where(
+                memberReferralJpaEntity.status.eq(MemberReferralStatus.PENDING.name()),
+                memberReferralJpaEntity.createdAt.lt(createdBefore)
+            )
+            .orderBy(memberReferralJpaEntity.id.asc())
+            .limit(limit)
+            .fetch()
+            .stream()
+            .map(ReferralId::new)
+            .toList();
     }
 
     @Override

@@ -5,7 +5,7 @@
 ## 무엇이 여기 사는가
 
 - batch 전용 `@Service`/`@Component` 빈 — `*SchedulerService`(잡 오케스트레이터)와 batch만 쓰는 도메인 서비스·러너(예: `AdminDongSyncRunner`)
-- 잡 UseCase 인터페이스 11개와 Command record(`<ctx>/port/in/`)
+- 잡 UseCase 인터페이스 12개와 Command record(`<ctx>/port/in/`)
 - **batch 전용 SPI 포트**(구현 벤더가 batch에만 조립되는 포트):
   - `crawling.bbq.port.out.*` — `BbqMenuPort`·`RemoteImagePort`와 DTO. 구현 `infrastructure:bbq`
   - `region.port.out.{AdminDongBoundaryPort,AdminDongBoundaryFetchResult,AdminDongBoundarySource,BoundaryCoordinate,BoundaryRing}` — 구현 `infrastructure:admdongkor`

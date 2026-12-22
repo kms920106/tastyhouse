@@ -18,6 +18,9 @@ payment:
     cron: "-"
   settlement-retry:
     cron: "-"
+member:
+  referral-reward-retry:
+    cron: "-"
 product:
   sold-out-release:
     cron: "-"

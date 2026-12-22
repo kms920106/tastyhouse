@@ -20,6 +20,7 @@ public final class IntegrationFixtures {
         "ORDER_PRODUCT_OPTION",
         "ORDER_PRODUCT",
         "ORDERS",
+        "MEMBER_REFERRAL",
         "POINT_HISTORY",
         "POINT",
         "MEMBER_COUPON",
@@ -46,6 +47,13 @@ public final class IntegrationFixtures {
             "INSERT INTO MEMBER (username, nickname, full_name, gender, phone_number, created_at, updated_at) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?)",
             username, username, username, "MALE", "01012345678", now, now
+        );
+    }
+
+    public long insertMemberReferral(long referrerId, long refereeId, String status, LocalDateTime createdAt) {
+        return insert(
+            "INSERT INTO MEMBER_REFERRAL (referrer_id, referee_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+            referrerId, refereeId, status, createdAt, createdAt
         );
     }
 

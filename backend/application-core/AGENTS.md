@@ -494,6 +494,8 @@ domain이 `shared/event/DomainEventPublisher` 포트로 발행한 도메인 이�
 
 payment·point·coupon 리스너는 **금전에 직접 영향을 준다**(포인트 적립·환급·회수). 지금 이 처리들이 리스너에 있는 것은 유실이 허용돼서가 아니라 기존 구조가 그렇기 때문이며, **새로 추가하는 후속 처리에는 이 배치를 선례로 삼지 않는다.**
 
+예외는 batch 재처리가 붙은 두 경로다. 결제 혜택 정산(`PaymentEventListener`)은 정산 행이 `PENDING`으로 남으면 `PaymentBenefitSettlementRetryScheduler`가, 추천 보상(`ReferralRegisteredEventListener`)은 추천 관계가 `PENDING`으로 남으면 `ReferralRewardRetryScheduler`가 같은 이벤트를 다시 발행해 리스너를 재실행한다. 두 리스너 모두 원본 행을 `FOR UPDATE`로 잠근 뒤 `PENDING`을 다시 판정하므로(`PaymentBenefitSettlementService#lockPending`·`ReferralRewardCompletionService#lockPending`) 재처리와 원래 실행이 겹쳐도 한 번만 처리된다. 추천 보상의 적립 조립(잠금 → 적립 2건 → 완료)이 리스너에만 있고 batch 실행기는 이벤트만 재발행하는 이유는 `ServiceContextBoundaryTest`다 — member 컨텍스트의 `*.service`(batch-application 포함)가 point의 `PointLedgerService`를 주입하면 경계 위반이고 `{member, point}` 순환이 생긴다([결정 0113](../../docs/domain/member.md#decision-0113)).
+
 **판단 기준 — 유실되면 곤란한가?**
 
 | 유실 시 결과 | 두는 곳 |
@@ -711,7 +713,7 @@ Command record는 경계 타입만 싣는다. `com.tastyhouse.domain..`·`infras
 
 **carve-out이 없다** — `com.tastyhouse.domain..`·`infrastructure..`·`org.springframework.web..`을 전부 금지한다(제목의 "1건"은 앵커 호환을 위해 그대로 둔다). web·admin·ceo가 쓰는 업로드 carve-out(`MultipartFile`)은 여기 없다: batch에는 파일 업로드가 없어 느슨하게 할 이유가 없다.
 
-**주의 — 지금은 검사할 표면이 작다.** UseCase 11개 중 10개는 파라미터·반환값 없는 `void foo()` 하나뿐이고, 유일하게 인자를 받는 `CancelAbandonedOrderUseCase#cancelAbandonedOrder(Long)`도 `Long`·`boolean`만 써서 의존 그래프에 잡힐 타입이 사실상 없다(`inboundPortsExist`가 세는 것은 "인터페이스가 존재함"이지 "검사 대상이 있음"이 아니다). **규칙과 carve-out은 UseCase가 도메인 타입을 받거나 Command를 갖게 되는 시점을 위해 세워 둔 것이므로, 지금 아무것도 걸리지 않는다는 이유로 carve-out을 죽은 코드로 보고 지우지 말 것.**
+**주의 — 지금은 검사할 표면이 작다.** UseCase 12개 중 11개는 파라미터·반환값 없는 `void foo()` 하나뿐이고, 유일하게 인자를 받는 `CancelAbandonedOrderUseCase#cancelAbandonedOrder(Long)`도 `Long`·`boolean`만 써서 의존 그래프에 잡힐 타입이 사실상 없다(`inboundPortsExist`가 세는 것은 "인터페이스가 존재함"이지 "검사 대상이 있음"이 아니다). **규칙과 carve-out은 UseCase가 도메인 타입을 받거나 Command를 갖게 되는 시점을 위해 세워 둔 것이므로, 지금 아무것도 걸리지 않는다는 이유로 carve-out을 죽은 코드로 보고 지우지 말 것.**
 
 같은 파일의 다른 고정 사항.
 
@@ -948,7 +950,7 @@ wither 3개가 빠져 **현재 13개**다 — `MenuReviewWritableItemResult#with
 
 **대상**: `.../member/listener/ReferralRegisteredEventListener.java`
 
-**적립 먼저, 보상 완료 전이는 그 다음이다.** 전이가 먼저 커밋되면 "완료로 표시됐지만 포인트는 없는" 추천 관계가 남아 적립 실패 건을 상태로 식별할 수 없게 된다. 지금 순서라면 적립 실패 시 추천 관계가 `PENDING`에 머물러 재처리 대상으로 남는다.
+**잠금 확인 먼저, 적립 다음, 보상 완료 전이는 마지막이다.** `lockPending`으로 추천 행을 잠그고 `PENDING`이 아니면 적립 없이 끝낸다 — 이 잠금이 가입 직후 실행과 batch 재처리(`ReferralRewardRetryScheduler`)의 이중 지급을 막는 유일한 지점이다. 전이가 적립보다 먼저 커밋되면 "완료로 표시됐지만 포인트는 없는" 추천 관계가 남아 적립 실패 건을 상태로 식별할 수 없게 된다. 지금 순서라면 적립 실패 시 추천 관계가 `PENDING`에 머물러 batch 재처리 대상으로 남는다([결정 0113](../../docs/domain/member.md#decision-0113)).
 
 적립을 이 리스너에서 도메인 서비스로 되돌리지 않는다 — 적립 시맨틱(잔액 증가 + EARNED 이력 + 적립 이벤트)의 단일 원천은 `PointLedgerService`다.
 
