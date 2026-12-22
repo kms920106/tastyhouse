@@ -729,6 +729,11 @@ class PaymentCancellationServiceTest {
         }
 
         @Override
+        public boolean existsInProgressByMemberId(MemberId memberId) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public Order save(Order order) {
             this.lastSaved = order;
             return order;

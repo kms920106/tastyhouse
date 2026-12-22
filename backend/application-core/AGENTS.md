@@ -1107,14 +1107,14 @@ wither 3개가 빠져 **현재 13개**다 — `MenuReviewWritableItemResult#with
 | 대상 | 이유 |
 |---|---|
 | `port.in`·`port.out`·`*Result`·`*Command` | 모듈 간 계약 |
-| `..service..`의 협력 서비스 31개 | 다른 패키지가 import한다 — 허용 목록 `PUBLIC_BY_NECESSITY`(아래 표). 같은 패키지에서만 쓰이는 73개는 package-private으로 좁혔다 |
+| `..service..`의 협력 서비스 33개 | 다른 패키지가 import한다 — 허용 목록 `PUBLIC_BY_NECESSITY`(아래 표). 같은 패키지에서만 쓰이는 73개는 package-private으로 좁혔다 |
 | `SpringDomainEventPublisher` | 다른 패키지의 `SharedBeanConfig`가 참조한다(`..service..` 밖이라 허용 목록 대상 아님) |
 
 **`serviceClassesShouldNotBePublic`의 대상과 판정**: `..service..` 패키지(하위 패키지 포함)의 최상위 class 중 interface·enum·record(`isAssignableTo(Record.class)`)·중첩 클래스를 뺀 것이다. 허용 목록에 없는 것이 `public`이면 실패하고, 대상이 650개 미만이면 공허 통과로 보고 실패한다(도입 시점 681개 = 711 − 30). 짝 테스트 `publicByNecessityShouldStillBePublic`은 목록의 FQN이 사라졌거나, 더는 검사 대상(`..service..` 최상위 class)이 아니거나, 더는 `public`이 아니면 실패한다. record·enum 6개(`ProductAvailabilityChangeResult` 등)는 반환·계약 타입이라 대상에서 뺐다.
 
 **등재 기준 — 다른 *패키지*가 import할 때만이다.** 코어 클래스를 앱 모듈이 **같은 자바 패키지**에서 쓰는 것(split package)은 등재 사유가 아니다. 이름이 같은 패키지이고 fat jar의 클래스로더가 하나라서 package-private 접근이 성립하기 때문이다(73개 중 20개가 이 형태다 — 예: `shop/service/ShopLifecycleService` ← admin·ceo·web. 선례 `product/service/ProductOptionDepositAmounts`·`ShopCodeDescriptions`).
 
-**`PUBLIC_BY_NECESSITY` 31개와 사유** (`com.tastyhouse.application.` 생략, 참조는 `모듈:패키지`):
+**`PUBLIC_BY_NECESSITY` 33개와 사유** (`com.tastyhouse.application.` 생략, 참조는 `모듈:패키지`):
 
 | FQN | 참조하는 다른 패키지 |
 |---|---|
@@ -1126,11 +1126,13 @@ wither 3개가 빠져 **현재 13개**다 — `MenuReviewWritableItemResult#with
 | `member.referral.service.ReferralRegistrationService` | web-application:member.service |
 | `member.referral.service.ReferralRewardCompletionService` | application:member.listener |
 | `member.service.GradeSettlementService` | batch-application:grade.service |
+| `member.service.MemberActiveLockService` | web-application:payment.service |
 | `member.service.MemberAuthService` | web-application:auth.service |
 | `member.service.MemberDeliveryAddressService` | web-application:order.service |
 | `member.service.MemberRegistrationService` | web-application:auth.service |
 | `member.service.OrdererLookupService` | web-application:order.service |
 | `notification.service.NotificationService` | application:notification.listener |
+| `order.service.OrderInProgressCheckService` | web-application:member.service · admin-application:member.service |
 | `order.service.OrderTransitionService` | application:payment.service · web-application:payment.service |
 | `payment.service.PaymentBenefitSettlementService` | application:payment.listener |
 | `payment.service.PaymentConfirmationService` | application:payment.listener |
@@ -1200,6 +1202,19 @@ wither 3개가 빠져 **현재 13개**다 — `MenuReviewWritableItemResult#with
 - `open`은 이 예외를 **재시도 없이** `ApplicationException(PAYMENT_ALREADY_IN_PROGRESS)`로 바꾼다. 충돌은 "이 주문에 결제가 이미 있다"는 확정 사실이라 다시 시도해도 같은 UNIQUE에 걸린다 — 예약 정원처럼 결과가 달라질 수 있는 경합과 다르다. 순차 중복(`existsByOrderId` true)과 같은 코드·상태(409)를 던져 두 경로의 응답을 하나로 모은다.
 - 원인 예외는 싣지 않는다. JPA 예외로 트랜잭션은 rollback-only가 되지만 런타임 예외를 다시 던지므로 `PaymentCreateService`의 `@Transactional`이 그대로 롤백하고 `UnexpectedRollbackException`은 생기지 않는다.
 - 결정 경위: [결정 0096](../../docs/domain/payment.md#decision-0096).
+
+### 회원 탈퇴와 결제 승인은 회원 행 잠금으로 직렬화한다 — 잠금 순서와 "잠금 뒤 첫 일반 조회"
+
+**대상**: `backend/application-core/src/main/java/com/tastyhouse/application/member/service/MemberWithdrawalService.java` → `lockForWithdrawal` · `withdraw`, ``backend/web-application/src/main/java/com/tastyhouse/application/member/service/MemberActiveLockService.java` → `lockActive`, `.../order/service/OrderInProgressCheckService.java` → `validateNoInProgressOrder`, 포트 `.../member/port/out/write/MemberLoadPort.java` → `findByIdForUpdate` · `.../order/port/out/write/OrderLoadPort.java` → `existsInProgressByMemberId`, 조립 `backend/web-application/src/main/java/com/tastyhouse/application/member/service/MemberWithdrawService.java` → `withdraw` · `backend/admin-application/src/main/java/com/tastyhouse/application/member/service/MemberManagementWithdrawService.java` → `withdraw` · `backend/web-application/src/main/java/com/tastyhouse/application/payment/service/PaymentConfirmationExecutor.java` → `recordPgAttemptInNewTx`
+
+- **잠금 순서**: 결제 승인 시도 기록은 결제 → 주문 → 회원(`recordPgAttempt` 뒤에 `lockActive`). 탈퇴는 회원만 잠그고 주문은 잠그지 않는 일반 조회로 센다. 탈퇴가 주문·결제를 잠그지 않으므로 교차 대기가 없다. 이 순서를 뒤집지 않는다.
+- **탈퇴 트랜잭션에서 진행 중 주문 검사는 회원 행 잠금 뒤의 첫 일반 조회여야 한다.** REPEATABLE READ의 일반 조회 스냅샷은 첫 일반 조회 시점에 잡히므로, `lockForWithdrawal` 앞에 다른 일반 조회를 넣으면 잠금을 기다리는 동안 커밋된 주문(승인 쪽이 먼저 잠그고 커밋한 경우)이 보이지 않아 탈퇴가 통과한다. UseCase 구현 서비스의 `lockForWithdrawal` → `validateNoInProgressOrder` → `withdraw` 순서를 바꾸지 않는다.
+- **`lockForWithdrawal`은 이미 `DELETED`인 회원을 주문 검사 전에 `ALREADY_WITHDRAWN`으로 거절한다.** 주문 검사가 먼저면 탈퇴 회원에게 `WITHDRAWAL_ORDER_IN_PROGRESS`가 나가 잘못된 안내가 된다. 호출 순서는 `MemberWithdrawServiceTest`·`MemberManagementWithdrawServiceTest`의 `InOrder` 단언이 고정한다.
+- **`withdraw`도 잠금 조회(`findByIdForUpdate`)로 읽는다.** 같은 트랜잭션에서 이미 잠근 행을 다시 잠가도 대기하지 않는다. 누가 `lockForWithdrawal` 없이 `withdraw`만 불러도 잠금이 빠지지 않게 하기 위해서다.
+- **조립을 UseCase 구현 서비스와 Executor가 맡는 이유**: `ServiceContextBoundaryTest`가 vo 참조도 컨텍스트 간선으로 센다. order → member 간선(`MemberId`)이 이미 있어 member 서비스가 order를 참조하면 순환이 생긴다. UseCase 구현체(`port.in` 구현)와 `EXCLUDED_COLLABORATORS`의 `PaymentConfirmationExecutor`는 검사에서 빠지므로 여기서 조립한다. 봉인 목록의 `PaymentConfirmationService`에는 회원 의존을 넣지 않는다.
+- **`MemberActiveLockService`는 소비 앱이 web 하나뿐이라 `web-application`에 둔다**(코어 배치는 "소비 앱 집합이 하나면 그 앱 모듈" 규칙 위반이었다). 그래서 던지는 `PAYMENT_MEMBER_WITHDRAWN`도 `WebErrorCode`가 소유한다. 같은 모듈이 아닌 `payment.service` 패키지에서 쓰므로 `LayerRulesTest#PUBLIC_BY_NECESSITY`에는 `OrdererLookupService`와 같이 남긴다.
+- **`lockActive`가 던지면 시도 기록 트랜잭션 전체가 롤백된다** — 시도 표시(`pg_provider`)·대사 예약·시도 토큰이 남지 않고, PG 호출은 그 뒤 단계라 일어나지 않는다. 정지(`SUSPENDED`) 회원은 거절하지 않는다(이번 범위는 탈퇴만).
+- 결정 경위: `docs/domain/member.md`의 [결정 0112](../../docs/domain/member.md#decision-0112).
 
 ### 도메인 서비스를 둘 모듈은 소비 앱 집합으로 정한다 — 공유 커널 단방향
 

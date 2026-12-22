@@ -61,7 +61,7 @@ class PgPaymentConfirmServiceTest {
         service = new PgPaymentConfirmService(executor, gateway);
         when(executor.prepareInNewTx(MEMBER_ID_VO, PG_ORDER_ID, AMOUNT))
             .thenReturn(new PgConfirmationTarget(PAYMENT_ID.value(), PG_ORDER_ID, AMOUNT));
-        when(executor.recordPgAttemptInNewTx(PG_ORDER_ID, PgProvider.TOSS)).thenReturn(ATTEMPT);
+        when(executor.recordPgAttemptInNewTx(MEMBER_ID_VO, PG_ORDER_ID, PgProvider.TOSS)).thenReturn(ATTEMPT);
         when(gateway.supports("TOSS")).thenReturn(true);
         logCapture = LogCapture.attachTo(PgPaymentConfirmService.class);
     }
@@ -83,7 +83,7 @@ class PgPaymentConfirmServiceTest {
         assertThat(paymentId).isEqualTo(PAYMENT_ID.value());
         InOrder order = inOrder(executor, gateway);
         order.verify(executor).prepareInNewTx(MEMBER_ID_VO, PG_ORDER_ID, AMOUNT);
-        order.verify(executor).recordPgAttemptInNewTx(PG_ORDER_ID, PgProvider.TOSS);
+        order.verify(executor).recordPgAttemptInNewTx(MEMBER_ID_VO, PG_ORDER_ID, PgProvider.TOSS);
         order.verify(gateway).confirmPayment("TOSS", PAYMENT_ID.value(), "payment-key", PG_ORDER_ID, AMOUNT, IDEMPOTENCY_KEY);
         order.verify(executor).applyInNewTx(MEMBER_ID_VO, PgProvider.TOSS, PG_ORDER_ID, approved);
         verify(gateway, never()).lookupPayment(anyString(), anyString());
@@ -98,7 +98,7 @@ class PgPaymentConfirmServiceTest {
             .isInstanceOf(BusinessException.class)
             .satisfies(e -> assertThat(((BusinessException) e).getErrorCode()).isEqualTo(ApplicationErrorCode.PG_PROVIDER_UNSUPPORTED));
 
-        verify(executor, never()).recordPgAttemptInNewTx(anyString(), any());
+        verify(executor, never()).recordPgAttemptInNewTx(any(), anyString(), any());
         verify(gateway, never()).confirmPayment(anyString(), any(), anyString(), anyString(), anyInt(), anyString());
     }
 
@@ -106,12 +106,25 @@ class PgPaymentConfirmServiceTest {
     @DisplayName("PG 시도 기록이 거절되면(대기 상태가 아님) PG 승인을 호출하지 않고 그 예외를 그대로 던진다")
     void recordAttemptRejected_doesNotCallPg() {
         ApplicationException notPending = new ApplicationException(ApplicationErrorCode.PAYMENT_NOT_PENDING_APPROVAL);
-        doThrow(notPending).when(executor).recordPgAttemptInNewTx(PG_ORDER_ID, PgProvider.TOSS);
+        doThrow(notPending).when(executor).recordPgAttemptInNewTx(MEMBER_ID_VO, PG_ORDER_ID, PgProvider.TOSS);
 
         assertThatThrownBy(() -> service.confirmPgPayment(command())).isSameAs(notPending);
 
         verify(gateway, never()).confirmPayment(anyString(), any(), anyString(), anyString(), anyInt(), anyString());
         verify(executor, never()).failInNewTx(anyString(), any());
+    }
+
+    @Test
+    @DisplayName("시도 기록 단계에서 탈퇴 회원으로 거절되면 PG 승인을 호출하지 않고 409 PAYMENT_MEMBER_WITHDRAWN을 그대로 던진다")
+    void withdrawnMember_doesNotCallPg() {
+        ApplicationException withdrawn = new ApplicationException(WebErrorCode.PAYMENT_MEMBER_WITHDRAWN);
+        doThrow(withdrawn).when(executor).recordPgAttemptInNewTx(MEMBER_ID_VO, PG_ORDER_ID, PgProvider.TOSS);
+
+        assertThatThrownBy(() -> service.confirmPgPayment(command())).isSameAs(withdrawn);
+
+        verify(gateway, never()).confirmPayment(anyString(), any(), anyString(), anyString(), anyInt(), anyString());
+        verify(executor, never()).failInNewTx(anyString(), any());
+        verify(executor, never()).applyInNewTx(any(), any(), anyString(), any());
     }
 
     @Test

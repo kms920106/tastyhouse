@@ -270,6 +270,11 @@ class OrderTransitionServiceTest {
         }
 
         @Override
+        public boolean existsInProgressByMemberId(MemberId memberId) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public Order save(Order order) {
             saved.add(order);
             return order;

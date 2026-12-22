@@ -21,6 +21,7 @@ public final class IntegrationFixtures {
         "POINT",
         "MEMBER_COUPON",
         "COUPON",
+        "MEMBER_WITHDRAWAL",
         "SHOP",
         "MEMBER"
     );

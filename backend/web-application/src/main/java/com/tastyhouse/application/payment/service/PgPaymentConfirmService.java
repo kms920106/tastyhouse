@@ -45,7 +45,7 @@ class PgPaymentConfirmService implements PgPaymentConfirmUseCase {
             throw new ApplicationException(ApplicationErrorCode.PG_PROVIDER_UNSUPPORTED,
                 ApplicationErrorCode.PG_PROVIDER_UNSUPPORTED.getDefaultMessage() + ": " + pgProvider.name());
         }
-        PgConfirmAttempt attempt = paymentConfirmationExecutor.recordPgAttemptInNewTx(pgOrderId, pgProvider);
+        PgConfirmAttempt attempt = paymentConfirmationExecutor.recordPgAttemptInNewTx(memberIdVo, pgOrderId, pgProvider);
 
         PgConfirmResult result = pgPaymentGateway.confirmPayment(
             pgProvider.name(),

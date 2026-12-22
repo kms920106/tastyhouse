@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.member.model.Member;
@@ -30,6 +31,16 @@ class MemberPersistenceAdapter implements MemberLoadPort, MemberSavePort {
     public Optional<Member> findById(MemberId memberId) {
         return memberJpaRepository.findById(memberId.value())
             .map(MemberMapper::toDomain);
+    }
+
+    @Override
+    public Optional<Member> findByIdForUpdate(MemberId memberId) {
+        MemberJpaEntity entity = queryFactory
+            .selectFrom(memberJpaEntity)
+            .where(memberJpaEntity.id.eq(memberId.value()))
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetchOne();
+        return Optional.ofNullable(entity).map(MemberMapper::toDomain);
     }
 
     @Override

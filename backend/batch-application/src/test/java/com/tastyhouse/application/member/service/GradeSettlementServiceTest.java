@@ -226,6 +226,11 @@ class GradeSettlementServiceTest {
         }
 
         @Override
+        public Optional<Member> findByIdForUpdate(MemberId memberId) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public Optional<Member> findByUsername(String username) {
             throw new UnsupportedOperationException();
         }

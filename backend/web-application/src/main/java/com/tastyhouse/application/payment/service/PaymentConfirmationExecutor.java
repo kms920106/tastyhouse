@@ -6,15 +6,21 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.tastyhouse.domain.member.vo.MemberId;
 import com.tastyhouse.domain.payment.model.PgProvider;
+import com.tastyhouse.application.member.service.MemberActiveLockService;
 import com.tastyhouse.application.payment.port.out.PgConfirmResult;
 
 @Component
 class PaymentConfirmationExecutor {
 
     private final PaymentConfirmationService paymentConfirmationService;
+    private final MemberActiveLockService memberActiveLockService;
 
-    public PaymentConfirmationExecutor(PaymentConfirmationService paymentConfirmationService) {
+    public PaymentConfirmationExecutor(
+        PaymentConfirmationService paymentConfirmationService,
+        MemberActiveLockService memberActiveLockService
+    ) {
         this.paymentConfirmationService = paymentConfirmationService;
+        this.memberActiveLockService = memberActiveLockService;
     }
 
     @Transactional(propagation = Propagation.REQUIRED, readOnly = true)
@@ -23,8 +29,10 @@ class PaymentConfirmationExecutor {
     }
 
     @Transactional(propagation = Propagation.REQUIRED)
-    public PgConfirmAttempt recordPgAttemptInNewTx(String pgOrderId, PgProvider pgProvider) {
-        return paymentConfirmationService.recordPgAttempt(pgOrderId, pgProvider);
+    public PgConfirmAttempt recordPgAttemptInNewTx(MemberId memberId, String pgOrderId, PgProvider pgProvider) {
+        PgConfirmAttempt attempt = paymentConfirmationService.recordPgAttempt(pgOrderId, pgProvider);
+        memberActiveLockService.lockActive(memberId);
+        return attempt;
     }
 
     @Transactional(propagation = Propagation.REQUIRED)

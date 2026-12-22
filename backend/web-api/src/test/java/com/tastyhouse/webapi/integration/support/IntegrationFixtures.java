@@ -46,6 +46,7 @@ public final class IntegrationFixtures {
         "SHOP_DELIVERY_TIP_SETTING",
         "SHOP_DELIVERY_AREA",
         "MEMBER_DELIVERY_ADDRESS",
+        "MEMBER_WITHDRAWAL",
         "ADMIN_DONG",
         "SHOP",
         "STATION",

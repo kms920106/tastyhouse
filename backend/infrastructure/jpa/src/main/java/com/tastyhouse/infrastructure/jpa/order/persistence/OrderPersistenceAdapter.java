@@ -9,6 +9,7 @@ import com.querydsl.jpa.impl.JPAQueryFactory;
 import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
+import com.tastyhouse.domain.member.vo.MemberId;
 import com.tastyhouse.domain.order.model.Order;
 import com.tastyhouse.domain.order.model.OrderStatus;
 import com.tastyhouse.domain.order.vo.OrderId;
@@ -72,6 +73,21 @@ class OrderPersistenceAdapter implements OrderLoadPort, OrderSavePort {
             .stream()
             .map(OrderId::of)
             .toList();
+    }
+
+    @Override
+    public boolean existsInProgressByMemberId(MemberId memberId) {
+        List<String> inProgressStatuses = List.of(
+            OrderStatus.PENDING.name(), OrderStatus.CONFIRMED.name(), OrderStatus.PREPARING.name()
+        );
+        return queryFactory
+            .selectOne()
+            .from(orderJpaEntity)
+            .where(
+                orderJpaEntity.memberId.eq(memberId.value()),
+                orderJpaEntity.orderStatus.in(inProgressStatuses)
+            )
+            .fetchFirst() != null;
     }
 
     @Override

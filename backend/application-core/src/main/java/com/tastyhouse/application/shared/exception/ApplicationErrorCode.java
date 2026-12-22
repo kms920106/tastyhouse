@@ -23,6 +23,7 @@ public enum ApplicationErrorCode implements ApplicationErrorCodeSpec {
     PG_PROVIDER_UNSUPPORTED(400, "PG_PROVIDER_UNSUPPORTED", "지원하지 않는 PG사입니다."),
 
     MEMBER_NOT_FOUND(404, "MEMBER_NOT_FOUND", "회원을 찾을 수 없습니다."),
+    WITHDRAWAL_ORDER_IN_PROGRESS(409, "WITHDRAWAL_ORDER_IN_PROGRESS", "진행 중인 주문이 있어 탈퇴할 수 없습니다. 주문이 완료되거나 취소된 뒤 다시 시도하세요."),
     MEMBER_COUPON_NOT_FOUND(404, "MEMBER_COUPON_NOT_FOUND", "회원 쿠폰을 찾을 수 없습니다."),
 
     POINT_NOT_FOUND(404, "POINT_NOT_FOUND", "포인트 정보를 찾을 수 없습니다."),

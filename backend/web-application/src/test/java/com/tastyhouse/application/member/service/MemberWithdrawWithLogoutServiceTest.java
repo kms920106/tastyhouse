@@ -54,4 +54,15 @@ class MemberWithdrawWithLogoutServiceTest {
             .isInstanceOf(ApplicationException.class);
         verify(memberAuthService, never()).invalidateSession(anyString());
     }
+
+    @Test
+    @DisplayName("진행 중 주문으로 탈퇴가 거절되면 세션을 무효화하지 않아 고객이 주문을 처리한 뒤 다시 탈퇴할 수 있다")
+    void doesNotInvalidateSessionWhenOrderInProgress() {
+        doThrow(new ApplicationException(ApplicationErrorCode.WITHDRAWAL_ORDER_IN_PROGRESS))
+            .when(memberWithdrawUseCase).withdraw(command);
+
+        assertThatThrownBy(() -> service.withdrawMember(command, BEARER))
+            .isInstanceOf(ApplicationException.class);
+        verify(memberAuthService, never()).invalidateSession(anyString());
+    }
 }

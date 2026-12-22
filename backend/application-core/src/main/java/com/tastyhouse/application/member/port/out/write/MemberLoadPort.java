@@ -12,6 +12,8 @@ public interface MemberLoadPort {
 
     Optional<Member> findById(MemberId memberId);
 
+    Optional<Member> findByIdForUpdate(MemberId memberId);
+
     Optional<Member> findByUsername(String username);
 
     boolean existsByUsername(String username);
