@@ -50,9 +50,12 @@ public final class IntegrationFixtures {
         "SHOP_STORE_PRICE_VERIFICATION_ITEM",
         "SHOP_STORE_PRICE_VERIFICATION",
         "PRODUCT_OPTION",
+        "PRODUCT_OPTION_GROUP_MERGE_HISTORY",
         "PRODUCT_OPTION_GROUP_LINK",
         "PRODUCT_OPTION_GROUP",
         "PRODUCT_PRICE",
+        "PRODUCT_SHOP_LINK",
+        "PRODUCT_CATEGORY",
         "PRODUCT",
         "SHOP_NOTICE_IMAGE",
         "SHOP_NOTICE",
@@ -395,6 +398,24 @@ public final class IntegrationFixtures {
             "INSERT INTO PRODUCT (shop_id, name, original_price, is_sold_out, is_visible, is_rating_excluded, is_deleted, "
                 + "single_serving, sort, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             shopId, name, originalPrice, 0, 1, 0, 0, 0, 1, now, now
+        );
+    }
+
+    public long insertProductCategory(long shopId, String name) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PRODUCT_CATEGORY (shop_id, name, sort, is_visible, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?)",
+            shopId, name, 0, 1, now, now
+        );
+    }
+
+    public long insertProductShopLink(long productId, long shopId, long productCategoryId) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PRODUCT_SHOP_LINK (product_id, shop_id, product_category_id, sort, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?)",
+            productId, shopId, productCategoryId, 0, now, now
         );
     }
 

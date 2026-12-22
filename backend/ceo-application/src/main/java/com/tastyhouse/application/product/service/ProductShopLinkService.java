@@ -48,7 +48,7 @@ class ProductShopLinkService {
         List<ProductShopLinkSpec> specs,
         Set<Long> ownedShopIds
     ) {
-        Product product = loadProduct(productId);
+        Product product = loadOwnedProduct(productId, ownedShopIds);
 
         if (specs == null || specs.isEmpty()) {
             throw new ApplicationException(CeoErrorCode.PRODUCT_SHOP_LINK_LAST_CANNOT_UNLINK);
@@ -89,8 +89,13 @@ class ProductShopLinkService {
         }
     }
 
-    public void linkToShop(ProductId productId, ShopId targetShopId, Long productCategoryId) {
-        loadProduct(productId);
+    public void linkToShop(
+        ProductId productId,
+        ShopId targetShopId,
+        Long productCategoryId,
+        Set<Long> ownedShopIds
+    ) {
+        loadOwnedProduct(productId, ownedShopIds);
         validateCategory(targetShopId, productCategoryId);
 
         if (productShopLinkLoadPort.existsByProductIdAndShopId(productId, targetShopId)) {
@@ -144,6 +149,14 @@ class ProductShopLinkService {
         return productLoadPort.findActiveById(productId)
             .filter(found -> !found.isDeleted())
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
+    }
+
+    private Product loadOwnedProduct(ProductId productId, Set<Long> ownedShopIds) {
+        Product product = loadProduct(productId);
+        if (ownedShopIds == null || !ownedShopIds.contains(product.getShopId().value())) {
+            throw new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND);
+        }
+        return product;
     }
 
     private Map<Long, ProductShopLinkSpec> toDistinctSpecsByShopId(List<ProductShopLinkSpec> specs) {

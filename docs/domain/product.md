@@ -475,6 +475,7 @@
 - **옵션그룹은 원본 소유 가게가 계속 소유하며 연결된 가게는 읽기만 한다.**
 - 연결마다 `productCategoryId`가 필수인 이유는 **가게마다 메뉴그룹이 다르기 때문**이다 — 원본 가게의 메뉴그룹을 그대로 쓸 수 없으므로 연결할 때마다 그 가게의 그룹을 고른다.
 - "링크 1개 이상 유지" 규칙은 목록 전체를 봐야 판정된다.
+- **연결·교체는 메뉴의 원본 가게(`PRODUCT.shop_id`)가 요청 점주 소유일 때만 가능하다.** 아니면 메뉴가 없는 것처럼 404 `PRODUCT_NOT_FOUND`로 응답한다 — 다른 점주의 메뉴를 자기 가게 메뉴판에 붙이거나(도용), 남의 메뉴 연결 목록을 교체해 다른 가게 메뉴판에서 메뉴를 빼는 일을 막기 위해서다. 검사 순서는 대상·문맥 가게 소유(403 `SHOP_ACCESS_DENIED`) → 메뉴 소유(404) → 메뉴그룹·중복 확인이다. 대상: `backend/ceo-application/src/main/java/com/tastyhouse/application/product/service/ProductShopLinkService.java` → `loadOwnedProduct`(`linkToShop`·`replaceLinks`가 호출). 연결 해제(`DELETE …/{id}/shops/{targetShopId}`)는 대상 가게 소유만 확인하며 피해가 점주 자기 메뉴판에 그친다.
 
 ### 고객 의견(피드백) 집계 정책
 

@@ -15,6 +15,7 @@ import com.tastyhouse.domain.product.model.ProductShopLinkSpec;
 import com.tastyhouse.domain.product.vo.ProductCategoryId;
 import com.tastyhouse.domain.product.vo.ProductId;
 import com.tastyhouse.domain.shop.vo.ShopId;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.CeoErrorCode;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.testsupport.product.service.FakeProductShopLinkPersistence;
@@ -35,6 +36,7 @@ class ProductShopLinkServiceTest {
     private static final Long OTHER_CATEGORY = 200L;
     private static final Long FOREIGN_CATEGORY = 900L;
     private static final Set<Long> OWNED = Set.of(OWNER_SHOP.value(), OTHER_OWNED_SHOP.value());
+    private static final Set<Long> FOREIGN_OWNED = Set.of(FOREIGN_SHOP.value());
 
     private FakeShopLinkProductPersistence productPersistence;
     private FakeProductShopLinkPersistence linkPersistence;
@@ -166,6 +168,23 @@ class ProductShopLinkServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", CeoErrorCode.PRODUCT_LAST_VISIBLE_CANNOT_HIDE);
         }
+
+        @Test
+        @DisplayName("남의 메뉴면 메뉴가 없는 것처럼 404로 거절하고 기존 연결을 건드리지 않는다")
+        void foreignProduct_notFoundAndLinksKept() {
+            linkPersistence.given(PRODUCT_ID, OWNER_SHOP, ProductCategoryId.of(OWNER_CATEGORY), 0);
+            linkPersistence.given(PRODUCT_ID, OTHER_OWNED_SHOP, ProductCategoryId.of(OTHER_CATEGORY), 0);
+
+            assertThatThrownBy(() -> service.replaceLinks(
+                PRODUCT_ID, List.of(spec(FOREIGN_SHOP, FOREIGN_CATEGORY)), FOREIGN_OWNED
+            ))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ApplicationErrorCode.PRODUCT_NOT_FOUND);
+
+            assertThat(linkPersistence.findAllByProductId(PRODUCT_ID))
+                .extracting(link -> link.getShopId().value())
+                .containsExactlyInAnyOrder(OWNER_SHOP.value(), OTHER_OWNED_SHOP.value());
+        }
     }
 
     @Nested
@@ -177,7 +196,7 @@ class ProductShopLinkServiceTest {
         void alreadyLinked_rejected() {
             linkPersistence.given(PRODUCT_ID, OTHER_OWNED_SHOP, ProductCategoryId.of(OTHER_CATEGORY), 0);
 
-            assertThatThrownBy(() -> service.linkToShop(PRODUCT_ID, OTHER_OWNED_SHOP, OTHER_CATEGORY))
+            assertThatThrownBy(() -> service.linkToShop(PRODUCT_ID, OTHER_OWNED_SHOP, OTHER_CATEGORY, OWNED))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", CeoErrorCode.PRODUCT_SHOP_LINK_ALREADY_LINKED);
         }
@@ -187,11 +206,21 @@ class ProductShopLinkServiceTest {
         void appendsToEndOfTargetShop() {
             linkPersistence.given(ProductId.of(2L), OTHER_OWNED_SHOP, ProductCategoryId.of(OTHER_CATEGORY), 3);
 
-            service.linkToShop(PRODUCT_ID, OTHER_OWNED_SHOP, OTHER_CATEGORY);
+            service.linkToShop(PRODUCT_ID, OTHER_OWNED_SHOP, OTHER_CATEGORY, OWNED);
 
             ProductShopLink created =
                 linkPersistence.findByProductIdAndShopId(PRODUCT_ID, OTHER_OWNED_SHOP).orElseThrow();
             assertThat(created.getSort()).isEqualTo(4);
+        }
+
+        @Test
+        @DisplayName("남의 메뉴를 자기 가게에 연결하면 메뉴가 없는 것처럼 404로 거절하고 저장하지 않는다")
+        void foreignProduct_notFoundAndNotSaved() {
+            assertThatThrownBy(() -> service.linkToShop(PRODUCT_ID, FOREIGN_SHOP, FOREIGN_CATEGORY, FOREIGN_OWNED))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ApplicationErrorCode.PRODUCT_NOT_FOUND);
+
+            assertThat(linkPersistence.findAllByProductId(PRODUCT_ID)).isEmpty();
         }
 
         @Test
