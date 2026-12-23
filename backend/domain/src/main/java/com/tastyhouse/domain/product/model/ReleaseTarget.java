@@ -19,4 +19,18 @@ public enum ReleaseTarget {
                 DomainErrorCode.PRODUCT_RELEASE_TARGET_UNKNOWN.getDefaultMessage() + ": " + code);
         }
     }
+
+    public boolean releasesSoldOut() {
+        return switch (this) {
+            case SOLD_OUT, ALL -> true;
+            case HIDDEN -> false;
+        };
+    }
+
+    public boolean releasesHidden() {
+        return switch (this) {
+            case HIDDEN, ALL -> true;
+            case SOLD_OUT -> false;
+        };
+    }
 }

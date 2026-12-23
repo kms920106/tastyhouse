@@ -150,7 +150,7 @@ public class PaymentConfirmationService {
             return new PgReconcileResult(payment.getPaymentId(), PgReconcileOutcome.ALREADY_COMPLETED);
         }
 
-        if (isNotAwaitingPgApproval(payment.getPaymentStatus())) {
+        if (!payment.getPaymentStatus().isAwaitingPgApproval()) {
             throw new ApplicationException(ApplicationErrorCode.PAYMENT_NOT_PENDING_APPROVAL);
         }
 
@@ -180,7 +180,7 @@ public class PaymentConfirmationService {
             return new PgReconcileResult(payment.getPaymentId(), PgReconcileOutcome.ALREADY_COMPLETED);
         }
 
-        if (isNotAwaitingPgApproval(payment.getPaymentStatus())) {
+        if (!payment.getPaymentStatus().isAwaitingPgApproval()) {
             throw new ApplicationException(ApplicationErrorCode.PAYMENT_NOT_PENDING_APPROVAL);
         }
 
@@ -340,10 +340,6 @@ public class PaymentConfirmationService {
             false,
             savedPayment.getApprovedAt()
         ));
-    }
-
-    private boolean isNotAwaitingPgApproval(PaymentStatus paymentStatus) {
-        return paymentStatus != PaymentStatus.PENDING && paymentStatus != PaymentStatus.FAILED;
     }
 
     private void recordTossDetail(PaymentId paymentId, TossPaymentDetail detail) {

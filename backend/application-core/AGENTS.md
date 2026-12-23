@@ -243,7 +243,7 @@ class BugReportRegistrationService { ... }
 | `*Result`의 enum 라벨(`{field}Description`/`{field}DisplayName`) | **QueryService가 채운다** — DAO는 `Expressions.nullExpression(String.class)`로 자리만 두고, QueryService가 `XxxEnum.valueOf(result.status()).getDescription()`을 Result wither(`withDescriptions(...)` 등)에 넘긴다. 참고: ceo-application `shop/service/ShopChangeHistoryListQueryService` → `shop/port/out/ShopChangeHistoryResult#withDescriptions`, ceo-application `ceo/service/CeoLoginHistoryListQueryService` → `ceo/port/out/CeoLoginHistoryResult` |
 | DAO가 enum 상수와 비교 | `.eq(status)` — 비교값을 **포트 인자**로 받고, application(QueryService)이 도메인 enum의 `name()`으로 넘긴다(아래 "enum 비교값 전달 규칙") |
 
-**enum 비교값 전달 규칙** — **조회 DAO는 enum 어휘를 전혀 모른다.** 비교할 값은 application이 도메인 enum의 `name()`으로 만들어 포트 인자로 넘긴다. `port.out`에 도메인 enum을 복제한 문자열 상수 클래스(`XxxCodes`)를 두지 않는다 — 복제본은 도메인 enum과 두 벌이 돼 일치 검사가 따로 필요하고, DAO가 쓰지 않는 상수마다 미사용 경고가 나 억제 어노테이션이 붙으며(`backend/docs/conventions/code-style.md`의 `@SuppressWarnings` 지양 규칙), "판매 완료 주문만 센다"·"탈퇴 회원 제외" 같은 **도메인 정책이 persistence에 박힌다.** 경위는 [결정 0029](../AGENTS.md#decision-0029).
+**enum 비교값 전달 규칙** — **조회 DAO는 enum 어휘를 전혀 모른다.** 비교할 값은 application이 도메인 enum의 `name()`으로 만들어 포트 인자로 넘긴다. `port.out`에 도메인 enum을 복제한 문자열 상수 클래스(`XxxCodes`)를 두지 않는다 — 복제본은 도메인 enum과 두 벌이 돼 일치 검사가 따로 필요하고, DAO가 쓰지 않는 상수마다 미사용 경고가 나 억제 어노테이션이 붙으며(`backend/docs/conventions/code-style.md`의 `@SuppressWarnings` 지양 규칙), "판매 완료 주문만 센다"·"탈퇴 회원 제외" 같은 **도메인 정책이 persistence에 박힌다.** 경위는 [결정 0029](../AGENTS.md#decision-0029). 상수 둘 이상의 집합("진행 중"·"열림" 등)은 서비스·쓰기 어댑터가 직접 나열하지 않고 도메인 enum의 `xxxStatuses()`·`isXxx()`로 받는다 — `backend/docs/conventions/domain-model.md`의 "도메인 상태 집합 소유 규칙" 절.
 
 | 형태 | 언제 | 예 |
 |---|---|---|

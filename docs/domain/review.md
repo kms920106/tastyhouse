@@ -92,6 +92,12 @@
 
 사진·태그·좋아요는 노출 상태를 갖지 않는다. 이들은 만들어지거나 없어지기만 하며 중간 상태가 없다. 리뷰가 삭제되면 딸린 사진과 태그도 함께 없어진다.
 
+### 블라인드 요청 종결
+
+블라인드(게시 중단) 요청은 대기·게시중단·반려·취소·재노출·삭제 상태를 갖는다. 이 가운데 **"종결된 블라인드 요청"은 게시중단·반려·재노출·삭제(`APPROVED`·`REJECTED`·`EXPIRED`·`DELETED`)다.** 관리자 처리나 기간 만료로 결론이 난 요청이다. 점주는 한 리뷰에 블라인드를 한 번만 쓸 수 있으므로, 같은 리뷰에 종결된 요청이 있으면 새 요청을 거절한다(`REVIEW_BLIND_REQUEST_ALREADY_USED`, `ReviewBlindRequestService`). 취소는 점주가 거둬들인 것이라 사용한 것으로 보지 않는다.
+
+- 정의 위치: `backend/domain/src/main/java/com/tastyhouse/domain/review/model/ReviewBlindStatus.java` → `terminatedStatuses`·`isTerminated` 한 곳뿐이다. 쓰기 어댑터(`ReviewBlindRequestPersistenceAdapter#existsTerminatedByReviewId`)와 단위 테스트용 Fake(`FakeReviewBlindRequestPersistence`)가 모두 이 집합을 쓰므로, 상태를 추가해도 운영 판정과 테스트가 갈라지지 않는다.
+
 ## 비즈니스 규칙
 
 | 규칙 | 위반 시 사용자에게 일어나는 일 |

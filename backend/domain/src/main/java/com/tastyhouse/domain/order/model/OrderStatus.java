@@ -13,6 +13,8 @@ public enum OrderStatus {
     COMPLETED,
     CANCELLED;
 
+    private static final Set<OrderStatus> IN_PROGRESS = Set.of(PENDING, CONFIRMED, PREPARING);
+
     public static OrderStatus from(String code) {
         try {
             return valueOf(code);
@@ -20,6 +22,14 @@ public enum OrderStatus {
             throw new DomainException(DomainErrorCode.ORDER_STATUS_UNKNOWN,
                 DomainErrorCode.ORDER_STATUS_UNKNOWN.getDefaultMessage() + ": " + code);
         }
+    }
+
+    public static Set<OrderStatus> inProgressStatuses() {
+        return IN_PROGRESS;
+    }
+
+    public boolean isInProgress() {
+        return IN_PROGRESS.contains(this);
     }
 
     public boolean allowsRefundRequest() {

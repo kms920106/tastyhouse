@@ -74,7 +74,7 @@ reference 구현: jpa `shop/persistence/ShopMapper`(nullable FK 3개를 포함�
 | application이 다시 enum이 필요할 때 | `DayType.valueOf(...)`처럼 **서비스가 승격**한다 |
 | ArchUnit | `apiModuleShouldBeDomainModelFree`가 carve-out 없이 `com.tastyhouse.domain..` 전면 금지 |
 | 읽기 계약 입력(`*SearchCondition`·`{Ctx}QueryPort` 파라미터)의 enum | **`String`**. QueryService가 조건을 만들 때 `XxxType.from(s).name()`으로 검증·강등하고, ID는 `XxxId.of(id).value()`로 검증 후 `Long`을 넘긴다. 읽기 계약은 domain-free(`readContractsShouldBeFrameworkFree`)이고, `port.out.write`(도메인 타입 `XxxLoadPort`·`XxxSavePort`)만 그 대상에서 빠져 `writePortsShouldOnlyDependOnDomainAndPortOut`(`java..`·`com.tastyhouse.domain..`·`application..port.out..`만 허용)이 따로 지킨다 |
-| DAO가 enum 상수와 비교할 때 | `.eq(status)` — **비교값을 포트 인자로 받는다.** application(QueryService 등 포트 호출부)이 도메인 enum의 `name()`으로 넘기고(예: `MemberQueryPort#existsByPhoneNumberAndStatusNot(phoneNumber, MemberStatus.DELETED.name())`), 쿼리 모양이 바뀌는 분기는 스펙 record(`ReviewSortSpec`·`ShopReviewTabFilter`·`ProductExposureWindow`), 요청과 무관한 고정값은 정책 record(`ShopDeliveryTipRangePolicy`)로 넘긴다. 조회 DAO에 enum 리터럴·복제 상수를 두지 않는다(쓰기 어댑터 `XxxPersistenceAdapter`만 도메인 enum을 인자로 받아 `name()`으로 푼다). `port.out`에 도메인 enum 복제 문자열 상수(`XxxCodes` 같은)를 두지 않는다 — 도메인 enum과 두 벌이 되고 미사용 상수 경고를 `@SuppressWarnings`로 억제해야 하며(아래 [`@SuppressWarnings` 지양 규칙](code-style.md#suppresswarnings-지양-규칙)), 판매 완료·탈퇴 제외 같은 도메인 정책을 persistence에 박게 된다. `EnumCodeConstantsTest#portOutShouldNotMirrorDomainEnums`가 이를 막는다(허용 `PgProviderCode`). 상세 `application-core/AGENTS.md` "enum 비교값 전달 규칙" |
+| DAO가 enum 상수와 비교할 때 | `.eq(status)` — **비교값을 포트 인자로 받는다.** application(QueryService 등 포트 호출부)이 도메인 enum의 `name()`으로 넘기고(예: `MemberQueryPort#existsByPhoneNumberAndStatusNot(phoneNumber, MemberStatus.DELETED.name())`), 쿼리 모양이 바뀌는 분기는 스펙 record(`ReviewSortSpec`·`ShopReviewTabFilter`·`ProductExposureWindow`), 요청과 무관한 고정값은 정책 record(`ShopDeliveryTipRangePolicy`)로 넘긴다. 조회 DAO에 enum 리터럴·복제 상수를 두지 않는다(쓰기 어댑터 `XxxPersistenceAdapter`만 도메인 enum을 인자로 받아 `name()`으로 푼다). 상수 둘 이상의 집합은 쓰기 어댑터도 직접 나열하지 않고 enum 메서드로 받는다 — [도메인 상태 집합 소유 규칙](#도메인-상태-집합-소유-규칙-상수-둘-이상의-의미-묶음은-도메인-enum이-소유한다). `port.out`에 도메인 enum 복제 문자열 상수(`XxxCodes` 같은)를 두지 않는다 — 도메인 enum과 두 벌이 되고 미사용 상수 경고를 `@SuppressWarnings`로 억제해야 하며(아래 [`@SuppressWarnings` 지양 규칙](code-style.md#suppresswarnings-지양-규칙)), 판매 완료·탈퇴 제외 같은 도메인 정책을 persistence에 박게 된다. `EnumCodeConstantsTest#portOutShouldNotMirrorDomainEnums`가 이를 막는다(허용 `PgProviderCode`). 상세 `application-core/AGENTS.md` "enum 비교값 전달 규칙" |
 
 **함정 — Object 타입 API는 enum→String 전환을 조용히 삼킵니다**: `Map<OrderMethod, ...>.get(dto.orderMethod())`는 `Map.get(Object)`라 필드가 `String`이어도 컴파일되지만 항상 `null`을 돌려줍니다(web `ShopOrderMethodQueryService`의 주문 방식 조회에서 실제 발견). `Map.get`/`containsKey`·`equals`·`Collection.contains`·AssertJ `isEqualTo`가 전부 같은 부류이므로, Result의 문자열을 도메인 enum과 비교·조회할 때는 **먼저 `valueOf`로 승격**합니다. 상세는 `application-core/AGENTS.md`.
 
@@ -108,6 +108,41 @@ public enum BannerType {
 - **Swagger**: String 파라미터는 자동 enum 스키마가 생성되지 않으므로 후보값을 수동 명시합니다 — Request 필드는 `@Schema(allowableValues = {...})`, `@RequestParam`은 `@Parameter(schema = @Schema(allowableValues = {...}))`. 필수 enum 필드의 `@NotNull`은 String 전환 시 `@NotBlank`로 바꿉니다.
 
 reference 구현: `banner` 도메인 — `BannerType.from(String)`, admin 배너 서비스(`String` 수신 후 승격 담당), `BannerApiController`/`BannerCreateRequest`/`BannerUpdateRequest`(`String type` + `allowableValues`). 변환 실패 `DomainException` 선례: `rank` 도메인의 `DomainErrorCode.RANK_TYPE_UNKNOWN`.
+
+## 도메인 상태 집합 소유 규칙 (상수 둘 이상의 의미 묶음은 도메인 enum이 소유한다)
+
+**도메인 enum 상수 둘 이상을 묶어 이름 붙일 수 있는 의미("진행 중"·"종결"·"미결" 등)를 만드는 코드는 그 enum 안에만 둡니다.** 상수 하나와의 비교(`status == PENDING`)는 대상이 아닙니다.
+
+왜: 집합이 enum 밖(어댑터·서비스·테스트 Fake)에 있으면, enum에 상수를 추가할 때 상태 전이 규칙은 같은 파일이라 함께 고치지만 밖의 목록은 아무도 열어 보지 않습니다. 목록 리터럴은 상수가 늘어도 컴파일 에러를 내지 않으므로, 예컨대 `OrderStatus`에 배달 중 상태가 추가되면 탈퇴 차단 판정(`existsInProgressByMemberId`)이 그 상태를 모른 채 탈퇴를 통과시킵니다.
+
+| 위치 | 할 일 | 하지 않을 일 |
+|---|---|---|
+| 도메인 enum | 집합을 한 번만 정의합니다. 쿼리용 `static Set<X> xxxStatuses()`와 판정용 `boolean isXxx()`를 그 하나에서 파생합니다(`isXxx()` = `xxxStatuses().contains(this)`) | 같은 집합을 `\|\|` 체인과 `Set.of`로 두 벌 정의 |
+| 도메인 모델(애그리거트) | enum 메서드 호출 | 이미 이름 붙은 집합을 상수로 다시 나열 |
+| application 서비스 | enum 메서드 호출. 읽기 포트에 넘길 때만 `name()` 목록으로 바꿉니다 | `private static final List<X> OPEN_STATUSES = List.of(...)` |
+| 쓰기 어댑터 | `X.xxxStatuses().stream().map(X::name).toList()`로 받아 `in(...)`에 넣습니다. 엔티티 컬럼이 `String`이므로 `name()` 변환만 어댑터 몫입니다 | 상수를 직접 나열 |
+| 조회 DAO | 포트 인자(`Collection<String>`)로 받습니다([도메인 enum 경계 규칙](#도메인-enum-경계-규칙)) | enum 참조 |
+
+**허용하는 것**
+
+- 모든 상수를 다루는 exhaustive `switch`. 상수가 추가되면 컴파일 에러가 나므로 낡지 않습니다. 다만 결과가 이름 붙일 수 있는 의미라면 enum 메서드로 옮기는 것을 우선합니다(예: `ReleaseTarget#releasesSoldOut`).
+- `application..port.out`의 외부 연동용 enum(`PgConfirmFailure`·`PgCancelFailure` 등). 도메인 enum이 아니므로 대상이 아닙니다.
+- 에러 카탈로그 `DomainErrorCode`(`domain.exception`). 상태가 아니라 에러코드 목록입니다.
+
+**domain 모듈 안의 판정 기준** (가드 테스트는 domain 밖만 검사하므로 아래는 문서 규칙으로 지킵니다)
+
+- enum에 **이미 이름 붙은 집합 메서드가 있으면** domain 안에서도 그 메서드를 씁니다(예: `Payment#complete` → `PaymentStatus#isAwaitingPgApproval`, `ShopDeliveryAreaAdjustmentRequest#reject` → `DeliveryAreaAdjustmentStatus#isOpen`).
+- 이름 붙은 집합이 없는 다음 코드는 대상이 아닙니다. 해당 상태 전이를 소유한 애그리거트·계산기 안에만 있어 밖으로 새지 않기 때문입니다.
+  - 애그리거트 상태 전이 전제조건: `BugReport#startProgress`·`resolve`·`reject`·`hold`, `Member#isLoginAllowed`
+  - 계산기 내부 분기: `ScheduledOrderPolicy`, `ShopDeliveryTipCalculator`
+- 같은 집합이 두 번째 위치에서 필요해지면 그때 enum 메서드로 올립니다.
+- 반환 타입은 `Set<X>`를 권장합니다. 강제는 아니며, 선례 `PaymentMethod#onSiteMethods()`의 `List`는 그대로 둡니다. 포트 시그니처가 `List<X>`면 호출부가 `List.copyOf(X.openStatuses())`로 넘깁니다.
+- **명명**: 집합 메서드는 복수형 의미 이름(`inProgressStatuses`·`terminatedStatuses`·`openStatuses`), 판정 메서드는 `is` + 같은 의미(`isInProgress`·`isTerminated`·`isOpen`)로 짝을 맞춥니다.
+- **의미 설명**: java 파일에는 주석을 쓰지 않습니다. "왜 이 상수들이 진행 중인가"는 `docs/domain/{도메인}.md`에 적습니다.
+
+reference 구현: `backend/domain/src/main/java/com/tastyhouse/domain/reservation/model/ReservationStatus.java` → `blockingStatuses`·`isBlocking`, `backend/domain/src/main/java/com/tastyhouse/domain/payment/model/PaymentMethod.java` → `onSiteMethods`·`isOnSite`, `backend/domain/src/main/java/com/tastyhouse/domain/order/model/OrderStatus.java` → `inProgressStatuses`·`isInProgress`(쓰기 어댑터 `OrderPersistenceAdapter#existsInProgressByMemberId`가 소비).
+
+**가드**: `backend/domain/src/test/java/com/tastyhouse/domain/architecture/DomainEnumSetOwnershipConventionTest.java` → `domainEnumSetsAreOwnedByEnums`. domain 밖 `src/main`·`src/testFixtures` 소스에서 ① `List.of`·`Set.of`·`EnumSet.of`·`Arrays.asList` 인자 안의 같은 도메인 enum 상수 2개 이상, ② 한 식 안에서 같은 도메인 enum 상수와의 `==`/`!=` 비교 2개 이상이 `||`/`&&`로 묶인 것을 실패시킵니다. 문자열 검사라 변수를 거친 비교(`var a = X.A; ... s == a`)와 QueryDSL varargs `in(X.A.name(), X.B.name())`는 잡지 못하므로 위 규칙으로 덮습니다. 가드 상세는 `backend/domain/AGENTS.md`의 봉인·가드 목록, 경위는 [결정 0114](../../AGENTS.md#decision-0114).
 
 ## 도메인 컨텍스트 경계 규칙 (ArchUnit 강제 — 봉인 목록 방식)
 

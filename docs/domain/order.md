@@ -250,6 +250,13 @@
 
 **취소가 준비 중부터 막히는 것**이 운영상 가장 중요한 지점이다. 조리가 시작되면 재료가 이미 쓰였으므로 손님이 임의로 취소할 수 없고, 결제 취소도 이 상태에서는 거절된다. 그래서 관리자가 주문을 "준비 중"으로 넘기는 시점은 곧 **취소 마감 시점**이다.
 
+### 진행 중 주문
+
+**"진행 중 주문"은 접수·주문 확인·준비 중(`PENDING`·`CONFIRMED`·`PREPARING`)이다.** 완료와 취소는 마지막 상태라 더 처리할 일이 없지만, 이 세 상태의 주문은 아직 결제 승인·조리·환불이 남아 있을 수 있다. 그래서 진행 중 주문이 하나라도 있는 회원은 탈퇴할 수 없다(웹 탈퇴·관리자 강제 탈퇴 모두 `WITHDRAWAL_ORDER_IN_PROGRESS`, `member.md`의 [결정 0112](member.md#decision-0112)). 탈퇴가 통과하면 결제·환불 대상 회원이 사라지기 때문이다.
+
+- 정의 위치: `backend/domain/src/main/java/com/tastyhouse/domain/order/model/OrderStatus.java` → `inProgressStatuses`·`isInProgress` 한 곳뿐이다. 탈퇴 판정 쿼리(`backend/infrastructure/jpa/src/main/java/com/tastyhouse/infrastructure/jpa/order/persistence/OrderPersistenceAdapter.java` → `existsInProgressByMemberId`)는 이 집합을 받아 쓴다.
+- 주문 상태를 새로 추가하면 그 상태가 진행 중인지 이 집합에서 먼저 정한다. 집합을 어댑터·서비스에 따로 나열하지 않는 규칙은 `backend/docs/conventions/domain-model.md`의 "도메인 상태 집합 소유 규칙" 절이다.
+
 ## 비즈니스 규칙
 
 | 규칙 | 위반하면 사용자에게 무슨 일이 생기는가 |

@@ -113,9 +113,7 @@ public class ShopDeliveryAreaAdjustmentRequest {
     }
 
     public void reject(String reason) {
-        if (this.status == DeliveryAreaAdjustmentStatus.COMPLETED
-            || this.status == DeliveryAreaAdjustmentStatus.REJECTED
-            || this.status == DeliveryAreaAdjustmentStatus.CANCELED) {
+        if (!this.status.isOpen()) {
             throw new DomainException(DomainErrorCode.SHOP_DELIVERY_AREA_ADJUSTMENT_REQUEST_ALREADY_CLOSED);
         }
         this.status = DeliveryAreaAdjustmentStatus.REJECTED;

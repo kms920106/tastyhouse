@@ -300,6 +300,14 @@
 
 승인 대기가 아닌 요청을 다시 승인하거나 반려하려 하면 거부된다. 이미 결론이 난 요청을 뒤늦게 뒤집을 수 없다는 뜻이다.
 
+### 배달 권역 조정 요청이 열림
+
+배달 권역 조정 요청은 대기·처리 중·완료·반려·취소 상태를 갖는다. **"열린 요청"은 대기·처리 중(`PENDING`·`IN_PROGRESS`)이다.** 관리자가 아직 결론을 내지 않은 요청이다.
+
+- 열린 요청이 있는 가게는 새 조정 요청을 낼 수 없다(`SHOP_DELIVERY_AREA_ADJUSTMENT_REQUEST_ALREADY_PENDING`). 같은 권역에 대한 처리가 겹치지 않게 하기 위해서다.
+- 열려 있지 않은(완료·반려·취소) 요청은 반려할 수 없다(`SHOP_DELIVERY_AREA_ADJUSTMENT_REQUEST_ALREADY_CLOSED`, `ShopDeliveryAreaAdjustmentRequest#reject`).
+- 정의 위치: `backend/domain/src/main/java/com/tastyhouse/domain/shop/model/DeliveryAreaAdjustmentStatus.java` → `openStatuses`·`isOpen` 한 곳뿐이다. 신청 서비스와 반려 판정이 같은 정의의 앞면·뒷면을 쓴다.
+
 ## 비즈니스 규칙
 
 ### 개수 제한

@@ -1,7 +1,5 @@
 package com.tastyhouse.application.order.service;
 
-import java.util.List;
-
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,7 +26,7 @@ class OrderListQueryService implements OrderListQueryUseCase {
     @Override
     public PageResult<OrderListItemResult> getOrderList(Long memberId, int page, int size) {
         OrderListPaymentFilter paymentFilter = OrderListPaymentFilter.of(
-            List.of(PaymentStatus.COMPLETED.name(), PaymentStatus.CANCELLED.name()),
+            PaymentStatus.settledStatuses().stream().map(PaymentStatus::name).toList(),
             PaymentStatus.PENDING.name(),
             PaymentMethod.onSiteMethods().stream().map(PaymentMethod::name).toList()
         );

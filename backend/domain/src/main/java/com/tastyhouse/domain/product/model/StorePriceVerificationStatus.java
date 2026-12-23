@@ -1,5 +1,7 @@
 package com.tastyhouse.domain.product.model;
 
+import java.util.Set;
+
 import com.tastyhouse.domain.exception.DomainErrorCode;
 import com.tastyhouse.domain.exception.DomainException;
 
@@ -10,6 +12,8 @@ public enum StorePriceVerificationStatus {
     APPROVED("승인"),
     REJECTED("반려"),
     CANCELED("취소");
+
+    private static final Set<StorePriceVerificationStatus> OPEN = Set.of(PENDING, IN_PROGRESS);
 
     private final String description;
 
@@ -26,8 +30,12 @@ public enum StorePriceVerificationStatus {
         }
     }
 
+    public static Set<StorePriceVerificationStatus> openStatuses() {
+        return OPEN;
+    }
+
     public boolean isOpen() {
-        return this == PENDING || this == IN_PROGRESS;
+        return OPEN.contains(this);
     }
 
     public String getDescription() {

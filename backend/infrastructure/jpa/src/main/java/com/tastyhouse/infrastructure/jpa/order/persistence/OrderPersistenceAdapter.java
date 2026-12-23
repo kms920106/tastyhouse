@@ -77,9 +77,9 @@ class OrderPersistenceAdapter implements OrderLoadPort, OrderSavePort {
 
     @Override
     public boolean existsInProgressByMemberId(MemberId memberId) {
-        List<String> inProgressStatuses = List.of(
-            OrderStatus.PENDING.name(), OrderStatus.CONFIRMED.name(), OrderStatus.PREPARING.name()
-        );
+        List<String> inProgressStatuses = OrderStatus.inProgressStatuses().stream()
+            .map(OrderStatus::name)
+            .toList();
         return queryFactory
             .selectOne()
             .from(orderJpaEntity)

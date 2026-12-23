@@ -16,13 +16,6 @@ import com.tastyhouse.application.review.port.out.write.ReviewBlindRequestSavePo
 
 public class FakeReviewBlindRequestPersistence implements ReviewBlindRequestLoadPort, ReviewBlindRequestSavePort {
 
-    private static final List<ReviewBlindStatus> TERMINATED_STATUSES = List.of(
-        ReviewBlindStatus.APPROVED,
-        ReviewBlindStatus.REJECTED,
-        ReviewBlindStatus.EXPIRED,
-        ReviewBlindStatus.DELETED
-    );
-
     private final Map<Long, ReviewBlindRequest> requests = new HashMap<>();
     private long sequence = 0L;
 
@@ -40,7 +33,7 @@ public class FakeReviewBlindRequestPersistence implements ReviewBlindRequestLoad
     @Override
     public boolean existsTerminatedByReviewId(ReviewId reviewId) {
         return requests.values().stream().anyMatch(request ->
-            request.getReviewId().equals(reviewId) && TERMINATED_STATUSES.contains(request.getStatus()));
+            request.getReviewId().equals(reviewId) && request.getStatus().isTerminated());
     }
 
     @Override

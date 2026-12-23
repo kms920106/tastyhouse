@@ -211,6 +211,23 @@ backend 전체 `*.java`를 소스 파일로 읽어(`build`·`bin`·`.gradle` 제
 - **실패 메시지는 원소를 최대 1,000개까지만 보여 준다**(AssertJ 기본 표시 한도). 위반이 그보다 많아도 목록이 잘린 것일 뿐이다.
 - **모듈 하나만 빌드하면 이 테스트는 돌지 않는다.** import 순서 가드와 같다.
 
+### 도메인 상태 집합 소유 가드 — `DomainEnumSetOwnershipConventionTest`
+
+**대상**: `backend/domain/src/test/java/com/tastyhouse/domain/architecture/DomainEnumSetOwnershipConventionTest.java`
+→ `domainEnumSetsAreOwnedByEnums` · `violatingExpressions` · `factoryViolations` · `comparisonChainViolations` · `collectDomainEnums` · `MINIMUM_SCANNED_FILES`
+짝 설정: `backend/domain/build.gradle` → `tasks.named('test')`의 `importOrderSources` 입력 (이 가드도 domain 밖 소스를 읽으므로 같은 입력이 있어야 다른 모듈만 바뀐 변경에서 `:domain:test`가 UP-TO-DATE로 건너뛰지 않는다)
+
+`backend/domain/src/main`의 `public enum`(에러 카탈로그인 `exception` 패키지 제외)을 도메인 enum으로 수집하고, `backend/domain/src/` 밖의 모든 `src/main`·`src/testFixtures` java 파일을 소스로 읽어 도메인 enum 상수 둘 이상의 집합을 enum 밖에서 만드는 코드를 실패시킨다. 규칙 정본은 `backend/docs/conventions/domain-model.md`의 "도메인 상태 집합 소유 규칙" 절이다.
+
+- **컬렉션 팩토리 인자는 괄호 깊이를 추적해 자른다.** `List.of(X.A.name(), X.B.name())`처럼 인자 안에 괄호가 겹치므로 `\(([^)]*)\)` 같은 단순 정규식은 쓰지 않는다(도입 당시 `OrderPersistenceAdapter`·`ReviewBlindRequestPersistenceAdapter`·`OrderListQueryService`를 놓치는 형태).
+- **비교 체인은 `;`·`{`·`}`로 끊은 한 식 단위로 본다.** 여러 줄에 걸친 `||`/`&&` 체인을 잡기 위해서다. 문자열·문자·텍스트 블록·주석은 먼저 공백으로 지운다.
+- **반증 테스트 6개를 지우지 않는다.** `.name()`이 겹친 `List.of` 위반, 여러 줄 체인 위반, exhaustive `switch` 통과, port.out enum(`PgConfirmFailure`) 체인 통과, 상수 1개 비교 통과, 리터럴·주석 무시가 각각 단정돼 있다. 판정 함수를 고치면 이 테스트가 먼저 깨져야 한다.
+- **봉인 목록이 없다.** 도입 시 위반 10개 파일·14식을 모두 고쳐 0으로 만들었다. 예외가 필요해 보이면 목록을 만들지 말고 enum 메서드로 옮긴다.
+- **`MINIMUM_SCANNED_FILES`(3000) 단정과 도메인 enum 목록 비어 있지 않음 단정을 지우지 않는다.** backend 루트를 잘못 찾아 공허하게 통과하는 것을 막는다.
+- **잡지 못하는 것**: 변수를 거친 비교, static import한 상수만 쓴 비교(`s == PENDING || s == FAILED`), `equals` 체인, `Stream.of`·`EnumSet.range`·`complementOf`, QueryDSL varargs `in(X.A.name(), X.B.name())`, domain 모듈 안의 코드. 문서 규칙으로 덮는다(도입 시 모두 0건).
+- **오탐 가능성**: 비교 체인은 좌변이 무엇인지 보지 않고 enum 이름만 세므로 `a.getStatus() == X.A && b.getStatus() == X.B`처럼 서로 다른 값의 판정도 위반이 된다. enum은 단순 이름으로 매칭하므로 domain 밖에 같은 이름의 enum이 생기면 그 enum도 검사된다. 그런 경우가 생기면 봉인 목록을 두지 말고 판정 함수를 정밀화한다.
+- **모듈 하나만 빌드하면 이 테스트는 돌지 않는다.** import 순서 가드와 같다.
+
 ## 코드 주석에서 이관된 설계 근거
 
 <!-- 분류 B. 모듈 구조와 그 근거. 챕터 03(domain 모듈) 이관분 -->

@@ -1,5 +1,7 @@
 package com.tastyhouse.domain.review.model;
 
+import java.util.Set;
+
 import com.tastyhouse.domain.exception.DomainErrorCode;
 import com.tastyhouse.domain.exception.DomainException;
 
@@ -14,6 +16,8 @@ public enum ReviewBlindStatus {
 
     DELETED("삭제");
 
+    private static final Set<ReviewBlindStatus> TERMINATED = Set.of(APPROVED, REJECTED, EXPIRED, DELETED);
+
     private final String description;
 
     ReviewBlindStatus(String description) {
@@ -27,6 +31,14 @@ public enum ReviewBlindStatus {
             throw new DomainException(DomainErrorCode.REVIEW_BLIND_STATUS_UNKNOWN,
                 DomainErrorCode.REVIEW_BLIND_STATUS_UNKNOWN.getDefaultMessage() + ": " + code);
         }
+    }
+
+    public static Set<ReviewBlindStatus> terminatedStatuses() {
+        return TERMINATED;
+    }
+
+    public boolean isTerminated() {
+        return TERMINATED.contains(this);
     }
 
     public String getDescription() {

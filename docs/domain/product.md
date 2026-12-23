@@ -230,6 +230,22 @@
 
 즉 이 상태는 진행 표시가 아니라 **동시 검수 방지 장치**다.
 
+### 가격 인증 요청이 열림
+
+매장 가격 인증 요청은 대기·검수 중·승인·반려·취소 상태를 갖는다. **"열린 요청"은 대기·검수 중(`PENDING`·`IN_PROGRESS`)이다.** 열린 요청이 있는 가게는 새 가격 인증을 요청할 수 없다(`SHOP_STORE_PRICE_VERIFICATION_IN_PROGRESS`). 정의는 `backend/domain/src/main/java/com/tastyhouse/domain/product/model/StorePriceVerificationStatus.java` → `openStatuses`·`isOpen` 한 곳뿐이다.
+
+### 판매 재개 대상
+
+점주가 메뉴·옵션의 판매를 재개할 때 무엇을 풀지 고른다(`ReleaseTarget`).
+
+| 대상 | 품절 해제 (`releasesSoldOut`) | 숨김 해제 (`releasesHidden`) |
+|---|---|---|
+| 품절만 (`SOLD_OUT`) | 예 | 아니오 |
+| 숨김만 (`HIDDEN`) | 아니오 | 예 |
+| 전체 (`ALL`) | 예 | 예 |
+
+메뉴 서비스(`ProductAvailabilityService`)와 옵션 서비스(`ProductOptionAvailabilityService`)가 같은 판정을 쓰므로, 대상이 추가되면 `ReleaseTarget`의 두 메서드에서 컴파일 에러로 드러난다.
+
 ## 비즈니스 규칙
 
 | 규칙 | 위반하면 사용자에게 무슨 일이 생기는가 |

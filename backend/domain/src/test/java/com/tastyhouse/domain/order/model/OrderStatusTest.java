@@ -21,4 +21,35 @@ class OrderStatusTest {
         assertThat(OrderStatus.CONFIRMED.allowsRefundRequest()).isFalse();
         assertThat(OrderStatus.CANCELLED.allowsRefundRequest()).isFalse();
     }
+
+    @Test
+    @DisplayName("PENDING·CONFIRMED·PREPARING는 진행 중 주문에 속한다")
+    void isInProgress_trueForPendingConfirmedPreparing() {
+        assertThat(OrderStatus.PENDING.isInProgress()).isTrue();
+        assertThat(OrderStatus.CONFIRMED.isInProgress()).isTrue();
+        assertThat(OrderStatus.PREPARING.isInProgress()).isTrue();
+    }
+
+    @Test
+    @DisplayName("COMPLETED·CANCELLED는 진행 중 주문에 속하지 않는다")
+    void isInProgress_falseForCompletedCancelled() {
+        assertThat(OrderStatus.COMPLETED.isInProgress()).isFalse();
+        assertThat(OrderStatus.CANCELLED.isInProgress()).isFalse();
+    }
+
+    @Test
+    @DisplayName("inProgressStatuses는 isInProgress와 동일한 집합을 반환한다")
+    void inProgressStatuses_matchesIsInProgress() {
+        assertThat(OrderStatus.inProgressStatuses())
+            .containsExactlyInAnyOrder(
+                OrderStatus.PENDING,
+                OrderStatus.CONFIRMED,
+                OrderStatus.PREPARING
+            );
+
+        for (OrderStatus status : OrderStatus.values()) {
+            assertThat(OrderStatus.inProgressStatuses().contains(status))
+                .isEqualTo(status.isInProgress());
+        }
+    }
 }

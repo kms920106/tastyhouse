@@ -42,6 +42,10 @@ public enum DayType {
         };
     }
 
+    public boolean isGroup() {
+        return specificDayOfWeek == null;
+    }
+
     public boolean isSpecificDay(DayOfWeek dayOfWeek) {
         return specificDayOfWeek != null && specificDayOfWeek == dayOfWeek;
     }

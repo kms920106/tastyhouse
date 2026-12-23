@@ -19,12 +19,9 @@ import static com.tastyhouse.infrastructure.jpa.review.persistence.QReviewBlindR
 @Repository
 class ReviewBlindRequestPersistenceAdapter implements ReviewBlindRequestLoadPort, ReviewBlindRequestSavePort {
 
-    private static final List<String> TERMINATED_STATUSES = List.of(
-        ReviewBlindStatus.APPROVED.name(),
-        ReviewBlindStatus.REJECTED.name(),
-        ReviewBlindStatus.EXPIRED.name(),
-        ReviewBlindStatus.DELETED.name()
-    );
+    private static final List<String> TERMINATED_STATUSES = ReviewBlindStatus.terminatedStatuses().stream()
+        .map(ReviewBlindStatus::name)
+        .toList();
 
     private final JPAQueryFactory queryFactory;
     private final ReviewBlindRequestJpaRepository reviewBlindRequestJpaRepository;

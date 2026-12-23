@@ -192,7 +192,7 @@ public class Payment {
     }
 
     public void complete(String pgTid, LocalDateTime approvedAt, String receiptUrl) {
-        if (this.paymentStatus != PaymentStatus.PENDING && this.paymentStatus != PaymentStatus.FAILED) {
+        if (!this.paymentStatus.isAwaitingPgApproval()) {
             throw new DomainException(DomainErrorCode.PAYMENT_NOT_PENDING);
         }
         this.paymentStatus = PaymentStatus.COMPLETED;

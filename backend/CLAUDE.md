@@ -71,6 +71,7 @@
 
 - [ID VO(식별자 값 객체) 경계 규칙](docs/conventions/domain-model.md#id-vo식별자-값-객체-경계-규칙)
 - [도메인 enum 경계 규칙](docs/conventions/domain-model.md#도메인-enum-경계-규칙)
+- [도메인 상태 집합 소유 규칙 (상수 둘 이상의 의미 묶음은 도메인 enum이 소유한다)](docs/conventions/domain-model.md#도메인-상태-집합-소유-규칙-상수-둘-이상의-의미-묶음은-도메인-enum이-소유한다)
 - [도메인 컨텍스트 경계 규칙 (ArchUnit 강제 — 봉인 목록 방식)](docs/conventions/domain-model.md#도메인-컨텍스트-경계-규칙-archunit-강제--봉인-목록-방식)
 - [인증코드 발송은 발급과 원자적으로 수행하는 규칙 (도메인 서비스에 Sender 포트 주입)](docs/conventions/domain-model.md#인증코드-발송은-발급과-원자적으로-수행하는-규칙-도메인-서비스에-sender-포트-주입)
 - [크로스 컨텍스트 후처리를 AFTER_COMMIT 리스너로 이관할 때의 규칙](docs/conventions/domain-model.md#크로스-컨텍스트-후처리를-after_commit-리스너로-이관할-때의-규칙)

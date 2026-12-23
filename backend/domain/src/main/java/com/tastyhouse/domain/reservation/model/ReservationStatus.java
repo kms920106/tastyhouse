@@ -11,7 +11,7 @@ public enum ReservationStatus {
     COMPLETED;
 
     public boolean isBlocking() {
-        return this == PENDING || this == CONFIRMED || this == COMPLETED;
+        return BLOCKING.contains(this);
     }
 
     public static Set<ReservationStatus> blockingStatuses() {

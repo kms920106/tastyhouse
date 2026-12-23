@@ -28,9 +28,6 @@ import com.tastyhouse.application.shared.exception.CeoErrorCode;
 @Service
 class ProductExposureService {
 
-    private static final Set<DayType> GROUP_DAY_TYPES =
-        Set.of(DayType.DAILY, DayType.WEEKDAY, DayType.WEEKEND, DayType.HOLIDAY);
-
     private final ProductLoadPort productLoadPort;
     private final ProductSavePort productSavePort;
     private final ProductExposureHourLoadPort productExposureHourLoadPort;
@@ -104,8 +101,8 @@ class ProductExposureService {
             ordered.add(dayType);
         }
 
-        boolean hasGroup = ordered.stream().anyMatch(GROUP_DAY_TYPES::contains);
-        boolean hasSpecific = ordered.stream().anyMatch(dayType -> !GROUP_DAY_TYPES.contains(dayType));
+        boolean hasGroup = ordered.stream().anyMatch(DayType::isGroup);
+        boolean hasSpecific = ordered.stream().anyMatch(dayType -> !dayType.isGroup());
         if (hasGroup && hasSpecific) {
             throw new ApplicationException(CeoErrorCode.PRODUCT_EXPOSURE_DAY_TYPE_MIXED);
         }

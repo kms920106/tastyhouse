@@ -148,20 +148,20 @@ class ProductOptionAvailabilityService {
 
         List<Long> succeeded = new ArrayList<>();
         for (ProductOption option : loaded.options()) {
-            if (target == ReleaseTarget.SOLD_OUT || target == ReleaseTarget.ALL) {
+            if (target.releasesSoldOut()) {
                 option.releaseSoldOut();
             }
-            if (target == ReleaseTarget.HIDDEN || target == ReleaseTarget.ALL) {
+            if (target.releasesHidden()) {
                 option.activate();
             }
             productOptionSavePort.save(option);
             succeeded.add(option.getId());
         }
         for (ProductCommonOption option : loaded.commonOptions()) {
-            if (target == ReleaseTarget.SOLD_OUT || target == ReleaseTarget.ALL) {
+            if (target.releasesSoldOut()) {
                 option.releaseSoldOut();
             }
-            if (target == ReleaseTarget.HIDDEN || target == ReleaseTarget.ALL) {
+            if (target.releasesHidden()) {
                 option.activate();
             }
             productCommonOptionSavePort.save(option);

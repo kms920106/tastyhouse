@@ -34,9 +34,6 @@ import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 @Service
 public class StorePriceVerificationService {
 
-    private static final List<StorePriceVerificationStatus> OPEN_STATUSES =
-        List.of(StorePriceVerificationStatus.PENDING, StorePriceVerificationStatus.IN_PROGRESS);
-
     private final StorePriceVerificationLoadPort verificationLoadPort;
     private final StorePriceVerificationSavePort verificationSavePort;
     private final ProductPriceLoadPort productPriceLoadPort;
@@ -69,7 +66,8 @@ public class StorePriceVerificationService {
         List<StorePriceVerificationItemSpec> items,
         Long requestedByCeoId
     ) {
-        if (verificationLoadPort.existsByShopIdAndStatusIn(shopId, OPEN_STATUSES)) {
+        List<StorePriceVerificationStatus> openStatuses = List.copyOf(StorePriceVerificationStatus.openStatuses());
+        if (verificationLoadPort.existsByShopIdAndStatusIn(shopId, openStatuses)) {
             throw new ApplicationException(ApplicationErrorCode.SHOP_STORE_PRICE_VERIFICATION_IN_PROGRESS);
         }
         if (items == null || items.isEmpty()) {

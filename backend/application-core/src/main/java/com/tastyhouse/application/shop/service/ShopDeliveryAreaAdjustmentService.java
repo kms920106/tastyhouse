@@ -21,9 +21,6 @@ import com.tastyhouse.application.shop.port.out.write.ShopDeliveryAreaAdjustment
 @Service
 class ShopDeliveryAreaAdjustmentService {
 
-    private static final List<DeliveryAreaAdjustmentStatus> OPEN_STATUSES =
-        List.of(DeliveryAreaAdjustmentStatus.PENDING, DeliveryAreaAdjustmentStatus.IN_PROGRESS);
-
     private final ShopDeliveryAreaAdjustmentRequestLoadPort shopDeliveryAreaAdjustmentRequestLoadPort;
     private final ShopDeliveryAreaAdjustmentRequestSavePort shopDeliveryAreaAdjustmentRequestSavePort;
     private final ShopChangeHistoryRecorder shopChangeHistoryRecorder;
@@ -50,7 +47,8 @@ class ShopDeliveryAreaAdjustmentService {
         UploadedFileId consentFileId,
         ShopChangeActor actor
     ) {
-        if (shopDeliveryAreaAdjustmentRequestLoadPort.existsByShopIdAndStatusIn(shopId, OPEN_STATUSES)) {
+        List<DeliveryAreaAdjustmentStatus> openStatuses = List.copyOf(DeliveryAreaAdjustmentStatus.openStatuses());
+        if (shopDeliveryAreaAdjustmentRequestLoadPort.existsByShopIdAndStatusIn(shopId, openStatuses)) {
             throw new ApplicationException(ApplicationErrorCode.SHOP_DELIVERY_AREA_ADJUSTMENT_REQUEST_ALREADY_PENDING);
         }
 

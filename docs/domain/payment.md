@@ -337,6 +337,15 @@
 
 ---
 
+### 상태 묶음: PG 승인 대기·정산 완료
+
+결제 상태 몇 개를 묶어 부르는 이름이 두 가지 있고, 둘 다 `backend/domain/src/main/java/com/tastyhouse/domain/payment/model/PaymentStatus.java` 한 곳에서만 정의한다(`backend/docs/conventions/domain-model.md`의 "도메인 상태 집합 소유 규칙" 절).
+
+| 이름 | 상태 | 쓰는 곳 | 왜 이 상태들인가 |
+|---|---|---|---|
+| PG 승인 대기 (`awaitingPgApprovalStatuses`·`isAwaitingPgApproval`) | 결제 대기·결제 실패 | 승인 요청 전 확인(`PaymentConfirmationService`), 승인 반영(`Payment#complete`) | 결제 실패도 이후 승인 성공이 도착하면 결제 완료로 바뀔 수 있어(위 "결제 상태" 표) 승인을 기다리는 상태로 본다. 서비스와 도메인 모델이 같은 정의를 써야 "서비스는 승인을 진행했는데 `Payment#complete`가 거절하는" 어긋남이 없다 |
+| 정산 완료 (`settledStatuses`·`isSettled`) | 결제 완료·결제 취소 | 손님 주문 목록 필터(`OrderListQueryService#getOrderList` → `OrderListPaymentFilter.settledStatuses`) | 결제 결과가 확정된 주문이라 목록에 보여 준다. 결제 대기 주문은 현장 결제수단일 때만 함께 보인다 |
+
 ## 비즈니스 규칙
 
 ### 결제 시작

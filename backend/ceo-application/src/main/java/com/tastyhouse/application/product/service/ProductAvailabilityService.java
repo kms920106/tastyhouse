@@ -123,10 +123,10 @@ class ProductAvailabilityService {
 
         List<Long> succeeded = new ArrayList<>();
         for (Product product : loaded.found()) {
-            if (target == ReleaseTarget.SOLD_OUT || target == ReleaseTarget.ALL) {
+            if (target.releasesSoldOut()) {
                 product.releaseSoldOut();
             }
-            if (target == ReleaseTarget.HIDDEN || target == ReleaseTarget.ALL) {
+            if (target.releasesHidden()) {
                 product.activate();
             }
             productSavePort.save(product);

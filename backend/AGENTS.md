@@ -2404,3 +2404,48 @@ backend 고유 컨벤션의 상세판은 전부 `backend/CLAUDE.md` 한 파일�
 - 기대 상태코드는 product 컨텍스트의 현행(404)을 따릅니다. shop(403)과의 이원화는 [결정 0104](#decision-0104)의 감수 항목이라 바꾸지 않았습니다.
 - 메뉴 소유권 테스트 범위 밖: 메뉴 삭제·노출·품절, 옵션 묶음 수정·연결, 대표 메뉴 등 같은 검증기 패턴의 다른 product 엔드포인트.
 - 가격 행 `priceName`이 null이면 `ProductPriceItemCommand`가 `INVALID_INPUT`(400)으로 거절합니다. Request의 `@Schema`는 "가격 행이 2개 이상이면 필수"라고 적어 1개일 때 생략할 수 있는 것처럼 보이지만 실제로는 항상 필수입니다. 운영 코드를 바꾸지 않는 작업이라 테스트 본문에 가격명을 넣고 불일치는 기록만 했습니다.
+
+<a id="decision-0114"></a>
+
+### 0114. 도메인 enum 상수 둘 이상의 집합은 그 enum이 소유한다
+
+- 상태: 채택
+- 결정 커밋: 미정
+- 대체한 결정: —
+
+#### 맥락
+
+회원 탈퇴 전 "진행 중 주문"을 검사하는 기준(`PENDING`·`CONFIRMED`·`PREPARING`)이 `OrderPersistenceAdapter#existsInProgressByMemberId` 안에 목록 리터럴로 있었습니다. 상태 전이 규칙(`OrderStatus#canTransitionTo`)은 enum에 있어 상태를 추가하면 함께 고치지만, 다른 모듈의 목록은 아무도 열어 보지 않고 컴파일 에러도 나지 않습니다. 같은 형태가 9곳 더 있었고(블라인드 요청 종결은 어댑터와 테스트 Fake가 각각 나열, PG 승인 대기는 서비스와 `Payment#complete`가 각각 정의), [도메인 enum 경계 규칙](docs/conventions/domain-model.md#도메인-enum-경계-규칙)은 "쓰기 어댑터는 도메인 enum을 참조할 수 있다"까지만 정해 집합을 누가 정의하는지 판정할 근거가 없었습니다.
+
+#### 이전 규칙
+
+| 항목 | 이전 |
+|---|---|
+| 상수 둘 이상의 집합 | 규칙 없음. 어댑터·서비스·Fake가 각자 나열 |
+| 가드 | 없음 |
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| 집합 정의 위치 | 어댑터·서비스·Fake 등 사용처 | 도메인 enum 한 곳. `static Set<X> xxxStatuses()` + `boolean isXxx()`를 같은 집합에서 파생 |
+| 쓰기 어댑터 | 상수를 직접 나열 | `X.xxxStatuses().stream().map(X::name).toList()` |
+| application 서비스 | `private static final List<X> OPEN_STATUSES` | enum 메서드 호출(포트가 `List<X>`면 `List.copyOf(...)`) |
+| 가드 | 없음 | `backend/domain/src/test/java/com/tastyhouse/domain/architecture/DomainEnumSetOwnershipConventionTest.java` — domain 밖 소스의 컬렉션 팩토리 인자·비교 체인에서 같은 도메인 enum 상수 2개 이상을 실패시킴. 봉인 목록 없음 |
+| 정리한 위반 | 10개 파일·14식 | 0. `OrderStatus`·`ReviewBlindStatus`·`StorePriceVerificationStatus`·`DeliveryAreaAdjustmentStatus`·`PaymentStatus`·`DayType`·`ReleaseTarget`에 메서드 추가, domain 안의 두 벌(`Payment#complete`·`ShopDeliveryAreaAdjustmentRequest#reject`·`ReservationStatus#isBlocking`)도 같은 메서드로 통일 |
+
+규칙 본문은 `backend/docs/conventions/domain-model.md`의 "도메인 상태 집합 소유 규칙" 절, 가드 상세는 `backend/domain/AGENTS.md`의 봉인·가드 목록, 각 집합의 의미는 `docs/domain/{order,payment,review,shop,product}.md`가 소유합니다.
+
+#### 근거
+
+- 상태가 추가될 때 enum 밖의 집합이 갱신되지 않으면 "진행 중 주문이 있는 회원의 탈퇴 허용"이나 "PG 승인 대기 판정 누락" 같은 판정 오류가 운영에 나갑니다. 피해 등급은 돈입니다(결제·환불 대상 회원 소실, 결제 승인 분기 오류).
+- 선례 `ReservationStatus#blockingStatuses`·`PaymentMethod#onSiteMethods`가 이미 이 형태였으므로 새 패턴이 아니라 통일입니다.
+- 가드를 먼저 만들고 수정 전에 정확히 10개 파일·14식으로 실패함을 확인한 뒤 고쳤습니다(ReleaseTarget 체인만 6식). 동작은 모든 항목에서 불변입니다.
+- 에러 카탈로그 `DomainErrorCode`도 `public enum`이지만 상태가 아니라 가드의 도메인 enum 수집에서 `exception` 패키지를 뺐습니다.
+
+#### 결과·감수한 손실
+
+- 가드는 문자열 검사라 변수를 거친 비교(`var a = X.A; ... s == a`), static import한 상수만 쓴 비교, `equals` 체인, `Stream.of`·`EnumSet.range`, QueryDSL varargs `in(X.A.name(), X.B.name())`(도입 시 모두 0건), domain 모듈 안의 코드를 잡지 못합니다. 문서 규칙으로 덮습니다. 반대로 좌변이 다른 두 비교를 `&&`로 묶은 정당한 코드는 위반으로 셀 수 있습니다(도입 시 오탐 0건).
+- "방치된 결제" 판정은 SQL(`OrderPersistenceAdapter#findAllAbandonedPendingIds`)과 Java(`backend/batch-application/src/main/java/com/tastyhouse/application/order/service/AbandonedOrderCancelService.java` → `isAbandonedPayment`) 두 벌로 남았습니다. 결제 상태 + `pgProvider` + 결제수단 여러 필드에 걸친 판정이라 enum 메서드 하나로 묶이지 않아 이번 범위에서 뺐습니다.
+- 포트 시그니처(`StorePriceVerificationLoadPort#existsByShopIdAndStatusIn`·`ShopDeliveryAreaAdjustmentRequestLoadPort#existsByShopIdAndStatusIn`의 `List<X>`)는 손수 만든 스텁을 깨지 않으려고 그대로 두어, 호출부가 `List.copyOf`로 변환합니다.
+- jpa 어댑터 수준에서 `existsInProgressByMemberId`·`existsTerminatedByReviewId`를 직접 단언하는 통합 테스트는 없습니다. 상태별 기대값은 enum 단위 테스트가 덮습니다.
