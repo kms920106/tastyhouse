@@ -2449,3 +2449,55 @@ backend 고유 컨벤션의 상세판은 전부 `backend/CLAUDE.md` 한 파일�
 - "방치된 결제" 판정은 SQL(`OrderPersistenceAdapter#findAllAbandonedPendingIds`)과 Java(`backend/batch-application/src/main/java/com/tastyhouse/application/order/service/AbandonedOrderCancelService.java` → `isAbandonedPayment`) 두 벌로 남았습니다. 결제 상태 + `pgProvider` + 결제수단 여러 필드에 걸친 판정이라 enum 메서드 하나로 묶이지 않아 이번 범위에서 뺐습니다.
 - 포트 시그니처(`StorePriceVerificationLoadPort#existsByShopIdAndStatusIn`·`ShopDeliveryAreaAdjustmentRequestLoadPort#existsByShopIdAndStatusIn`의 `List<X>`)는 손수 만든 스텁을 깨지 않으려고 그대로 두어, 호출부가 `List.copyOf`로 변환합니다.
 - jpa 어댑터 수준에서 `existsInProgressByMemberId`·`existsTerminatedByReviewId`를 직접 단언하는 통합 테스트는 없습니다. 상태별 기대값은 enum 단위 테스트가 덮습니다.
+
+<a id="decision-0115"></a>
+
+### 0115. 경합 값 쓰기는 잠금·조건부 UPDATE·`@Version` 중 하나를 거치고 가드로 강제한다
+
+- 상태: 채택
+- 결정 커밋: 미정
+- 대체한 결정: —
+
+#### 맥락
+
+포인트·결제·주문·예약·회원 쿠폰·추천·정산·인증번호는 `find…ForUpdate` 비관적 락(어댑터 메서드 13개, 로드 포트 10개)으로, 예약 슬롯은 `@Version`으로 경합을 다뤘다. 쿠폰 사용·복원(`CouponIssueService#useCoupon`·`#restoreCoupon`)도 이미 `MemberCouponLoadPort#findByIdForUpdate`로 읽는다. 그러나 언제 반드시 잠가야 하는지는 `backend/CLAUDE.md` 색인에 없었고(작성법만 `backend/infrastructure/jpa/AGENTS.md`에 있었다), 어긴 코드를 막는 가드도 없었다. 실제로 회원을 저장하는 수정 경로 5곳이 잠금 없이 읽고 전체 컬럼을 저장해 탈퇴를 되돌릴 수 있었다([결정 0116](../docs/domain/member.md#decision-0116)).
+
+#### 이전 규칙
+
+| 항목 | before |
+|---|---|
+| 경합 값 쓰기 방식 | 서비스마다 판단, 저장소 규칙 없음 |
+| 가드 | 없음 |
+
+#### 결정
+
+| 항목 | after |
+|---|---|
+| 규칙 | 읽고 판정한 뒤 쓰는 값과 그 행을 저장하는 경로는 비관적 락(기본)·조건부 UPDATE·`@Version`+재시도·UNIQUE+예외 번역 중 하나를 거친다(`backend/docs/conventions/persistence.md`의 경합 값 쓰기 규칙) |
+| 가드 A | `backend/application-core/src/test/java/com/tastyhouse/application/architecture/ContendedStateLockRulesTest.java` — 경합 애그리거트 저장은 같은 클래스의 그 애그리거트 `*ForUpdate` 조회를 거친다. 봉인 `INSERT_ONLY` 10 · `CALLER_LOCKED` 6 |
+| 가드 B | `backend/infrastructure/jpa/src/test/java/com/tastyhouse/infrastructure/jpa/architecture/LayerRulesTest.java` → `forUpdateLoadsShouldAcquirePessimisticLock`·`reservationSlotShouldKeepVersion` |
+
+검토한 선택지는 넷이었다.
+
+| 기준 | A. 현행 유지 | B. 규칙 문서만 추가 | **C. 규칙 + 가드 + 회원 잠금 (채택)** | D. 모든 테이블에 `@Version` |
+|---|---|---|---|---|
+| 정합성 | 탈퇴 회원이 되살아날 수 있음 | A와 같음 | 회원 문제 해소, 새 위반은 빌드 실패 | 모든 충돌 감지 |
+| 장애 시 동작 | 오류 없이 조용히 덮어씀 | A와 같음 | 잠금을 기다리고, 대기 한도를 넘으면 500(기존 잠금 경로와 같음) | 충돌마다 재시도 필요. 결제는 PG 호출 뒤 충돌할 위험 |
+| 구현 비용 | 0 | 문서만 | 프로덕션 5파일 + 테스트 + 문서, DDL 없음 | 테이블마다 DDL + 재시도 구조 |
+| 테스트 가능성 | — | 없음 | ArchUnit + 통합 테스트 | 통합 테스트만 |
+| 되돌리기 | — | 쉬움 | 쉬움 | 어려움(DDL) |
+
+- A 기각: 감수하는 위험이 탈퇴 계정의 부활이다. 감시하려면 탈퇴 이력이 있는데 `DELETED`가 아닌 회원을 주기적으로 조회해야 하고, 찾아도 사후 복구다.
+- B 기각: 결정 0112가 이 위험을 문서에 적었지만 5곳은 그대로 남았다. 문서만으로는 막지 못한다.
+- D 기각: 이미 동작하는 비관적 락 10개를 바꿔야 하고 DDL·재시도 비용이 크다.
+
+#### 근거
+
+이미 대부분의 경로가 쓰는 비관적 락을 기본값으로 정하면 새 방식을 들이지 않고 규칙을 세울 수 있다. 가드 A는 메서드 이름만 믿으므로, 이름만 `ForUpdate`이고 잠그지 않는 영속 어댑터 구현은 가드 B가 잡는다. 가드 A는 도입 시 회원 5곳에서만 실패했고, 반증 probe(`AbandonedOrderCancelService#cancelAbandonedOrder`의 잠금 조회를 일반 조회로 바꿈, 람다 안 저장 포함)와 가드 B 반증 probe(`MemberPersistenceAdapter#findByIdForUpdate`의 `setLockMode` 제거)에서 각각 실패했다.
+
+#### 결과·감수한 손실
+
+- 가드 A는 같은 클래스 안 호출만 따라간다. 다른 클래스에서 잠근 경우, 다른 클래스의 `CALLER_LOCKED` 메서드에 저장을 맡기는 호출자(검사 대상에서 빠진다), 잠금 조회가 아예 없는 애그리거트, `save`·`saveImmediately`가 아닌 쓰기, 잠금과 저장의 순서·행 일치는 보지 못한다. application 서비스의 `*ForUpdate` 헬퍼(`OrderTransitionService#loadForUpdate` 등)는 이름만으로 잠금으로 인정되고 가드 B도 어댑터만 보므로, 그 본문은 어느 가드도 검증하지 않는다(`backend/application-core/AGENTS.md`의 봉인·가드 목록). 탐지를 넓히면 이름이 `ForUpdate`가 아닌 잠금 헬퍼(`lockPending` 등)의 이름 변경·봉인이 함께 필요해, 이번에는 문서로 덮었다.
+- 상품은 남았다. batch 품절 해제(`ProductSoldOutReleaseExecutor`)와 리뷰 통계(`ProductReviewStatsService`)가 먼저 읽은 상품을 통째로 저장해 그 사이 점주가 바꾼 가격이 되돌아갈 수 있다. `ProductLoadPort`에 잠금 조회가 없어 가드 A도 잡지 못한다. 후속 작업 대상이다.
+- 쿠폰 최대 발급 수량은 시스템이 강제하지 않는 값이라(`docs/domain/coupon.md`) 이 규칙의 대상이 아니다. 강제하기로 하면 이 규칙을 따른다.
+

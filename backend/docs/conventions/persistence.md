@@ -1,6 +1,6 @@
 # backend 컨벤션 — 영속성(JPA·QueryDSL)
 
-> 다루는 범위: 도메인 모델/엔티티 분리, enum↔DB 매핑, JpaRepository 금지, QueryDSL 조립·종결 형태, 낙관적 락 재시도.
+> 다루는 범위: 도메인 모델/엔티티 분리, enum↔DB 매핑, JpaRepository 금지, QueryDSL 조립·종결 형태, 낙관적 락 재시도, 경합 값 쓰기(잠금·조건부 UPDATE·`@Version` 선택).
 > 이 문서는 [`backend/CLAUDE.md`](../../CLAUDE.md)의 라우팅 표에서 연결되는 상세판입니다. 다른 주제의 규칙은 같은 폴더의 다른 문서에 있습니다.
 
 ## enum ↔ DB 컬럼 매핑 규칙 (엔티티 enum 컬럼은 `String` 필드 + `@Column(columnDefinition = "VARCHAR(n)")`)
@@ -179,3 +179,27 @@ Service → XxxLoadPort·XxxSavePort(도메인 타입) ← jpa XxxPersistenceAda
 - **응답 조립은 재조회로**: CommandService가 트랜잭션을 열지 않으므로 명령 결과를 그대로 응답에 쓸 수 없습니다. 명령은 식별자(`Long`)만 반환하고, 컨트롤러가 커밋 완료 후 `{도메인}QueryService`로 재조회해 Response를 조립합니다(CQRS 분리와도 일관 — 응답 조립은 QueryService 책임).
 
 reference 구현: `reservation` 도메인 — `backend/web-application/src/main/java/com/tastyhouse/application/reservation/service/ReservationCreateService.java` → `createReservation`(재시도 루프, 트랜잭션 없음) → 같은 패키지의 `ReservationBookingExecutor#bookInNewTx`(`@Transactional`) → 같은 패키지의 `ReservationBookingService#book`(정원 차감 + 예약 저장 원자 연산, `slotSavePort.saveImmediately`로 충돌 노출), 예외 번역은 `backend/infrastructure/jpa/src/main/java/com/tastyhouse/infrastructure/jpa/reservation/persistence/ReservationSlotPersistenceAdapter.java`의 `saveImmediately`. 이 프로젝트에서 재시도 루프를 가진 유일한 경로입니다.
+
+## 경합 값 쓰기 규칙 (읽고 판정한 뒤 쓰는 값은 잠금·조건부 UPDATE·`@Version` 중 하나를 거친다)
+
+**여러 요청이 동시에 바꿀 수 있는 값을 읽어서 판정한 뒤 덮어쓰는 코드는 아래 세 방식 중 하나를 거친다.** 잠금 없이 읽고 저장하면(read-modify-write) 읽기와 저장 사이에 커밋된 다른 요청의 변경이 조용히 덮인다. 오류가 나지 않으므로 사고가 난 뒤에야 알게 된다.
+
+- **대상**: 잔액·수량·사용 여부·상태처럼 읽은 값으로 판정한 뒤 덮어쓰는 값. 영속 어댑터의 `save`는 바꾼 컬럼만이 아니라 **행의 모든 컬럼**을 쓰므로, 경합 값을 직접 바꾸지 않더라도 **같은 행을 저장하는 다른 경로도 대상**이다(예: 프로필 수정이 회원 행을 저장하면서 `member_status`를 옛 값으로 덮는다).
+- **방식 선택표**:
+
+| 상황 | 방식 | 이 저장소의 예 |
+|---|---|---|
+| 기본값. 기존 행을 읽어 판정하고 저장 | 비관적 락 `find…ForUpdate` | 포인트·쿠폰·결제·주문·예약·회원 |
+| 외부 호출 전에 차례를 선점하거나, 도메인 모델 밖의 운영 컬럼을 씀 | 조건부 UPDATE(`save…If…`, 바뀐 행 수로 판정) | `PaymentSavePort#saveCancelClaimIfFree` |
+| 충돌하면 처음부터 다시 시도하는 것이 자연스러움 | `@Version` + 재시도 | 예약 슬롯(위 [낙관적 락 재시도 배치 규칙](#낙관적-락-재시도-배치-규칙-재시도-루프는-트랜잭션-경계-밖-별도-executor-빈)) |
+| 새 행의 중복을 막음 | UNIQUE 제약 + 예외 번역 | 쿠폰 발급, 결제 생성 |
+
+- **어댑터 작성법과 잠금 순서**는 여기 다시 쓰지 않는다 — `backend/infrastructure/jpa/AGENTS.md`의 "비관적 락은 로드 포트의 `find…ForUpdate`로 노출하고…" 항목이 소유한다.
+- **가드 2종**:
+  - `backend/application-core/src/test/java/com/tastyhouse/application/architecture/ContendedStateLockRulesTest.java` — `*ForUpdate` 조회가 있는 애그리거트(10개)를 저장하는 메서드는 같은 클래스 안에서 그 애그리거트의 `*ForUpdate`로 읽어야 하고, 잠그지 않는 조회로 같은 애그리거트를 읽으면 안 된다. 새 행만 저장하는 메서드(`INSERT_ONLY`)와 호출자가 잠근 객체를 받는 메서드(`CALLER_LOCKED`)는 봉인 목록으로 뺀다. 기준과 한계는 `backend/application-core/AGENTS.md`의 봉인·가드 목록.
+  - `backend/infrastructure/jpa/src/test/java/com/tastyhouse/infrastructure/jpa/architecture/LayerRulesTest.java` → `forUpdateLoadsShouldAcquirePessimisticLock`·`reservationSlotShouldKeepVersion` — 이름이 `ForUpdate`인 어댑터 메서드가 실제로 `PESSIMISTIC_WRITE`로 잠그는지, 예약 슬롯의 `@Version`이 남아 있는지 본다.
+- **새 경합 애그리거트를 만들 때**: 로드 포트에 `find…ForUpdate`를 추가하면 첫 가드의 등록 목록(`CONTENDED_AGGREGATES`)에도 넣어야 빌드가 통과한다. 잠금 조회가 없는 애그리거트는 가드가 보지 못하므로, 그 애그리거트를 읽고 판정한 뒤 저장하는 코드를 쓴다면 잠금 조회부터 만든다.
+- **알려진 미해결 — 상품**: batch 품절 해제(`ProductSoldOutReleaseExecutor`)와 리뷰 통계(`ProductReviewStatsService`)가 먼저 읽은 상품을 가격·품절 여부까지 통째로 저장한다. 그 사이 점주가 바꾼 가격이 되돌아갈 수 있다. `ProductLoadPort`에 잠금 조회가 없어 가드도 잡지 못한다. 후속 작업 대상이다.
+
+경위는 [결정 0115](../../AGENTS.md#decision-0115).
+

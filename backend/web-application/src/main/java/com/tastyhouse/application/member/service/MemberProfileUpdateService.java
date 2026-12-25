@@ -35,7 +35,7 @@ class MemberProfileUpdateService implements MemberProfileUpdateUseCase {
     }
 
     private Member loadMember(Long memberId) {
-        return memberLoadPort.findById(MemberId.of(memberId))
+        return memberLoadPort.findByIdForUpdate(MemberId.of(memberId))
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.MEMBER_NOT_FOUND));
     }
 }

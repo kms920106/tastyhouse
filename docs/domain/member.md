@@ -127,6 +127,8 @@
 
 **탈퇴는 되돌릴 수 없다.** 탈퇴한 회원을 다시 가입 상태로 되돌리는 기능은 회원 본인에게도, 관리자에게도 없다.
 
+**탈퇴와 다른 수정이 겹치면 탈퇴가 남는다.** 정지·정지 해제(관리자)와 프로필·개인정보·비밀번호 수정(회원)은 회원을 잠가서 읽으므로, 탈퇴와 겹치면 둘 중 하나가 기다린다. 탈퇴가 먼저면 정지·정지 해제는 탈퇴한 회원을 보고 거절되고, 프로필 등의 수정은 요청한 값만 바뀐 채 탈퇴 상태가 유지된다. 수정이 먼저면 탈퇴가 기다렸다가 탈퇴로 바꾼다([결정 0116](#decision-0116)).
+
 ### 회원 등급
 
 | 등급 | 표시명 | 필요한 리뷰 수 |
@@ -410,7 +412,7 @@
 - 관리자 강제 탈퇴는 액세스 토큰을 폐기하지 않는다. 결제 승인은 막히지만 주문 생성 등 다른 API는 토큰 만료(최대 1시간)까지 호출된다.
 - 현장결제 완료 경로(`backend/ceo-application/src/main/java/com/tastyhouse/application/payment/service/PaymentOnSiteCompleteService.java` → `PaymentConfirmationService#completeOnSitePayment`)는 회원 상태를 보지 않는다. 강제 탈퇴된 회원이 남은 토큰으로 넣은 현장결제 주문을 점주가 완료 처리할 수 있고 적립도 생긴다. 돈은 매장에서 직접 받으므로 PG 환불 사고는 아니며, 탈퇴·정지 회원 적립 여부와 함께 제품 결정이 필요하다.
 - 정지(`SUSPENDED`) 회원의 결제는 이번 범위가 아니어서 승인이 그대로 진행된다.
-- 회원 행 잠금으로 직렬화되는 것은 탈퇴와 결제 승인 시도 기록 둘뿐이다. 프로필·개인정보·비밀번호 수정(web), 정지·활성화(admin), 등급 정산(batch)은 회원을 잠그지 않고 읽어 `member_status`까지 포함한 전체 컬럼을 저장한다(`backend/infrastructure/jpa/src/main/java/com/tastyhouse/infrastructure/jpa/member/persistence/MemberMapper.java` → `applyChanges`). 그래서 이 경로가 탈퇴 전에 회원을 읽고 탈퇴 커밋 뒤에 저장하면 `DELETED`가 `ACTIVE`로 되돌아가고 탈퇴 이력만 남을 수 있다. 이 결정 이전부터 있던 위험이며, 상태 변경 경로를 잠금 조회로 바꾸거나 상태 컬럼을 덮어쓰지 않게 하는 후속 작업이 필요하다.
+- 회원 행 잠금으로 직렬화되는 것은 탈퇴와 결제 승인 시도 기록 둘뿐이다. 프로필·개인정보·비밀번호 수정(web), 정지·활성화(admin), 등급 정산(batch)은 회원을 잠그지 않고 읽어 `member_status`까지 포함한 전체 컬럼을 저장한다(`backend/infrastructure/jpa/src/main/java/com/tastyhouse/infrastructure/jpa/member/persistence/MemberMapper.java` → `applyChanges`). 그래서 이 경로가 탈퇴 전에 회원을 읽고 탈퇴 커밋 뒤에 저장하면 `DELETED`가 `ACTIVE`로 되돌아가고 탈퇴 이력만 남을 수 있다. 이 결정 이전부터 있던 위험이며, 상태 변경 경로를 잠금 조회로 바꾸거나 상태 컬럼을 덮어쓰지 않게 하는 후속 작업이 필요하다. → 수정 경로 5곳은 [결정 0116](#decision-0116)이 잠금 조회로 바꿨다. 등급 정산은 `bulkUpdateGrade`가 `member_grade`만 갱신하므로 이 위험에 해당하지 않는다(같은 결정에서 정정).
 - 이미 탈퇴한 회원을 다시 탈퇴시키면 진행 중 주문 검사보다 먼저 `ALREADY_WITHDRAWN`으로 거절한다. 경우 1처럼 탈퇴 뒤 PENDING 주문이 남은 회원에게 "주문을 정리하면 탈퇴된다"는 잘못된 안내가 나가지 않게 하기 위해서다.
 
 <a id="decision-0113"></a>
@@ -482,3 +484,59 @@ B가 먼저 이벤트를 재발행한 경우에도 재발행으로 실행된 리
 - **영구 실패 건의 기아**: 시도 횟수 컬럼이 없어(스키마 변경 회피) 계속 실패하는 건이 id 순으로 100건 이상 앞에 쌓이면 뒤 건이 처리되지 않는다. 스케줄러 서비스의 실패 건수 로그(`추천 보상 재처리 완료: ... 실패 N 건`)로 감시하고, 실제로 쌓이면 시도 횟수·다음 시도 시각 컬럼을 두는 후속 작업을 검토한다.
 - 재처리 시점에 추천인·피추천인이 탈퇴했어도 현행 리스너와 같이 적립한다(탈퇴·정지 회원 적립 여부는 제품 결정 필요). 정책이 정해지면 리스너 한 곳만 고치면 된다.
 - 리스너 자체의 적립 실패는 통합 테스트로 만들 수단이 없어(내부 빈 mock 금지, 실패를 일으킬 DB 제약 없음) 단위 테스트 `ReferralRegisteredEventListenerTest`가 맡고, 통합 테스트는 고착 상태를 시드로 만든다.
+
+<a id="decision-0116"></a>
+
+### 0116. 회원을 저장하는 수정 경로 5곳은 회원을 잠가서 읽는다
+
+- 상태: 채택
+- 결정 커밋: 미정
+- 대체한 결정: —
+
+#### 맥락
+
+[결정 0112](#decision-0112)는 탈퇴와 결제 승인 시도 기록만 회원 행 잠금으로 직렬화하고, 회원을 저장하는 다른 경로의 덮어쓰기를 후속 과제로 남겼다. 회원 저장(`backend/infrastructure/jpa/src/main/java/com/tastyhouse/infrastructure/jpa/member/persistence/MemberPersistenceAdapter.java` → `save`)은 `member_status`를 포함한 행의 모든 컬럼을 쓴다. 그래서 잠금 없이 읽은 뒤 저장하는 경로가 탈퇴와 겹치면 탈퇴가 되돌아갔다.
+
+| 시각 | 관리자: 회원 정지 | 회원: 탈퇴 | DB의 `member_status` |
+|---|---|---|---|
+| t1 | 회원을 읽음(`ACTIVE`, 잠금 없음) | — | `ACTIVE` |
+| t2 | — | 행을 잠그고 `DELETED` 저장, 커밋 | `DELETED` |
+| t3 | t1에 읽은 객체를 `SUSPENDED`로 바꿔 전체 컬럼 저장 | — | **`SUSPENDED`** |
+
+프로필·개인정보·비밀번호 수정이 겹치면 `ACTIVE`로 되돌아간다. 탈퇴 이력(`MEMBER_WITHDRAWAL`)은 남았는데 계정은 살아 있어 "탈퇴는 되돌릴 수 없다"는 규칙을 어긴다.
+
+결정 0112의 손실 항목은 등급 정산(batch)도 전체 컬럼을 저장한다고 적었지만, 실제로는 `MemberSavePort#bulkUpdateGrade`가 `member_grade`만 갱신한다. 그래서 등급 정산은 이번 수정 대상이 아니다.
+
+#### 이전 규칙
+
+| 경로 | 회원 조회 |
+|---|---|
+| admin `MemberManagementSuspendService`·`MemberActivateService` | `MemberLoadPort#findById`(잠금 없음) |
+| web `MemberProfileUpdateService`·`MemberPersonalInfoUpdateService`·`MemberPasswordUpdateService` | `MemberLoadPort#findById`(잠금 없음) |
+
+#### 결정
+
+각 서비스의 private `loadMember`가 `MemberLoadPort#findByIdForUpdate`로 읽는다. 포트·어댑터·API 계약·스키마는 그대로다.
+
+| 상황 | before | after |
+|---|---|---|
+| 정지·정지 해제가 탈퇴와 겹침 | 200, 상태가 `SUSPENDED`/`ACTIVE`로 덮임 | 탈퇴 커밋을 기다린 뒤 400 `MEMBER_STATUS_CHANGE_NOT_ALLOWED`, `DELETED` 유지 |
+| 프로필·개인정보·비밀번호 수정이 탈퇴와 겹침 | 200, 상태가 `ACTIVE`로 덮임 | 200, 요청한 값만 바뀌고 `DELETED` 유지 |
+| 겹치지 않음 | — | 같음 |
+
+검토한 대안은 회원 저장에서 상태 컬럼만 빼는 것이었다. 기각했다 — 다른 컬럼은 여전히 옛 값으로 덮인다. 잠금은 상태와 등급을 함께 지킨다. 저장소 차원의 선택(비관적 락을 기본값으로 정하고 가드로 강제)은 `backend/AGENTS.md`의 [결정 0115](../../backend/AGENTS.md#decision-0115).
+
+#### 근거
+
+정지·정지 해제와 탈퇴가 같은 회원 행 잠금을 거치므로 어느 순서든 탈퇴가 남는다. 탈퇴가 먼저 잠그면 정지는 기다렸다가 `DELETED`를 보고 거절한다. 정지가 먼저 잠그면 탈퇴가 기다렸다가 `SUSPENDED` 회원을 `DELETED`로 바꾼다.
+
+- **잠금 순서**: 5곳은 회원 행 하나만 잠근다. 결제 승인은 결제 → 주문 → 회원 순서로 잠그므로 교착이 생기지 않는다.
+- **조립 서비스에 `@Transactional`을 붙이지 않는다**: `AuthPasswordResetService#resetPassword`는 `findByUsername`으로 회원을 먼저 읽은 뒤 비밀번호 수정 서비스를 부른다. 바깥에 트랜잭션이 생기면 먼저 읽은 엔티티가 영속성 컨텍스트에 남아 잠금 조회가 잠그기 전의 옛 값을 돌려준다. 그 호출자 `MemberPasswordResetService`와 `MemberVerified*UpdateService`(토큰만 검증하고 회원을 읽지 않는다)도 같은 조립 구조라 예방 차원에서 함께 금지한다(`backend/application-core/AGENTS.md`의 "트랜잭션 경계를 파사드가 아니라 하위 서비스가 갖는 이유" 절).
+- **검증**: `backend/admin-api/src/test/java/com/tastyhouse/adminapi/integration/member/MemberStatusWithdrawalRaceIntegrationTest.java`(S1~S4)와 `backend/web-api/src/test/java/com/tastyhouse/webapi/integration/member/MemberUpdateWithdrawalRaceIntegrationTest.java`(W1~W2)가 수정 전 코드에서 S1·S2·W1 실패, 수정 뒤 전부 통과했다. 개인정보·비밀번호 수정은 같은 한 줄 변경이고 `ContendedStateLockRulesTest`가 지킨다.
+
+#### 결과·감수한 손실
+
+- 비밀번호 수정은 bcrypt(일부러 느린 비밀번호 해시) 계산 동안 자기 회원 행을 잠근다. 기다리는 것은 같은 회원의 탈퇴·결제 승인 정도다.
+- 잠금 대기가 한도를 넘으면 다른 잠금 경로와 같이 500으로 응답한다.
+- 탈퇴 전에 받은 토큰이 남아 있으면 프로필 수정이 여전히 200이다(상태는 `DELETED` 유지). 탈퇴 회원의 수정을 거절할지는 제품 결정이라 이번 범위에서 뺐다.
+

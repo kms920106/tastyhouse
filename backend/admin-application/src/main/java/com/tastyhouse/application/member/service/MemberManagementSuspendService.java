@@ -33,7 +33,7 @@ class MemberManagementSuspendService implements MemberManagementSuspendUseCase {
     }
 
     private Member loadMember(MemberId memberId) {
-        return memberLoadPort.findById(memberId)
+        return memberLoadPort.findByIdForUpdate(memberId)
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.MEMBER_NOT_FOUND));
     }
 }

@@ -52,7 +52,7 @@ class MemberPasswordUpdateService implements MemberPasswordUpdateUseCase {
     }
 
     private Member loadMember(Long memberId) {
-        return memberLoadPort.findById(MemberId.of(memberId))
+        return memberLoadPort.findByIdForUpdate(MemberId.of(memberId))
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.MEMBER_NOT_FOUND));
     }
 }

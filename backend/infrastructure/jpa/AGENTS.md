@@ -77,6 +77,7 @@ com.tastyhouse.infrastructure.jpa/
   - **이름**: 조회 키 뒤에 `ForUpdate`를 붙인다(`findByIdForUpdate`·`findByMemberIdForUpdate`).
   - **어댑터**: QueryDSL `selectFrom(...).where(...).setLockMode(LockModeType.PESSIMISTIC_WRITE).fetchOne()`으로 읽는다. `LockModeType`은 이 모듈에만 있다 — application은 `jakarta.persistence`를 import할 수 없다.
   - **호출 서비스**: 트랜잭션 안에 있어야 한다.
+  - **`MemberPersistenceAdapter#findByIdForUpdate`의 호출부**: 탈퇴(`MemberWithdrawalService`), 결제 승인 시도 기록(`PaymentConfirmationExecutor` → `MemberActiveLockService`), 그리고 회원 행을 저장하는 수정 경로 5곳 — admin `MemberManagementSuspendService`·`MemberActivateService`, web `MemberProfileUpdateService`·`MemberPersonalInfoUpdateService`·`MemberPasswordUpdateService`([결정 0116](../../../docs/domain/member.md#decision-0116)). 수정 경로 5곳은 회원 행 하나만 잠근다. 여러 행을 잠그는 결제 승인은 **결제 → 주문 → 회원** 순서이고 회원이 마지막이므로, 회원만 잠그는 경로와 서로 물고 기다리는 교착이 생기지 않는다. 새 경로가 회원과 다른 행을 함께 잠그면 이 순서를 따른다.
   - **"첫 조회" 조건은 판정 값이 어디서 나오는지로 정한다.**
     - **락 뒤에 일반 조회로 다시 읽는 판정 값이 있는 경우**(결제의 누적 환불액 합계): 그 앞에 일반 조회를 두지 않는다. MySQL REPEATABLE READ는 트랜잭션의 첫 일반 SELECT에서 읽기 스냅샷을 고정한다. 락 앞에 일반 조회가 있으면, 대기 끝에 락을 얻어도 뒤의 조회가 앞 트랜잭션의 커밋을 보지 못해 경합이 조용히 다시 통과한다.
     - **판정 값이 락 로드 자체에서 나오는 경우**(포인트 잔액): 앞선 무관한 일반 조회가 있어도 된다. `FOR UPDATE`는 locking read라 스냅샷이 아니라 최신 커밋 값을 읽기 때문이다.
@@ -315,6 +316,12 @@ notice의 아웃바운드 포트 4개는 이 모듈의 JPA 구현과 `infrastruc
 <!-- 분류 A. 코드 변경을 금지·제약하는 항목. 역참조 앵커 필수 -->
 
 원문 주석은 챕터 05에서 제거되므로, 이 문서가 그 금지 지시의 유일한 소재지다.
+
+### `*ForUpdate`는 실제로 잠그고, 예약 슬롯은 `@Version`을 유지한다 — `forUpdateLoadsShouldAcquirePessimisticLock`·`reservationSlotShouldKeepVersion`
+
+**대상**: `backend/infrastructure/jpa/src/test/java/com/tastyhouse/infrastructure/jpa/architecture/LayerRulesTest.java` → `forUpdateLoadsShouldAcquirePessimisticLock` · `reservationSlotShouldKeepVersion`, `backend/infrastructure/jpa/src/main/java/com/tastyhouse/infrastructure/jpa/reservation/persistence/ReservationSlotJpaEntity.java`의 `@Version` 필드
+
+원문 취지: application의 `ContendedStateLockRulesTest`(`backend/application-core/AGENTS.md`의 봉인·가드 목록)는 메서드 **이름**이 `ForUpdate`인지만 본다. 이름만 `ForUpdate`이고 잠그지 않는 구현이 생기면 그 가드는 통과하므로 구현 쪽을 따로 검사한다. `*PersistenceAdapter`의 public `*ForUpdate` 메서드에서 같은 클래스 안 호출을 따라가며 `setLockMode` 호출과 `LockModeType.PESSIMISTIC_WRITE` 참조가 함께 있어야 한다. `PaymentPersistenceAdapter`는 private `fetchForUpdate`에서 잠그므로 호출을 따라가야 올바르게 판정된다. 검사 대상은 ≥13개다(도입 시 13개 — 공허 통과 방지). 예약 슬롯 정원은 `@Version` 낙관적 락이 지키므로 그 필드가 사라지면 실패한다. 반증 probe로 확인했다 — `MemberPersistenceAdapter#findByIdForUpdate`의 `setLockMode`를 빼면 실패한다. 규칙 본문은 `backend/docs/conventions/persistence.md`의 경합 값 쓰기 규칙.
 
 ### 쓰기 어댑터 조회 이름은 숨은 필터를 드러낸다 (`Active`·`Visible`·`IncludingDeleted`)
 

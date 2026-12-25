@@ -410,6 +410,7 @@ batch는 CQRS 분리를 쓰지 않는다 — `*CommandService`/`*QueryService`�
 | `EnumCodeConstantsTest` | `pgProviderCodeMatchesPgProvider`·`socialTempTokenProviderMatchesSocialProvider`(벤더 계약 enum과 domain enum의 상수명·순서 대조) · `portOutShouldNotMirrorDomainEnums`(`port.out`의 모든 enum을 도메인 enum과 상수 집합으로 대조해 복제본을 막는다. `isNotEmpty()`로 공허 통과 방지, 허용 목록 `PgProviderCode`) · `portOutShouldNotDeclareDomainEnumConstantStrings`. **알려진 취약점**: `SocialProvider`는 도메인 `MemberSocialProvider`와 `GOOGLE` 하나만 다르다 — 둘이 같아져 테스트가 실패하면 `SocialProvider`를 허용 목록에 추가하는 것이 올바른 조치다(벤더 계약 enum이지 복제본이 아니다) |
 | `OutboundPortNamingRulesTest` | `port.out`의 interface는 이름이 `Port`로 끝난다(앱 모듈 포트 포함) |
 | `ExecutorCallerTransactionRulesTest` | `*InNewTx` 메서드를 호출하는 메서드는 그 메서드에도 소속 클래스에도 `@Transactional`이 없어야 한다 + anchor(호출 클래스 ≥4) — 아래 "봉인·가드 목록" |
+| `ContendedStateLockRulesTest` | 경합 애그리거트(로드 포트에 `*ForUpdate`가 있는 10개)를 저장하는 메서드는 같은 클래스 안에서 그 애그리거트의 `*ForUpdate`로 읽어야 하고 잠그지 않는 조회로 같은 애그리거트를 읽으면 안 된다 + 등록 목록 일치·봉인 낡음 검사·anchor(저장 메서드 ≥36) — 아래 "봉인·가드 목록" |
 | `AsyncRulesTest` | `@Async` 메서드가 있으면 `@EnableAsync`가 코어 `shared/config`에 있어야 한다 |
 | `ResultWitherComponentOrderTest` | `port/out` Result wither의 컴포넌트 순서 — 아래 "봉인·가드 목록" |
 | `SplitPackageUniquenessTest` | 5모듈 사이 FQCN 중복 금지 |
@@ -539,6 +540,29 @@ reference 구현: `PaymentEventListenerTest`(협력자 mock + 조건 분기 3종
 **대상**: `backend/application-core/src/test/java/com/tastyhouse/application/architecture/ExecutorCallerTransactionRulesTest.java` → `newTxCallersShouldNotBeTransactional` · `newTxCallersExistSoTheRuleIsNotVacuous`, 호출자 `backend/web-application/src/main/java/com/tastyhouse/application/payment/service/PgPaymentConfirmService.java` · `backend/web-application/src/main/java/com/tastyhouse/application/reservation/service/ReservationCreateService.java` · `backend/application-core/src/main/java/com/tastyhouse/application/payment/service/PaymentCancellationProcessor.java` · `backend/batch-application/src/main/java/com/tastyhouse/application/payment/service/PaymentReconcileSchedulerService.java`
 
 원문 취지: `PaymentConfirmationExecutor`·`PaymentCancellationExecutor`·`ReservationBookingExecutor`·`PaymentReconcileExecutor`(batch-application)의 `*InNewTx` 메서드는 `Propagation.REQUIRED`다. 이름이 말하는 "새 트랜잭션"은 호출자가 트랜잭션 밖이라는 전제에서만 성립한다. 호출자에 `@Transactional`이 붙으면 Executor 호출들이 한 트랜잭션으로 합쳐지고, 호출자가 하는 PG HTTP 호출이 DB 트랜잭션(커넥션·결제 행 잠금) 안으로 들어간다. 그래서 `*InNewTx`를 호출하는 메서드와 그 소속 클래스에 `@Transactional`(Spring·jakarta 둘 다)을 금지한다. 이름을 바꾸거나 `REQUIRES_NEW`로 바꾸지 않은 이유: `REQUIRES_NEW`는 이름은 맞추지만 PG 호출이 바깥 트랜잭션 안에 들어가는 위험을 막지 못하고, 이름 변경은 위험을 드러내지 못한다. **한계**: 직접 호출자만 본다 — UseCase를 거쳐 간접 호출하는 `@Transactional`은 잡지 못하고, 람다 본문의 호출은 소속 클래스 단위로만 잡는다. batch `PaymentReconcileExecutor`의 세 메서드(`claimNextAttemptInNewTx`·`reconcileApprovedInNewTx`·`failUnapprovedInNewTx`)도 같은 규약으로 짓는다 — 가드는 메서드 이름의 접미사로 호출자를 찾으므로, 접미사가 없으면 `PaymentReconcileSchedulerService`에 `@Transactional`이 붙어 토스 조회 HTTP 호출이 DB 트랜잭션 안으로 들어가도 빌드가 통과한다. 이 테스트의 클래스패스에는 앱 application 모듈 4개가 모두 올라오므로(`application-core/build.gradle`의 `testImplementation`) batch 호출자도 검사된다. anchor는 `*InNewTx`를 호출하는 **클래스** 수 ≥4(지금 4개 — web 2 + core 1 + batch 1)다. 반증 probe로 확인했다 — `ReservationCreateService`나 batch `PaymentReconcileSchedulerService`에 `@Transactional`을 임시로 붙이면 `newTxCallersShouldNotBeTransactional`이 실패한다.
+
+### 경합 애그리거트 저장은 같은 클래스의 잠금 조회를 거친다 — `ContendedStateLockRulesTest`
+
+**대상**: `backend/application-core/src/test/java/com/tastyhouse/application/architecture/ContendedStateLockRulesTest.java` → `contendedPortsShouldMatchRegistry` · `contendedSavesShouldLoadWithLock` · `sealedMethodsShouldNotBeStale` · `contendedSaveMethodsExist`, 봉인 목록 `INSERT_ONLY` · `CALLER_LOCKED`
+
+원문 취지: 규칙 본문은 `backend/docs/conventions/persistence.md`의 [경합 값 쓰기 규칙](../docs/conventions/persistence.md#경합-값-쓰기-규칙-읽고-판정한-뒤-쓰는-값은-잠금조건부-updateversion-중-하나를-거친다)이다. 이 가드는 그 규칙의 기본값(비관적 락)을 강제한다.
+
+- **보호 대상 찾기**: `port.out.write`의 `*LoadPort` 중 `*ForUpdate` 메서드가 있는 것. 짝 `*SavePort`는 같은 패키지에서 접미어만 바꿔 찾고, 애그리거트 타입은 `SavePort#save`의 파라미터로 안다. 지금 10개다 — `MemberCoupon`·`Point`·`Payment`·`PaymentBenefitSettlement`·`Order`·`Reservation`·`Member`·`MemberReferral`·`SmsVerification`·`MailVerification`. 발견 결과가 등록 목록(`CONTENDED_AGGREGATES`)과 정확히 같아야 한다 — 누가 잠금 조회를 지우면 검사에서 조용히 빠지지 않고 `contendedPortsShouldMatchRegistry`가 실패한다.
+- **판정**: private이 아닌 메서드마다 같은 클래스 안에서 이어지는 호출(메서드 호출과 메서드 참조. 람다 본문의 호출은 람다를 감싼 메서드의 호출로 잡힌다)을 모은다. 그 안에 보호 대상의 `SavePort#save` 또는 `#saveImmediately`가 있으면 ① **같은 애그리거트를 돌려주는** `*ForUpdate` 호출이 있어야 하고(결제를 잠갔다고 주문 저장까지 통과시키지 않는다) ② 같은 애그리거트를 돌려주면서 이름이 `*ForUpdate`가 아닌 조회(다른 클래스, `domain` 패키지 제외)가 없어야 한다. 반환 타입은 `Optional<Member>`처럼 감싸여 있어도 `getAllInvolvedRawTypes()`로 판정한다.
+- **봉인 목록에 넣어도 되는 기준**(키는 `JavaMethod#getFullName()` — 파라미터까지 포함해 같은 이름의 메서드를 구분한다):
+  - `INSERT_ONLY`: **새 행만** 저장한다. 이 메서드 안으로는 더 따라가지 않는다. 지금 10개 — `CouponIssueService#issueCoupon`, `PaymentConfirmationService#open`, `PaymentBenefitSettlementService#register`, `OrderPlacementService#place`, `ReservationBookingService#book`, `MemberRegistrationService#signUp`·`#signUpSocial`, `ReferralRegistrationService#register`, `SmsVerificationService#issue`, `MailVerificationService#issue`.
+  - `CALLER_LOCKED`: **호출자가 잠근 객체를 받아** 저장한다. 안으로 따라가므로 같은 클래스의 호출자도 검사된다. 지금 6개 — `OrderTransitionService#changeStatus`·`#confirm`·`#cancel`, `PaymentBenefitSettlementService#complete`·`#voidEarn`, `ReferralRewardCompletionService#complete`(같은 트랜잭션에서 `lockPending`으로 잠근 뒤 다시 읽는다).
+  - 기존 행을 읽어 판정하고 저장하는데 위 둘에 해당하지 않으면 봉인하지 말고 잠금 조회로 고친다.
+- **`sealedMethodsShouldNotBeStale`**: 봉인 항목은 실제로 있어야 하고, 봉인을 풀면 여전히 위반이어야 한다. 필요 없어진 봉인을 걸러낸다.
+- **anchor**: `contendedSaveMethodsExist` — 보호 대상을 저장하는 메서드 ≥36(도입 시 실측).
+- **반증 probe로 확인했다**: `backend/batch-application/src/main/java/com/tastyhouse/application/order/service/AbandonedOrderCancelService.java` → `cancelAbandonedOrder`의 `findByOrderIdForUpdate`를 `findByOrderId`로 바꾸면 `contendedSavesShouldLoadWithLock`이 실패한다(저장이 람다 안에 있어 람다 추적도 함께 확인된다). 쿠폰 포트에는 잠금 없는 조회가 없어 쿠폰으로는 실험할 수 없다.
+- **보지 못하는 것**:
+  - 다른 클래스에서 잠갔는지 여부(같은 클래스 안 호출만 따라간다)
+  - **다른 클래스의 `CALLER_LOCKED` 메서드로 저장하는 호출자**: 저장은 `SavePort#save` 호출만 세므로, `orderTransitionService.cancel(order)`·`paymentBenefitSettlementService.complete(...)`처럼 다른 클래스의 `CALLER_LOCKED` 메서드에 저장을 맡기는 호출자는 그 애그리거트를 저장하는 메서드로 인식되지 않아 검사 대상에서 아예 빠진다. 예를 들어 `PaymentCancellationService`의 취소 경로가 주문을 잠금 조회 대신 일반 조회(`OrderTransitionService#load`)로 바꿔도 통과한다. 도입 시 이런 호출자(`OrderManagementStatusTransitionService`·`PaymentConfirmationService`·`PaymentCancellationService`·`AbandonedOrderCancelService`·`PaymentEventListener`)는 모두 잠근 객체를 넘긴다 — `CALLER_LOCKED` 메서드를 부르는 코드를 고칠 때는 넘기는 객체가 잠금 조회로 읽은 것인지 직접 확인한다
+  - 잠금 조회가 아예 없는 애그리거트(상품 등)
+  - `save`·`saveImmediately`가 아닌 쓰기(`bulkUpdateGrade`, `savePgAttemptToken` 등)
+  - 잠금과 저장의 순서, 잠근 행과 저장한 행이 같은지
+  - 이름이 `ForUpdate`인 조회가 실제로 잠그는지 — 영속 어댑터 구현은 `backend/infrastructure/jpa/AGENTS.md`의 `forUpdateLoadsShouldAcquirePessimisticLock`이 맡는다. 그러나 **application 서비스의 `*ForUpdate` 헬퍼**(`OrderTransitionService#loadForUpdate`·`#loadOwnedByForUpdate` 등)는 이 가드가 소유 클래스와 상관없이 잠금으로 인정하고, 가드 B는 어댑터만 보므로 어느 가드도 본문을 검증하지 않는다. 이런 헬퍼의 본문은 반드시 로드 포트의 `*ForUpdate`를 부르게 두고, 이름이 `ForUpdate`인 헬퍼에서 일반 조회로 바꾸지 않는다
 
 ### 영속 기술 중립 가드 — application은 영속 기술의 타입·예외를 모른다
 
@@ -1254,6 +1278,8 @@ DB 원자성이 필요 없는 단계(JWT 서명 검증·Redis 접근)까지 DB �
 | 비밀번호 변경 | 묶었다(하강) | "새 비밀번호가 기존과 같은지" 검사가 **DB에서 읽은 현재 비밀번호**에 근거해 DB를 쓰는 read-then-write다. 검사를 별도 readOnly 트랜잭션에 두면 검사와 변경이 두 트랜잭션·두 번의 회원 로드로 쪼개져 **검사 후 변경 사이에 비밀번호가 바뀌면 우회 가능**하다. 그래서 `MemberPasswordUpdateService#updatePassword` 안에서 단일 트랜잭션·단일 로드로 원자화한다 |
 | 회원 탈퇴 | 묶지 않는다(묶으면 틀린다) | 탈퇴는 DB 변경이지만 토큰 무효화는 **Redis 블랙리스트 등록**이라 DB 트랜잭션과 무관하다. 오히려 **순서가 중요**하다 — 탈퇴(`MemberWithdrawService`)가 커밋된 뒤 무효화해야 하며(`MemberWithdrawWithLogoutService`가 이 순서를 지킨다), 한 트랜잭션에 넣으면 Redis 등록이 커밋 전에 일어나 **탈퇴가 롤백돼도 토큰만 죽는** 불일치가 남는다 |
 | 인증코드 발송 | 묶었다 | "기존 미완료 인증 만료 + 새 인증 저장 + 발송"이 함께 성립해야 한다 |
+
+**조립 서비스와 그 호출자에 `@Transactional`을 붙이지 않는다** — `AuthPasswordResetService#resetPassword`, 그 호출자 `backend/web-application/src/main/java/com/tastyhouse/application/auth/service/MemberPasswordResetService.java`, `MemberVerifiedPasswordUpdateService`·`MemberVerifiedPersonalInfoUpdateService`가 대상이다. 내부 per-op 서비스(`MemberPasswordUpdateService`·`MemberPersonalInfoUpdateService`·`MemberProfileUpdateService`)는 `MemberLoadPort#findByIdForUpdate`로 회원을 잠가 읽는다([결정 0116](../../docs/domain/member.md#decision-0116)). `resetPassword`는 잠금 전에 `findByUsername`으로 회원을 먼저 읽는데, 바깥에 트랜잭션이 생기면 그 엔티티가 영속성 컨텍스트에 남아 잠금 조회가 **잠그기 전의 옛 값**을 돌려준다 — 잠금은 걸리지만 판정과 저장은 잠금 전에 읽은 상태로 하게 되어, 그사이 커밋된 탈퇴가 덮인다. 지금은 바깥에 트랜잭션이 없어 per-op 서비스의 잠금 조회가 트랜잭션의 첫 회원 로드다.
 
 **비밀번호 변경의 검사 순서를 뒤집지 않는다** — 동일 여부(`MEMBER_PASSWORD_SAME_AS_OLD`) →
 확인값 불일치(`MEMBER_PASSWORD_CONFIRM_MISMATCH`) 순서를 유지해야 하며, 뒤집으면 두 조건을

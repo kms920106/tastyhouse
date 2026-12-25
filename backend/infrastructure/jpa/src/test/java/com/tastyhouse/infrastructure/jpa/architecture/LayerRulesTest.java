@@ -1,18 +1,27 @@
 package com.tastyhouse.infrastructure.jpa.architecture;
 
 import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaCodeUnit;
+import com.tngtech.archunit.core.domain.JavaFieldAccess;
 import com.tngtech.archunit.core.domain.JavaMethod;
+import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchRule;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.Version;
 import org.junit.jupiter.api.Test;
 
 import static com.tngtech.archunit.base.DescribedPredicate.not;
@@ -24,6 +33,10 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class LayerRulesTest {
+
+    private static final String PERSISTENCE_ADAPTER_SUFFIX = "PersistenceAdapter";
+    private static final String LOCK_SUFFIX = "ForUpdate";
+    private static final int MIN_FOR_UPDATE_LOADS = 13;
 
     private final JavaClasses classes = new ClassFileImporter()
         .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
@@ -235,6 +248,67 @@ class LayerRulesTest {
                     "허용 목록이 낡았습니다 — 더 이상 public이 아니므로 PUBLIC_BY_NECESSITY에서 제거하세요: " + name);
             }
         }
+    }
+
+    @Test
+    void forUpdateLoadsShouldAcquirePessimisticLock() {
+        List<JavaMethod> forUpdateLoads = classes.stream()
+            .filter(javaClass -> javaClass.getSimpleName().endsWith(PERSISTENCE_ADAPTER_SUFFIX))
+            .flatMap(javaClass -> javaClass.getMethods().stream())
+            .filter(method -> method.getModifiers().contains(JavaModifier.PUBLIC))
+            .filter(method -> method.getName().endsWith(LOCK_SUFFIX))
+            .toList();
+
+        List<String> unlocked = forUpdateLoads.stream()
+            .filter(method -> !acquiresPessimisticWriteLock(method))
+            .map(JavaMethod::getFullName)
+            .toList();
+
+        assertThat(forUpdateLoads).hasSizeGreaterThanOrEqualTo(MIN_FOR_UPDATE_LOADS);
+        assertThat(unlocked)
+            .as("이름이 *ForUpdate인 영속 어댑터 메서드는 같은 클래스 안에서 setLockMode(LockModeType.PESSIMISTIC_WRITE)로 잠가야 한다. "
+                + "application의 경합 값 가드(ContendedStateLockRulesTest)는 메서드 이름만 믿는다")
+            .isEmpty();
+    }
+
+    @Test
+    void reservationSlotShouldKeepVersion() {
+        JavaClass slot = classes.get("com.tastyhouse.infrastructure.jpa.reservation.persistence.ReservationSlotJpaEntity");
+
+        assertThat(slot.getFields())
+            .as("예약 슬롯 정원은 @Version 낙관적 락이 지킨다(backend/docs/conventions/persistence.md의 경합 값 쓰기 규칙)")
+            .anyMatch(field -> field.isAnnotatedWith(Version.class));
+    }
+
+    private static boolean acquiresPessimisticWriteLock(JavaMethod root) {
+        boolean setsLockMode = false;
+        boolean usesPessimisticWrite = false;
+        Set<String> visited = new HashSet<>();
+        Deque<JavaCodeUnit> pending = new ArrayDeque<>();
+        pending.push(root);
+        while (!pending.isEmpty()) {
+            JavaCodeUnit current = pending.pop();
+            if (!visited.add(current.getFullName())) {
+                continue;
+            }
+            List<JavaCodeUnit> sameClassCallees = new ArrayList<>();
+            for (JavaMethodCall call : current.getMethodCallsFromSelf()) {
+                if (call.getTarget().getName().equals("setLockMode")) {
+                    setsLockMode = true;
+                }
+                if (call.getTarget().getOwner().equals(root.getOwner())) {
+                    call.getTarget().resolveMember().ifPresent(sameClassCallees::add);
+                }
+            }
+            for (JavaFieldAccess access : current.getFieldAccesses()) {
+                if (access.getTarget().getOwner().isEquivalentTo(LockModeType.class)
+                    && access.getTarget().getName().equals(LockModeType.PESSIMISTIC_WRITE.name())) {
+                    usesPessimisticWrite = true;
+                }
+            }
+            sameClassCallees.forEach(pending::push);
+        }
+        return setsLockMode && usesPessimisticWrite;
     }
 
     private static DescribedPredicate<JavaClass> infraOwnedQueryPort() {

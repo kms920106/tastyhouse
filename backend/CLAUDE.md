@@ -35,6 +35,7 @@
 - **api 모듈은 QueryDSL·infrastructure를 쓰지 않습니다** → [api 모듈 QueryDSL·infra 전면 금지 규칙](docs/conventions/api-layer.md#api-모듈-querydslinfra-전면-금지-규칙-archunit-강제--챕터-04로-완료)
 - **`JpaRepository`에 메서드를 선언하지 않습니다.** 조건 있는 조회는 QueryDSL 어댑터가 소유합니다 → [JpaRepository 메서드 선언 금지 규칙](docs/conventions/persistence.md#jparepository-메서드-선언-금지-규칙-조건-있는-조회는-querydsl-어댑터가-소유)
 - **엔티티의 enum 컬럼은 `String` 필드 + `@Column(columnDefinition = "VARCHAR(n)")`** 입니다 → [enum ↔ DB 컬럼 매핑 규칙](docs/conventions/persistence.md#enum--db-컬럼-매핑-규칙-엔티티-enum-컬럼은-string-필드--columncolumndefinition--varcharn)
+- **읽고 판정한 뒤 덮어쓰는 값(잔액·사용 여부·상태)과 그 행을 저장하는 경로는 `find…ForUpdate` 잠금 조회로 읽습니다**(`ContendedStateLockRulesTest`가 강제) → [경합 값 쓰기 규칙](docs/conventions/persistence.md#경합-값-쓰기-규칙-읽고-판정한-뒤-쓰는-값은-잠금조건부-updateversion-중-하나를-거친다)
 - **등록(POST) API는 생성된 `Long` id만 반환**합니다 → [등록(POST) API 응답 본문 규칙](docs/conventions/api-layer.md#등록post-api-응답-본문-규칙-생성된-long-id만-반환)
 
 ## 절 색인
@@ -90,6 +91,7 @@
 - [QueryDSL 조회 종결 형태 규칙 (`selectFrom` 엔티티 로드 · `selectOne` 존재 확인)](docs/conventions/persistence.md#querydsl-조회-종결-형태-규칙-selectfrom-엔티티-로드--selectone-존재-확인)
 - [도메인 모델 / JPA 엔티티 분리 규칙 (선별 적용, persistence는 `infrastructure-module`로)](docs/conventions/persistence.md#도메인-모델--jpa-엔티티-분리-규칙-선별-적용-persistence는-infrastructure-module로)
 - [낙관적 락 재시도 배치 규칙 (재시도 루프는 트랜잭션 경계 **밖**, 별도 Executor 빈)](docs/conventions/persistence.md#낙관적-락-재시도-배치-규칙-재시도-루프는-트랜잭션-경계-밖-별도-executor-빈)
+- [경합 값 쓰기 규칙 (읽고 판정한 뒤 쓰는 값은 잠금·조건부 UPDATE·`@Version` 중 하나를 거친다)](docs/conventions/persistence.md#경합-값-쓰기-규칙-읽고-판정한-뒤-쓰는-값은-잠금조건부-updateversion-중-하나를-거친다)
 
 ### [api-layer.md](docs/conventions/api-layer.md) — api 계층(컨트롤러·Request·Response)
 
