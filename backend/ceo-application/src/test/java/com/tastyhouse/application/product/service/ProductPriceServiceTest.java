@@ -333,7 +333,7 @@ class ProductPriceServiceTest {
         }
 
         @Override
-        public List<Product> findAllActiveByShopIdAndIdIn(ShopId shopId, List<ProductId> ids) {
+        public List<Product> findAllActiveByShopIdAndIdInForUpdate(ShopId shopId, List<ProductId> ids) {
             List<Product> found = new ArrayList<>();
             for (ProductId id : ids) {
                 Product product = products.get(id.value());
@@ -358,6 +358,16 @@ class ProductPriceServiceTest {
         @Override
         public Optional<Product> findByIdIncludingDeleted(ProductId id) {
             return findActiveById(id);
+        }
+
+        @Override
+        public long countVisibleByShopIdExcluding(ShopId shopId, List<ProductId> excludedIds) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public long countVisibleRepresentativeByShopIdExcluding(ShopId shopId, List<ProductId> excludedIds) {
+            throw new UnsupportedOperationException();
         }
 
         @Override
@@ -397,6 +407,26 @@ class ProductPriceServiceTest {
 
         @Override
         public long countActiveByCategoryId(ProductCategoryId productCategoryId) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public Optional<Product> findActiveByIdForUpdate(ProductId id) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<Product> findAllActiveByShopIdAndIdIn(ShopId shopId, List<ProductId> ids) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<Product> findAllActiveByShopIdAndCategoryIdForUpdate(ShopId shopId, ProductCategoryId productCategoryId) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public long countActiveByShopIdAndCategoryId(ShopId shopId, ProductCategoryId productCategoryId) {
             throw new UnsupportedOperationException();
         }
     }
@@ -441,7 +471,7 @@ class ProductPriceServiceTest {
         }
 
         @Override
-        public List<ProductPrice> findAllByProductId(ProductId productId) {
+        public List<ProductPrice> findAllByProductIdForUpdate(ProductId productId) {
             return rows.values().stream()
                 .filter(price -> price.getProductId().equals(productId))
                 .sorted(Comparator.comparingInt(ProductPrice::getSort))
@@ -449,7 +479,7 @@ class ProductPriceServiceTest {
         }
 
         @Override
-        public List<ProductPrice> findAllOfActiveProductsByShopId(ShopId shopId) {
+        public List<ProductPrice> findAllOfActiveProductsByShopIdForUpdate(ShopId shopId) {
             return List.copyOf(rows.values());
         }
 
@@ -459,6 +489,21 @@ class ProductPriceServiceTest {
                 rows.remove(id.value());
                 deleted.add(id.value());
             }
+        }
+
+        @Override
+        public Optional<ProductPrice> findByIdForUpdate(ProductPriceId id) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<ProductPrice> findAllByProductId(ProductId productId) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<ProductPrice> findAllOfActiveProductsByShopId(ShopId shopId) {
+            throw new UnsupportedOperationException();
         }
     }
 

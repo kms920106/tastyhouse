@@ -22,6 +22,11 @@ public final class IntegrationFixtures {
         "MEMBER_COUPON",
         "COUPON",
         "MEMBER_WITHDRAWAL",
+        "SHOP_REQUEST_INDEX",
+        "SHOP_STORE_PRICE_VERIFICATION_ITEM",
+        "SHOP_STORE_PRICE_VERIFICATION",
+        "PRODUCT_PRICE",
+        "PRODUCT",
         "SHOP",
         "MEMBER"
     );
@@ -87,6 +92,43 @@ public final class IntegrationFixtures {
                 + "VALUES (?, ?, ?, ?, ?, ?)",
             1L, name, 37.5, 127.0, now, now
         );
+    }
+
+    public long insertProduct(long shopId, String name, int originalPrice) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PRODUCT (shop_id, name, original_price, is_sold_out, is_visible, is_rating_excluded, is_deleted, "
+                + "single_serving, sort, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            shopId, name, originalPrice, 0, 1, 0, 0, 0, 1, now, now
+        );
+    }
+
+    public long insertProductPrice(long productId, int deliveryPrice) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PRODUCT_PRICE (product_id, delivery_price, sort, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+            productId, deliveryPrice, 0, now, now
+        );
+    }
+
+    public long insertPendingStorePriceVerification(long shopId, long productId, long productPriceId, int storePrice) {
+        LocalDateTime now = LocalDateTime.now();
+        long verificationId = insert(
+            "INSERT INTO SHOP_STORE_PRICE_VERIFICATION (shop_id, price_list_file_id, status, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?)",
+            shopId, 1L, "PENDING", now, now
+        );
+        insert(
+            "INSERT INTO SHOP_STORE_PRICE_VERIFICATION_ITEM (verification_id, product_id, product_price_id, store_price, "
+                + "apply_pickup_same_price, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            verificationId, productId, productPriceId, storePrice, 0, now, now
+        );
+        insert(
+            "INSERT INTO SHOP_REQUEST_INDEX (shop_id, request_type, source_request_id, summary, status, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            shopId, "STORE_PRICE_VERIFICATION", verificationId, "매장가격 인증", "PENDING", now, now
+        );
+        return verificationId;
     }
 
     public long insertAmountCoupon(String name, int discountAmount) {

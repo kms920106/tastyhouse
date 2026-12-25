@@ -498,9 +498,26 @@ class ProductAvailabilityServiceTest {
         }
 
         @Override
-        public List<Product> findAllActiveByShopIdAndIdIn(ShopId shopId, List<ProductId> ids) {
+        public List<Product> findAllActiveByShopIdAndIdInForUpdate(ShopId shopId, List<ProductId> ids) {
             List<Long> raw = ids.stream().map(ProductId::value).toList();
             return products.stream().filter(product -> raw.contains(product.getId())).toList();
+        }
+
+        @Override
+        public long countVisibleByShopIdExcluding(ShopId shopId, List<ProductId> excludedIds) {
+            return visibleCount - products.stream()
+                .filter(product -> excludedIds.contains(product.getProductId()))
+                .filter(Product::isVisible)
+                .count();
+        }
+
+        @Override
+        public long countVisibleRepresentativeByShopIdExcluding(ShopId shopId, List<ProductId> excludedIds) {
+            return visibleRepresentativeCount - products.stream()
+                .filter(product -> excludedIds.contains(product.getProductId()))
+                .filter(Product::isVisible)
+                .filter(Product::isRepresentative)
+                .count();
         }
 
         @Override
@@ -549,6 +566,26 @@ class ProductAvailabilityServiceTest {
         public long countActiveByCategoryId(ProductCategoryId productCategoryId) {
             throw new UnsupportedOperationException();
         }
+
+        @Override
+        public Optional<Product> findActiveByIdForUpdate(ProductId id) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<Product> findAllActiveByShopIdAndIdIn(ShopId shopId, List<ProductId> ids) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<Product> findAllActiveByShopIdAndCategoryIdForUpdate(ShopId shopId, ProductCategoryId productCategoryId) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public long countActiveByShopIdAndCategoryId(ShopId shopId, ProductCategoryId productCategoryId) {
+            throw new UnsupportedOperationException();
+        }
     }
 
     private record ProductOptionPersistenceStub(List<ProductOption> options) implements ProductOptionLoadPort, ProductOptionSavePort {
@@ -564,13 +601,13 @@ class ProductAvailabilityServiceTest {
         }
 
         @Override
-        public List<ProductOption> findAllByIdIn(List<ProductOptionId> ids) {
+        public List<ProductOption> findAllByIdInForUpdate(List<ProductOptionId> ids) {
             List<Long> raw = ids.stream().map(ProductOptionId::value).toList();
             return options.stream().filter(option -> raw.contains(option.getId())).toList();
         }
 
         @Override
-        public List<ProductOption> findAllByOptionGroupId(ProductOptionGroupId optionGroupId) {
+        public List<ProductOption> findAllByOptionGroupIdForUpdate(ProductOptionGroupId optionGroupId) {
             return options.stream()
                 .filter(option -> option.getOptionGroupId().equals(optionGroupId))
                 .toList();
@@ -579,6 +616,16 @@ class ProductAvailabilityServiceTest {
         @Override
         public List<ProductOption> findAllSoldOutExpiredBefore(LocalDateTime baseTime) {
             return List.of();
+        }
+
+        @Override
+        public Optional<ProductOption> findByIdForUpdate(ProductOptionId id) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<ProductOption> findAllByOptionGroupId(ProductOptionGroupId optionGroupId) {
+            throw new UnsupportedOperationException();
         }
     }
 
@@ -597,13 +644,13 @@ class ProductAvailabilityServiceTest {
         }
 
         @Override
-        public List<ProductCommonOption> findAllByIdIn(List<ProductCommonOptionId> ids) {
+        public List<ProductCommonOption> findAllByIdInForUpdate(List<ProductCommonOptionId> ids) {
             List<Long> raw = ids.stream().map(ProductCommonOptionId::value).toList();
             return options.stream().filter(option -> raw.contains(option.getId())).toList();
         }
 
         @Override
-        public List<ProductCommonOption> findAllByOptionGroupId(ProductOptionGroupId optionGroupId) {
+        public List<ProductCommonOption> findAllByOptionGroupIdForUpdate(ProductOptionGroupId optionGroupId) {
             return options.stream()
                 .filter(option -> option.getOptionGroupId().equals(optionGroupId))
                 .toList();
@@ -612,6 +659,11 @@ class ProductAvailabilityServiceTest {
         @Override
         public List<ProductCommonOption> findAllSoldOutExpiredBefore(LocalDateTime baseTime) {
             return List.of();
+        }
+
+        @Override
+        public Optional<ProductCommonOption> findByIdForUpdate(ProductCommonOptionId id) {
+            throw new UnsupportedOperationException();
         }
     }
 

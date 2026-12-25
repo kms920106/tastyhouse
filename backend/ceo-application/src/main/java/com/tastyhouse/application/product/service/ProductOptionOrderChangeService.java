@@ -52,7 +52,7 @@ class ProductOptionOrderChangeService implements ProductOptionOrderChangeUseCase
         productOptionGroupOwnershipValidator.validateOptionGroupShop(shopId, optionGroupId);
 
         Map<Long, ProductOption> byId = productOptionLoadPort
-            .findAllByOptionGroupId(ProductOptionGroupId.of(optionGroupId)).stream()
+            .findAllByOptionGroupIdForUpdate(ProductOptionGroupId.of(optionGroupId)).stream()
             .collect(Collectors.toMap(ProductOption::getId, Function.identity()));
 
         List<Long> requested = distinct(optionIds);

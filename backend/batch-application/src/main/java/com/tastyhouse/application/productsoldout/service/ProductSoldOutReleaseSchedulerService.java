@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import com.tastyhouse.domain.product.model.Product;
 import com.tastyhouse.domain.product.model.ProductCommonOption;
 import com.tastyhouse.domain.product.model.ProductOption;
+import com.tastyhouse.domain.product.vo.ProductCommonOptionId;
 import com.tastyhouse.application.product.port.out.write.ProductCommonOptionLoadPort;
 import com.tastyhouse.application.product.port.out.write.ProductLoadPort;
 import com.tastyhouse.application.product.port.out.write.ProductOptionLoadPort;
@@ -52,31 +53,50 @@ class ProductSoldOutReleaseSchedulerService implements ReleaseExpiredSoldOutUseC
         }
 
         int succeeded = 0;
+        int skipped = 0;
         int failed = 0;
 
         for (Product product : products) {
-            if (productSoldOutReleaseExecutor.releaseProduct(product)) {
-                succeeded++;
-            } else {
+            try {
+                if (productSoldOutReleaseExecutor.releaseProduct(product.getProductId(), now) == SoldOutReleaseOutcome.RELEASED) {
+                    succeeded++;
+                } else {
+                    skipped++;
+                }
+            } catch (Exception e) {
+                log.error("메뉴 품절 자동해제 실패: productId={}, soldOutUntil={}",
+                    product.getId(), product.getSoldOutUntil(), e);
                 failed++;
             }
         }
         for (ProductOption option : options) {
-            if (productSoldOutReleaseExecutor.releaseOption(option)) {
-                succeeded++;
-            } else {
+            try {
+                if (productSoldOutReleaseExecutor.releaseOption(option.getProductOptionId(), now) == SoldOutReleaseOutcome.RELEASED) {
+                    succeeded++;
+                } else {
+                    skipped++;
+                }
+            } catch (Exception e) {
+                log.error("옵션 품절 자동해제 실패: optionId={}, soldOutUntil={}",
+                    option.getId(), option.getSoldOutUntil(), e);
                 failed++;
             }
         }
         for (ProductCommonOption option : commonOptions) {
-            if (productSoldOutReleaseExecutor.releaseCommonOption(option)) {
-                succeeded++;
-            } else {
+            try {
+                if (productSoldOutReleaseExecutor.releaseCommonOption(ProductCommonOptionId.of(option.getId()), now) == SoldOutReleaseOutcome.RELEASED) {
+                    succeeded++;
+                } else {
+                    skipped++;
+                }
+            } catch (Exception e) {
+                log.error("공통 옵션 품절 자동해제 실패: commonOptionId={}, soldOutUntil={}",
+                    option.getId(), option.getSoldOutUntil(), e);
                 failed++;
             }
         }
 
-        log.info("품절 자동해제 완료: now={}, 메뉴 {} 건, 옵션 {} 건, 공통옵션 {} 건, 성공 {} 건, 실패 {} 건",
-            now, products.size(), options.size(), commonOptions.size(), succeeded, failed);
+        log.info("품절 자동해제 완료: now={}, 메뉴 {} 건, 옵션 {} 건, 공통옵션 {} 건, 성공 {} 건, 건너뜀 {} 건, 실패 {} 건",
+            now, products.size(), options.size(), commonOptions.size(), succeeded, skipped, failed);
     }
 }

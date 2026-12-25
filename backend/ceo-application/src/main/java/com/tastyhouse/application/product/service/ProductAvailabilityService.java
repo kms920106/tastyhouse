@@ -51,11 +51,11 @@ class ProductAvailabilityService {
             .filter(product -> !product.isVisible())
             .toList();
 
+        List<ProductId> requestedIds = distinct(productIds);
         long visibleShortfall =
-            Math.max(0, 1 - (productLoadPort.countVisibleByShopId(shopId) - candidates.size()));
-        long representativeTargets = candidates.stream().filter(Product::isRepresentative).count();
+            Math.max(0, 1 - productLoadPort.countVisibleByShopIdExcluding(shopId, requestedIds));
         long representativeShortfall =
-            Math.max(0, 1 - (productLoadPort.countVisibleRepresentativeByShopId(shopId) - representativeTargets));
+            Math.max(0, 1 - productLoadPort.countVisibleRepresentativeByShopIdExcluding(shopId, requestedIds));
 
         Map<Long, ProductAvailabilityFailure> rejected = new LinkedHashMap<>();
         rejectFromTail(candidates, rejected, representativeShortfall,
@@ -161,7 +161,7 @@ class ProductAvailabilityService {
 
     private LoadedProducts loadProducts(ShopId shopId, List<ProductId> productIds) {
         List<ProductId> distinctIds = distinct(productIds);
-        List<Product> found = productLoadPort.findAllActiveByShopIdAndIdIn(shopId, distinctIds);
+        List<Product> found = productLoadPort.findAllActiveByShopIdAndIdInForUpdate(shopId, distinctIds);
 
         Map<Long, Product> byId = new LinkedHashMap<>();
         found.forEach(product -> byId.put(product.getId(), product));

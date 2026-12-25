@@ -31,6 +31,7 @@ class ProductSoldOutReleaseSchedulerServiceTest {
 
     private static final ShopId SHOP_ID = ShopId.of(1L);
     private static final LocalDateTime PAST = LocalDateTime.of(2026, 8, 17, 9, 0);
+    private static final LocalDateTime FUTURE = LocalDateTime.of(2999, 1, 1, 0, 0);
 
     @Test
     @DisplayName("한 건이 실패해도 예외를 삼키고 나머지 건을 계속 처리한다")
@@ -84,6 +85,54 @@ class ProductSoldOutReleaseSchedulerServiceTest {
         assertThat(productPersistence.saved).isEmpty();
     }
 
+    @Test
+    @DisplayName("목록을 뽑은 뒤 점주가 품절을 다시 걸었으면 잠근 뒤 재판정해 셋 다 건너뛴다")
+    void releaseExpiredSoldOut_skipsWhenNoLongerExpired() {
+        Product extendedProduct = soldOutProduct(10L, "떡볶이");
+        extendedProduct.markSoldOut(FUTURE);
+        ProductOption indefiniteOption = soldOutOption();
+        indefiniteOption.markSoldOut(null);
+        ProductCommonOption releasedCommonOption = soldOutCommonOption();
+        releasedCommonOption.releaseSoldOut();
+
+        ProductPersistenceStub products = new ProductPersistenceStub(
+            List.of(soldOutProduct(10L, "떡볶이")), List.of(extendedProduct), null);
+        ProductOptionPersistenceStub options = new ProductOptionPersistenceStub(
+            List.of(soldOutOption()), List.of(indefiniteOption), new ArrayList<>());
+        ProductCommonOptionPersistenceStub commonOptions = new ProductCommonOptionPersistenceStub(
+            List.of(soldOutCommonOption()), List.of(releasedCommonOption), new ArrayList<>());
+
+        new Fixture(products, options, commonOptions).service.releaseExpiredSoldOut();
+
+        assertThat(products.lockedIds).containsExactly(10L);
+        assertThat(products.saved).isEmpty();
+        assertThat(options.saved()).isEmpty();
+        assertThat(commonOptions.saved()).isEmpty();
+        assertThat(extendedProduct.isSoldOut()).isTrue();
+        assertThat(extendedProduct.getSoldOutUntil()).isEqualTo(FUTURE);
+        assertThat(indefiniteOption.isSoldOut()).isTrue();
+    }
+
+    @Test
+    @DisplayName("목록을 뽑은 뒤 삭제된 행은 건너뛰고 다음 건을 처리한다")
+    void releaseExpiredSoldOut_skipsDeletedRow() {
+        Product deleted = soldOutProduct(10L, "삭제메뉴");
+        Product healthy = soldOutProduct(11L, "정상메뉴");
+        ProductPersistenceStub products = new ProductPersistenceStub(
+            List.of(deleted, healthy), List.of(healthy), null);
+        ProductOptionPersistenceStub options = new ProductOptionPersistenceStub(
+            List.of(soldOutOption()), List.of(), new ArrayList<>());
+        ProductCommonOptionPersistenceStub commonOptions = new ProductCommonOptionPersistenceStub(
+            List.of(soldOutCommonOption()), List.of(), new ArrayList<>());
+
+        new Fixture(products, options, commonOptions).service.releaseExpiredSoldOut();
+
+        assertThat(products.lockedIds).containsExactly(10L, 11L);
+        assertThat(products.saved).containsExactly(healthy);
+        assertThat(options.saved()).isEmpty();
+        assertThat(commonOptions.saved()).isEmpty();
+    }
+
     private static Product soldOutProduct(Long id, String name) {
         Product product = Product.reconstitute(
             id, SHOP_ID, ProductCategoryId.of(2L), name, "설명", 10000,
@@ -123,7 +172,9 @@ class ProductSoldOutReleaseSchedulerServiceTest {
             ProductCommonOptionPersistenceStub productCommonOptionPersistence
         ) {
             ProductSoldOutReleaseExecutor executor = new ProductSoldOutReleaseExecutor(
-                productPersistence, productOptionPersistence, productCommonOptionPersistence);
+                productPersistence, productPersistence,
+                productOptionPersistence, productOptionPersistence,
+                productCommonOptionPersistence, productCommonOptionPersistence);
             this.service = new ProductSoldOutReleaseSchedulerService(
                 productPersistence, productOptionPersistence, productCommonOptionPersistence, executor);
         }
@@ -132,11 +183,18 @@ class ProductSoldOutReleaseSchedulerServiceTest {
     private static final class ProductPersistenceStub implements ProductLoadPort, ProductSavePort {
 
         private final List<Product> expired;
+        private final List<Product> current;
         private final Long failingId;
         private final List<Product> saved = new ArrayList<>();
+        private final List<Long> lockedIds = new ArrayList<>();
 
         private ProductPersistenceStub(List<Product> expired, Long failingId) {
+            this(expired, expired, failingId);
+        }
+
+        private ProductPersistenceStub(List<Product> expired, List<Product> current, Long failingId) {
             this.expired = expired;
+            this.current = current;
             this.failingId = failingId;
         }
 
@@ -157,6 +215,16 @@ class ProductSoldOutReleaseSchedulerServiceTest {
         @Override
         public List<Product> findAllActiveByShopIdAndIdIn(ShopId shopId, List<ProductId> ids) {
             return List.of();
+        }
+
+        @Override
+        public long countVisibleByShopIdExcluding(ShopId shopId, List<ProductId> excludedIds) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public long countVisibleRepresentativeByShopIdExcluding(ShopId shopId, List<ProductId> excludedIds) {
+            throw new UnsupportedOperationException();
         }
 
         @Override
@@ -204,9 +272,38 @@ class ProductSoldOutReleaseSchedulerServiceTest {
         public long countActiveByCategoryId(ProductCategoryId productCategoryId) {
             throw new UnsupportedOperationException();
         }
+
+        @Override
+        public Optional<Product> findActiveByIdForUpdate(ProductId id) {
+            lockedIds.add(id.value());
+            return current.stream().filter(product -> product.getId().equals(id.value())).findFirst();
+        }
+
+        @Override
+        public List<Product> findAllActiveByShopIdAndIdInForUpdate(ShopId shopId, List<ProductId> ids) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<Product> findAllActiveByShopIdAndCategoryIdForUpdate(ShopId shopId, ProductCategoryId productCategoryId) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public long countActiveByShopIdAndCategoryId(ShopId shopId, ProductCategoryId productCategoryId) {
+            throw new UnsupportedOperationException();
+        }
     }
 
-    private record ProductOptionPersistenceStub(List<ProductOption> expired) implements ProductOptionLoadPort, ProductOptionSavePort {
+    private record ProductOptionPersistenceStub(
+        List<ProductOption> expired,
+        List<ProductOption> current,
+        List<ProductOption> saved
+    ) implements ProductOptionLoadPort, ProductOptionSavePort {
+
+        private ProductOptionPersistenceStub(List<ProductOption> expired) {
+            this(expired, expired, new ArrayList<>());
+        }
 
         @Override
         public Optional<ProductOption> findById(ProductOptionId id) {
@@ -215,11 +312,12 @@ class ProductSoldOutReleaseSchedulerServiceTest {
 
         @Override
         public ProductOption save(ProductOption productOption) {
+            saved.add(productOption);
             return productOption;
         }
 
         @Override
-        public List<ProductOption> findAllByIdIn(List<ProductOptionId> ids) {
+        public List<ProductOption> findAllByIdInForUpdate(List<ProductOptionId> ids) {
             return List.of();
         }
 
@@ -232,11 +330,27 @@ class ProductSoldOutReleaseSchedulerServiceTest {
         public List<ProductOption> findAllSoldOutExpiredBefore(LocalDateTime baseTime) {
             return expired;
         }
+
+        @Override
+        public Optional<ProductOption> findByIdForUpdate(ProductOptionId id) {
+            return current.stream().filter(option -> option.getId().equals(id.value())).findFirst();
+        }
+
+        @Override
+        public List<ProductOption> findAllByOptionGroupIdForUpdate(ProductOptionGroupId optionGroupId) {
+            throw new UnsupportedOperationException();
+        }
     }
 
     private record ProductCommonOptionPersistenceStub(
-        List<ProductCommonOption> expired
+        List<ProductCommonOption> expired,
+        List<ProductCommonOption> current,
+        List<ProductCommonOption> saved
     ) implements ProductCommonOptionLoadPort, ProductCommonOptionSavePort {
+
+        private ProductCommonOptionPersistenceStub(List<ProductCommonOption> expired) {
+            this(expired, expired, new ArrayList<>());
+        }
 
         @Override
         public Optional<ProductCommonOption> findById(ProductCommonOptionId id) {
@@ -245,22 +359,28 @@ class ProductSoldOutReleaseSchedulerServiceTest {
 
         @Override
         public ProductCommonOption save(ProductCommonOption productCommonOption) {
+            saved.add(productCommonOption);
             return productCommonOption;
         }
 
         @Override
-        public List<ProductCommonOption> findAllByIdIn(List<ProductCommonOptionId> ids) {
+        public List<ProductCommonOption> findAllByIdInForUpdate(List<ProductCommonOptionId> ids) {
             return List.of();
         }
 
         @Override
-        public List<ProductCommonOption> findAllByOptionGroupId(ProductOptionGroupId optionGroupId) {
+        public List<ProductCommonOption> findAllByOptionGroupIdForUpdate(ProductOptionGroupId optionGroupId) {
             return List.of();
         }
 
         @Override
         public List<ProductCommonOption> findAllSoldOutExpiredBefore(LocalDateTime baseTime) {
             return expired;
+        }
+
+        @Override
+        public Optional<ProductCommonOption> findByIdForUpdate(ProductCommonOptionId id) {
+            return current.stream().filter(option -> option.getId().equals(id.value())).findFirst();
         }
     }
 }

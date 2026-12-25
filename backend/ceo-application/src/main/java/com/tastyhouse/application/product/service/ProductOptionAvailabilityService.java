@@ -215,10 +215,10 @@ class ProductOptionAvailabilityService {
 
         List<ProductOption> options = distinctOptionIds.isEmpty()
             ? List.of()
-            : productOptionLoadPort.findAllByIdIn(distinctOptionIds);
+            : productOptionLoadPort.findAllByIdInForUpdate(distinctOptionIds);
         List<ProductCommonOption> commonOptions = distinctCommonIds.isEmpty()
             ? List.of()
-            : productCommonOptionLoadPort.findAllByIdIn(distinctCommonIds);
+            : productCommonOptionLoadPort.findAllByIdInForUpdate(distinctCommonIds);
 
         Map<Long, ProductOptionGroup> optionGroups = loadOptionGroups(options);
         Map<Long, ProductCommonOptionGroup> commonGroups = loadCommonOptionGroups(commonOptions);
@@ -307,7 +307,7 @@ class ProductOptionAvailabilityService {
             List<ProductOption> groupTargets = sortedBySort(entry.getValue(), ProductOption::getSort);
 
             long selectable = productOptionLoadPort
-                .findAllByOptionGroupId(ProductOptionGroupId.of(entry.getKey())).stream()
+                .findAllByOptionGroupIdForUpdate(ProductOptionGroupId.of(entry.getKey())).stream()
                 .filter(option -> !option.isSoldOut() && option.isVisible())
                 .count();
 
@@ -335,7 +335,7 @@ class ProductOptionAvailabilityService {
                 sortedBySort(entry.getValue(), ProductCommonOption::getSort);
 
             long selectable = productCommonOptionLoadPort
-                .findAllByOptionGroupId(ProductOptionGroupId.of(entry.getKey())).stream()
+                .findAllByOptionGroupIdForUpdate(ProductOptionGroupId.of(entry.getKey())).stream()
                 .filter(option -> !option.isSoldOut() && option.isVisible())
                 .count();
 

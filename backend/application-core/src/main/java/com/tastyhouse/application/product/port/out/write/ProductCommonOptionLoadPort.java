@@ -12,9 +12,11 @@ public interface ProductCommonOptionLoadPort {
 
     Optional<ProductCommonOption> findById(ProductCommonOptionId id);
 
-    List<ProductCommonOption> findAllByIdIn(List<ProductCommonOptionId> ids);
+    Optional<ProductCommonOption> findByIdForUpdate(ProductCommonOptionId id);
 
-    List<ProductCommonOption> findAllByOptionGroupId(ProductOptionGroupId optionGroupId);
+    List<ProductCommonOption> findAllByIdInForUpdate(List<ProductCommonOptionId> ids);
+
+    List<ProductCommonOption> findAllByOptionGroupIdForUpdate(ProductOptionGroupId optionGroupId);
 
     List<ProductCommonOption> findAllSoldOutExpiredBefore(LocalDateTime baseTime);
 }

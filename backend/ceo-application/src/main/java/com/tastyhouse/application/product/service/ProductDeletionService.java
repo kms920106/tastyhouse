@@ -37,7 +37,7 @@ class ProductDeletionService {
             throw new ApplicationException(ApplicationErrorCode.PRODUCT_AVAILABILITY_TARGET_EMPTY);
         }
 
-        List<Product> found = productLoadPort.findAllActiveByShopIdAndIdIn(shopId, distinctIds);
+        List<Product> found = productLoadPort.findAllActiveByShopIdAndIdInForUpdate(shopId, distinctIds);
         Map<Long, Product> byId = new LinkedHashMap<>();
         found.forEach(product -> byId.put(product.getId(), product));
 
@@ -54,10 +54,9 @@ class ProductDeletionService {
             .toList();
 
         long visibleShortfall =
-            Math.max(0, 1 - (productLoadPort.countVisibleByShopId(shopId) - visibleTargets.size()));
-        long representativeTargets = visibleTargets.stream().filter(Product::isRepresentative).count();
-        long representativeShortfall = Math.max(0,
-            1 - (productLoadPort.countVisibleRepresentativeByShopId(shopId) - representativeTargets));
+            Math.max(0, 1 - productLoadPort.countVisibleByShopIdExcluding(shopId, distinctIds));
+        long representativeShortfall =
+            Math.max(0, 1 - productLoadPort.countVisibleRepresentativeByShopIdExcluding(shopId, distinctIds));
 
         Map<Long, ProductAvailabilityFailure> rejected = new LinkedHashMap<>();
         rejectFromTail(visibleTargets, rejected, representativeShortfall,

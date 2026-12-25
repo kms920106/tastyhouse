@@ -184,7 +184,7 @@ class ProductOptionGroupMergeService {
 
     private void validateBaseSelectable(ProductOptionGroup base) {
         List<ProductOption> baseOptions =
-            optionLoadPort.findAllByOptionGroupId(base.getProductOptionGroupId());
+            optionLoadPort.findAllByOptionGroupIdForUpdate(base.getProductOptionGroupId());
         long selectable = baseOptions.stream().filter(ProductOptionSelectionRule::selectable).count();
         if (selectable < ProductOptionSelectionRule.minRemaining(base)) {
             throw new DomainException(DomainErrorCode.PRODUCT_OPTION_MIN_SELECT_VIOLATION);
@@ -222,7 +222,7 @@ class ProductOptionGroupMergeService {
     }
 
     private void hideOptionsOf(ProductOptionGroup target) {
-        for (ProductOption option : optionLoadPort.findAllByOptionGroupId(target.getProductOptionGroupId())) {
+        for (ProductOption option : optionLoadPort.findAllByOptionGroupIdForUpdate(target.getProductOptionGroupId())) {
             if (!option.isVisible()) {
                 continue;
             }

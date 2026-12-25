@@ -54,7 +54,7 @@ class ProductExposureService {
         LocalDate endDate,
         List<ProductExposureHour> hours
     ) {
-        Product product = loadProduct(productId);
+        Product product = loadProductForUpdate(productId);
         validateDayTypes(hours);
 
         product.changeExposurePeriod(startDate, endDate);
@@ -67,7 +67,7 @@ class ProductExposureService {
     }
 
     public void clearSchedule(ProductId productId) {
-        Product product = loadProduct(productId);
+        Product product = loadProductForUpdate(productId);
         product.changeExposurePeriod(null, null);
         productSavePort.save(product);
         productExposureHourSavePort.deleteAllByProductId(productId);
@@ -110,6 +110,11 @@ class ProductExposureService {
 
     private Product loadProduct(ProductId productId) {
         return productLoadPort.findActiveById(productId)
+            .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
+    }
+
+    private Product loadProductForUpdate(ProductId productId) {
+        return productLoadPort.findActiveByIdForUpdate(productId)
             .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
     }
 }

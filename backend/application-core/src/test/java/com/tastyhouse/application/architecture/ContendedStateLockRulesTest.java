@@ -32,7 +32,7 @@ class ContendedStateLockRulesTest {
     private static final String WRITE_PORT_PACKAGE_SEGMENT = ".port.out.write";
     private static final String DOMAIN_PACKAGE = "com.tastyhouse.domain";
     private static final Set<String> SAVE_METHOD_NAMES = Set.of("save", "saveImmediately");
-    private static final int MIN_CONTENDED_SAVE_METHODS = 36;
+    private static final int MIN_CONTENDED_SAVE_METHODS = 68;
 
     private static final Set<String> CONTENDED_AGGREGATES = Set.of(
         "MemberCoupon",
@@ -44,7 +44,11 @@ class ContendedStateLockRulesTest {
         "Member",
         "MemberReferral",
         "SmsVerification",
-        "MailVerification"
+        "MailVerification",
+        "Product",
+        "ProductOption",
+        "ProductCommonOption",
+        "ProductPrice"
     );
 
     private static final Set<String> INSERT_ONLY = Set.of(
@@ -57,7 +61,9 @@ class ContendedStateLockRulesTest {
         "com.tastyhouse.application.member.service.MemberRegistrationService.signUpSocial(java.lang.String, java.lang.String, java.lang.String, com.tastyhouse.domain.member.model.MemberGender, java.lang.Integer, java.lang.String, boolean, boolean, boolean, java.lang.String)",
         "com.tastyhouse.application.member.referral.service.ReferralRegistrationService.register(com.tastyhouse.domain.member.vo.MemberId, com.tastyhouse.domain.member.vo.MemberId)",
         "com.tastyhouse.application.phoneverification.service.SmsVerificationService.issue(java.lang.String)",
-        "com.tastyhouse.application.emailverification.service.MailVerificationService.issue(java.lang.String, com.tastyhouse.domain.emailverification.model.MailVerificationPurpose)"
+        "com.tastyhouse.application.emailverification.service.MailVerificationService.issue(java.lang.String, com.tastyhouse.domain.emailverification.model.MailVerificationPurpose)",
+        "com.tastyhouse.application.product.service.ProductRegistrationService.createProduct(com.tastyhouse.domain.shop.vo.ShopId, com.tastyhouse.domain.product.vo.ProductCategoryId, java.lang.String, java.lang.String, java.lang.Integer, java.lang.Integer, java.math.BigDecimal, java.lang.Double, java.lang.Integer, boolean, java.lang.Integer, boolean, boolean, java.lang.Integer, boolean, java.lang.String, boolean)",
+        "com.tastyhouse.application.product.service.ProductRegistrationService.saveProductOption(com.tastyhouse.domain.product.vo.ProductOptionGroupId, java.lang.String, java.lang.Integer, java.lang.Integer, boolean, boolean, java.lang.Integer, java.lang.Integer)"
     );
 
     private static final Set<String> CALLER_LOCKED = Set.of(
@@ -151,7 +157,7 @@ class ContendedStateLockRulesTest {
                 .anyMatch(target -> target.getName().endsWith(LOCK_SUFFIX) && returnsAggregate(target, ports.aggregate()));
             List<String> unlockedLoads = accesses.stream()
                 .filter(target -> !target.getName().endsWith(LOCK_SUFFIX))
-                .filter(target -> !target.getOwner().equals(method.getOwner()))
+                .filter(target -> !topLevelName(target.getOwner()).equals(topLevelName(method.getOwner())))
                 .filter(target -> !target.getOwner().equals(ports.savePort()))
                 .filter(target -> !target.getOwner().getPackageName().startsWith(DOMAIN_PACKAGE))
                 .filter(target -> returnsAggregate(target, ports.aggregate()))
@@ -207,6 +213,12 @@ class ContendedStateLockRulesTest {
             }
         }
         return accesses;
+    }
+
+    private static String topLevelName(JavaClass javaClass) {
+        String fullName = javaClass.getFullName();
+        int nested = fullName.indexOf('$');
+        return nested < 0 ? fullName : fullName.substring(0, nested);
     }
 
     private static boolean returnsAggregate(AccessTarget.CodeUnitAccessTarget target, JavaClass aggregate) {

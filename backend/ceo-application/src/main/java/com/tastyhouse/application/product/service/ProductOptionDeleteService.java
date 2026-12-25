@@ -43,13 +43,13 @@ class ProductOptionDeleteService implements ProductOptionDeleteUseCase {
 
         shopOwnershipValidator.validateOwnership(ceoId, shopId);
 
-        ProductOption option = productOptionGroupOwnershipValidator.loadOwnedOption(shopId, optionId);
+        ProductOption option = productOptionGroupOwnershipValidator.loadOwnedOptionForUpdate(shopId, optionId);
         Long optionGroupId = option.getOptionGroupId().value();
         ProductOptionGroup group =
             productOptionGroupOwnershipValidator.loadOwnedOptionGroup(shopId, optionGroupId);
 
         List<ProductOption> groupOptions =
-            productOptionLoadPort.findAllByOptionGroupId(group.getProductOptionGroupId());
+            productOptionLoadPort.findAllByOptionGroupIdForUpdate(group.getProductOptionGroupId());
 
         ProductOptionSelectionRule.validateRemainingAfterBlocking(group, option, groupOptions);
 

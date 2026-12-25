@@ -12,7 +12,13 @@ public interface ProductPriceLoadPort {
 
     Optional<ProductPrice> findById(ProductPriceId id);
 
+    Optional<ProductPrice> findByIdForUpdate(ProductPriceId id);
+
     List<ProductPrice> findAllByProductId(ProductId productId);
 
+    List<ProductPrice> findAllByProductIdForUpdate(ProductId productId);
+
     List<ProductPrice> findAllOfActiveProductsByShopId(ShopId shopId);
+
+    List<ProductPrice> findAllOfActiveProductsByShopIdForUpdate(ShopId shopId);
 }

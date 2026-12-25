@@ -84,7 +84,7 @@ class ProductOptionGroupMergeServiceTest {
 
         fixture.merge(TARGET_GROUP);
 
-        List<ProductOption> targetOptions = fixture.options.findAllByOptionGroupId(
+        List<ProductOption> targetOptions = fixture.options.findAllByOptionGroupIdForUpdate(
             ProductOptionGroupId.of(TARGET_GROUP));
         assertThat(targetOptions).isNotEmpty();
         assertThat(targetOptions).allSatisfy(option -> {
@@ -263,7 +263,7 @@ class ProductOptionGroupMergeServiceTest {
     void merge_baseCannotSatisfyMinSelect_rejected() {
         Fixture fixture = defaultFixture();
 
-        fixture.options.findAllByOptionGroupId(ProductOptionGroupId.of(BASE_GROUP))
+        fixture.options.findAllByOptionGroupIdForUpdate(ProductOptionGroupId.of(BASE_GROUP))
             .forEach(ProductOption::hide);
 
         assertThatThrownBy(() -> fixture.merge(TARGET_GROUP))
@@ -351,7 +351,7 @@ class ProductOptionGroupMergeServiceTest {
         }
 
         private List<Long> optionIdsOf() {
-            return options.findAllByOptionGroupId(ProductOptionGroupId.of(BASE_GROUP)).stream()
+            return options.findAllByOptionGroupIdForUpdate(ProductOptionGroupId.of(BASE_GROUP)).stream()
                 .map(ProductOption::getId)
                 .toList();
         }
@@ -388,14 +388,14 @@ class ProductOptionGroupMergeServiceTest {
         }
 
         @Override
-        public List<ProductOption> findAllByOptionGroupId(ProductOptionGroupId optionGroupId) {
+        public List<ProductOption> findAllByOptionGroupIdForUpdate(ProductOptionGroupId optionGroupId) {
             return options.values().stream()
                 .filter(option -> option.getOptionGroupId().equals(optionGroupId))
                 .toList();
         }
 
         @Override
-        public List<ProductOption> findAllByIdIn(List<ProductOptionId> ids) {
+        public List<ProductOption> findAllByIdInForUpdate(List<ProductOptionId> ids) {
             return ids.stream()
                 .map(id -> options.get(id.value()))
                 .filter(java.util.Objects::nonNull)
@@ -405,6 +405,16 @@ class ProductOptionGroupMergeServiceTest {
         @Override
         public List<ProductOption> findAllSoldOutExpiredBefore(java.time.LocalDateTime baseTime) {
             return List.of();
+        }
+
+        @Override
+        public Optional<ProductOption> findByIdForUpdate(ProductOptionId id) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<ProductOption> findAllByOptionGroupId(ProductOptionGroupId optionGroupId) {
+            throw new UnsupportedOperationException();
         }
     }
 

@@ -1,0 +1,84 @@
+package com.tastyhouse.application.product.service;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+
+import com.tastyhouse.domain.file.vo.UploadedFileId;
+import com.tastyhouse.domain.product.model.ProductPrice;
+import com.tastyhouse.domain.product.model.StorePriceVerification;
+import com.tastyhouse.domain.product.model.StorePriceVerificationItem;
+import com.tastyhouse.domain.product.model.StorePriceVerificationStatus;
+import com.tastyhouse.domain.product.vo.ProductId;
+import com.tastyhouse.domain.product.vo.ProductPriceId;
+import com.tastyhouse.domain.product.vo.StorePriceVerificationId;
+import com.tastyhouse.domain.shop.vo.ShopId;
+import com.tastyhouse.application.product.port.out.ShopRequestIndexSyncPort;
+import com.tastyhouse.application.product.port.out.StorePriceVerificationPort;
+import com.tastyhouse.application.product.port.out.write.ProductLoadPort;
+import com.tastyhouse.application.product.port.out.write.ProductPriceLoadPort;
+import com.tastyhouse.application.product.port.out.write.ProductPriceSavePort;
+import com.tastyhouse.application.product.port.out.write.StorePriceVerificationLoadPort;
+import com.tastyhouse.application.product.port.out.write.StorePriceVerificationSavePort;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class StorePriceVerificationServiceTest {
+
+    private static final StorePriceVerificationId VERIFICATION_ID = StorePriceVerificationId.of(1L);
+    private static final ProductId PRODUCT_ID = ProductId.of(10L);
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 24, 12, 0);
+
+    @Test
+    @DisplayName("승인은 신청 항목 순서와 관계없이 가격을 id 오름차순으로 잠근다")
+    void approve_locksPricesInIdOrder() {
+        StorePriceVerificationLoadPort verificationLoadPort = mock(StorePriceVerificationLoadPort.class);
+        ProductPriceLoadPort productPriceLoadPort = mock(ProductPriceLoadPort.class);
+        when(verificationLoadPort.findById(VERIFICATION_ID)).thenReturn(Optional.of(inProgressVerification()));
+        when(verificationLoadPort.findAllItemsByVerificationId(VERIFICATION_ID))
+            .thenReturn(List.of(item(1L, 30L), item(2L, 10L), item(3L, 20L)));
+        when(productPriceLoadPort.findByIdForUpdate(any()))
+            .thenAnswer(invocation -> Optional.of(price(invocation.getArgument(0))));
+        StorePriceVerificationService service = new StorePriceVerificationService(
+            verificationLoadPort,
+            mock(StorePriceVerificationSavePort.class),
+            productPriceLoadPort,
+            mock(ProductPriceSavePort.class),
+            mock(ProductLoadPort.class),
+            mock(StorePriceVerificationPort.class),
+            mock(ShopRequestIndexSyncPort.class)
+        );
+
+        service.approve(VERIFICATION_ID, NOW);
+
+        InOrder lockOrder = inOrder(productPriceLoadPort);
+        lockOrder.verify(productPriceLoadPort).findByIdForUpdate(ProductPriceId.of(10L));
+        lockOrder.verify(productPriceLoadPort).findByIdForUpdate(ProductPriceId.of(20L));
+        lockOrder.verify(productPriceLoadPort).findByIdForUpdate(ProductPriceId.of(30L));
+        verify(productPriceLoadPort, never()).findById(any());
+    }
+
+    private static StorePriceVerification inProgressVerification() {
+        return StorePriceVerification.reconstitute(
+            1L, ShopId.of(1L), UploadedFileId.of(5L), StorePriceVerificationStatus.IN_PROGRESS, null, 7L, null, NOW, NOW);
+    }
+
+    private static StorePriceVerificationItem item(long itemId, long priceId) {
+        return StorePriceVerificationItem.reconstitute(
+            itemId, VERIFICATION_ID, PRODUCT_ID, ProductPriceId.of(priceId), 9_000, false, NOW, NOW);
+    }
+
+    private static ProductPrice price(ProductPriceId priceId) {
+        return ProductPrice.reconstitute(
+            priceId.value(), PRODUCT_ID, "보통", 10_000, null, null, 0, null, NOW, NOW);
+    }
+}

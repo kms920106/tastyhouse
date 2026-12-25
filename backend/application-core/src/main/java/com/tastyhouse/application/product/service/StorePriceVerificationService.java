@@ -2,6 +2,7 @@ package com.tastyhouse.application.product.service;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -133,9 +134,12 @@ public class StorePriceVerificationService {
     public void approve(StorePriceVerificationId verificationId, LocalDateTime now) {
         StorePriceVerification verification = loadVerification(verificationId);
 
-        for (StorePriceVerificationItem item : verificationLoadPort
-            .findAllItemsByVerificationId(verificationId)) {
-            ProductPrice price = productPriceLoadPort.findById(item.getProductPriceId())
+        List<StorePriceVerificationItem> itemsInLockOrder = verificationLoadPort
+            .findAllItemsByVerificationId(verificationId).stream()
+            .sorted(Comparator.comparing(item -> item.getProductPriceId().value()))
+            .toList();
+        for (StorePriceVerificationItem item : itemsInLockOrder) {
+            ProductPrice price = productPriceLoadPort.findByIdForUpdate(item.getProductPriceId())
                 .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_PRICE_NOT_FOUND));
             price.applyVerifiedStorePrice(item.getStorePrice(), item.isApplyPickupSamePrice(), now);
             productPriceSavePort.save(price);

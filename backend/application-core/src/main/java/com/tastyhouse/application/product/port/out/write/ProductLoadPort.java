@@ -13,11 +13,19 @@ public interface ProductLoadPort {
 
     Optional<Product> findActiveById(ProductId id);
 
+    Optional<Product> findActiveByIdForUpdate(ProductId id);
+
     List<Product> findAllActiveByShopIdAndIdIn(ShopId shopId, List<ProductId> ids);
+
+    List<Product> findAllActiveByShopIdAndIdInForUpdate(ShopId shopId, List<ProductId> ids);
 
     long countVisibleByShopId(ShopId shopId);
 
     long countVisibleRepresentativeByShopId(ShopId shopId);
+
+    long countVisibleByShopIdExcluding(ShopId shopId, List<ProductId> excludedIds);
+
+    long countVisibleRepresentativeByShopIdExcluding(ShopId shopId, List<ProductId> excludedIds);
 
     long countActiveRepresentativeByShopId(ShopId shopId);
 
@@ -28,6 +36,10 @@ public interface ProductLoadPort {
     boolean existsActiveByShopIdAndNameAndIdNot(ShopId shopId, String name, ProductId excludedId);
 
     List<Product> findAllActiveByShopIdAndCategoryId(ShopId shopId, ProductCategoryId productCategoryId);
+
+    List<Product> findAllActiveByShopIdAndCategoryIdForUpdate(ShopId shopId, ProductCategoryId productCategoryId);
+
+    long countActiveByShopIdAndCategoryId(ShopId shopId, ProductCategoryId productCategoryId);
 
     long countActiveByCategoryId(ProductCategoryId productCategoryId);
 

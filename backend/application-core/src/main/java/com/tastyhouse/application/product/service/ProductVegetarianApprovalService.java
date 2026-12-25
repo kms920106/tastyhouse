@@ -65,7 +65,7 @@ class ProductVegetarianApprovalService {
         request.approve();
         requestSavePort.save(request);
 
-        Product product = loadProduct(request.getProductId());
+        Product product = loadProductForUpdate(request.getProductId());
         product.applyVegetarianType(request.getVegetarianType());
         productSavePort.save(product);
     }
@@ -83,7 +83,7 @@ class ProductVegetarianApprovalService {
     }
 
     public void clearVegetarian(ProductId productId) {
-        Product product = loadProduct(productId);
+        Product product = loadProductForUpdate(productId);
         product.applyVegetarianType(null);
         productSavePort.save(product);
     }
@@ -108,6 +108,11 @@ class ProductVegetarianApprovalService {
 
     private Product loadProduct(ProductId productId) {
         return productLoadPort.findActiveById(productId)
+            .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
+    }
+
+    private Product loadProductForUpdate(ProductId productId) {
+        return productLoadPort.findActiveByIdForUpdate(productId)
             .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
     }
 }

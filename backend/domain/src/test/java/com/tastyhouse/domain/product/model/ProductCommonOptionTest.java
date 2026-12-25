@@ -1,5 +1,7 @@
 package com.tastyhouse.domain.product.model;
 
+import java.time.LocalDateTime;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -43,5 +45,35 @@ class ProductCommonOptionTest {
 
         assertThat(option.getId()).isEqualTo(1L);
         assertThat(option.getOptionGroupId()).isEqualTo(ProductOptionGroupId.of(10L));
+    }
+
+    @Test
+    @DisplayName("품절 해제 시각이 지금이거나 지났을 때만 기한이 끝난 품절이다")
+    void isSoldOutExpired_onlyWhenDeadlineReached() {
+        LocalDateTime now = LocalDateTime.of(2026, 12, 24, 12, 0);
+        ProductCommonOption option = ProductCommonOption.reconstitute(
+            1L, ProductOptionGroupId.of(10L), "곱빼기", 1000, 1, false, null, true);
+
+        option.markSoldOut(now.plusNanos(1));
+        assertThat(option.isSoldOutExpired(now)).isFalse();
+
+        option.markSoldOut(now);
+        assertThat(option.isSoldOutExpired(now)).isTrue();
+
+        option.markSoldOut(now.minusNanos(1));
+        assertThat(option.isSoldOutExpired(now)).isTrue();
+    }
+
+    @Test
+    @DisplayName("해제 시각이 없는 무기한 품절과 품절이 아닌 상태는 기한이 끝난 품절이 아니다")
+    void isSoldOutExpired_falseWhenIndefiniteOrNotSoldOut() {
+        LocalDateTime now = LocalDateTime.of(2026, 12, 24, 12, 0);
+        ProductCommonOption option = ProductCommonOption.reconstitute(
+            1L, ProductOptionGroupId.of(10L), "곱빼기", 1000, 1, false, null, true);
+
+        assertThat(option.isSoldOutExpired(now)).isFalse();
+
+        option.markSoldOut(null);
+        assertThat(option.isSoldOutExpired(now)).isFalse();
     }
 }

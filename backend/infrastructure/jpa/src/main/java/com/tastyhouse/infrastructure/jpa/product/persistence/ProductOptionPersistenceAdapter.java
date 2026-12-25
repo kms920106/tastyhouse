@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.product.model.ProductOption;
@@ -35,6 +36,16 @@ class ProductOptionPersistenceAdapter implements ProductOptionLoadPort, ProductO
     }
 
     @Override
+    public Optional<ProductOption> findByIdForUpdate(ProductOptionId id) {
+        ProductOptionJpaEntity entity = queryFactory
+            .selectFrom(productOptionJpaEntity)
+            .where(productOptionJpaEntity.id.eq(id.value()))
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetchOne();
+        return Optional.ofNullable(entity).map(ProductOptionMapper::toDomain);
+    }
+
+    @Override
     public ProductOption save(ProductOption productOption) {
         if (productOption.getId() == null) {
             ProductOptionJpaEntity saved = productOptionJpaRepository.save(ProductOptionMapper.toEntity(productOption));
@@ -48,13 +59,15 @@ class ProductOptionPersistenceAdapter implements ProductOptionLoadPort, ProductO
     }
 
     @Override
-    public List<ProductOption> findAllByIdIn(List<ProductOptionId> ids) {
+    public List<ProductOption> findAllByIdInForUpdate(List<ProductOptionId> ids) {
         if (ids.isEmpty()) {
             return List.of();
         }
         return queryFactory
             .selectFrom(productOptionJpaEntity)
             .where(productOptionJpaEntity.id.in(ids.stream().map(ProductOptionId::value).toList()))
+            .orderBy(productOptionJpaEntity.id.asc())
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
             .fetch()
             .stream()
             .map(ProductOptionMapper::toDomain)
@@ -66,6 +79,19 @@ class ProductOptionPersistenceAdapter implements ProductOptionLoadPort, ProductO
         return queryFactory
             .selectFrom(productOptionJpaEntity)
             .where(productOptionJpaEntity.optionGroupId.eq(optionGroupId.value()))
+            .fetch()
+            .stream()
+            .map(ProductOptionMapper::toDomain)
+            .toList();
+    }
+
+    @Override
+    public List<ProductOption> findAllByOptionGroupIdForUpdate(ProductOptionGroupId optionGroupId) {
+        return queryFactory
+            .selectFrom(productOptionJpaEntity)
+            .where(productOptionJpaEntity.optionGroupId.eq(optionGroupId.value()))
+            .orderBy(productOptionJpaEntity.id.asc())
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
             .fetch()
             .stream()
             .map(ProductOptionMapper::toDomain)

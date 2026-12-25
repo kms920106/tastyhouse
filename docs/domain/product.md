@@ -135,6 +135,10 @@
 
 **품절에는 자동해제 시각을 붙일 수 있다.** 기본값은 **익일 가게 오픈 시간**이며(영업시간·휴무일·공휴일을 알아야 하므로 서버가 산출한다), 점주가 직접 지정하면 **현재 시각 +30분 이후 ~ 최대 7일 이내** 범위여야 한다. 시각을 지정하지 않는 무기한 품절도 가능하며 이때는 수동 해제까지 유지된다. 자동해제는 10분 주기 배치가 수행하는데, "익일 오픈 시간까지 품절"이 오픈 직후에 풀려야 의미가 있어 하루 1회로는 부족하기 때문이다.
 
+**자동해제는 메뉴·옵션을 잠근 뒤 기한이 정말 지났는지 다시 확인한다.** 배치가 대상 목록을 뽑은 뒤 점주가 기한을 연장했거나, 직접 풀었거나, 메뉴를 삭제했으면 그 건은 건드리지 않고 건너뛴다. 그 사이 점주가 바꾼 가격도 그대로 남는다. 배치 로그는 성공·건너뜀·실패 건수를 나눠 남긴다(`backend/batch-application/src/main/java/com/tastyhouse/application/productsoldout/service/ProductSoldOutReleaseExecutor.java` → `releaseProduct`·`releaseOption`·`releaseCommonOption`).
+
+**같은 메뉴를 숨기거나 삭제하는 요청이 겹쳐도 마지막 노출 메뉴는 남는다.** 나중 요청은 앞 요청이 끝난 뒤의 상태를 보고, 이번 요청에 담긴 메뉴를 뺀 나머지 노출 메뉴가 있는지로 판정한다. 서로 다른 메뉴를 동시에 숨기는 요청까지 막지는 못한다(`backend/ceo-application/src/main/java/com/tastyhouse/application/product/service/ProductAvailabilityService.java` → `hideProducts`, 같은 패키지의 `ProductDeletionService` → `deleteProducts`).
+
 **일괄 처리는 조건에 걸린 대상만 실패하고 나머지는 정상 적용된다.** 가게 메뉴판이 텅 비거나 옵션그룹이 통째로 선택 불가가 되는 것을 막기 위한 제약이 있어(아래 비즈니스 규칙 참고), 실패한 대상은 이름과 사유가 함께 안내된다. 대상을 찾을 수 없거나 다른 가게 소유인 항목은 이름 없이 ID와 사유만 안내한다 — 남의 가게 옵션명과 그 옵션의 존재 여부를 드러내지 않기 위해서다(`backend/ceo-application/src/main/java/com/tastyhouse/application/product/service/ProductOptionAvailabilityService.java`의 `loadOptions`: 타 가게 옵션은 미존재와 같은 응답(`name` null)). 요청 자체가 잘못된 경우(대상 미선택·기간 범위 위반·남의 가게)는 전체가 거절된다.
 
 ### 외부 브랜드 메뉴를 가져온다
@@ -188,6 +192,8 @@
 점주는 "우리 메뉴판 가격이 매장에서 파는 가격과 같다"는 것을 인증받을 수 있다. 신청할 때 메뉴별 **매장가**를 함께 적어 내고, 관리자가 그 값을 보고 승인·반려한다.
 
 **승인은 신청 시점에 적어 낸 매장가를 그대로 쓴다.** 승인하는 순간의 현재 가격을 다시 읽어 쓰지 않는데, 그러면 검수자가 화면에서 보지 않은 값이 승인되기 때문이다. 신청과 승인 사이에 점주가 가격을 고쳐도 승인된 것은 어디까지나 검수자가 본 값이다.
+
+**가격 변경과 승인이 겹치면 순서대로 처리한다.** 먼저 가격을 잠근 쪽이 끝날 때까지 다른 쪽이 기다린다. 승인이 나중이면 매장가(신청 때 선택했으면 픽업가도)만 바꾸므로 점주가 바꾼 배달가가 남는다. 점주의 가격 교체가 나중이면 매장가를 포함해 교체 요청에 담긴 값이 최종 값이다(`backend/application-core/src/main/java/com/tastyhouse/application/product/service/StorePriceVerificationService.java` → `approve`).
 
 **인증의 켜짐·꺼짐은 가게 단위 상태다.** 신청 한 건은 메뉴 목록을 담지만, 승인 결과로 붙는 표시는 메뉴가 아니라 가게가 갖는다.
 

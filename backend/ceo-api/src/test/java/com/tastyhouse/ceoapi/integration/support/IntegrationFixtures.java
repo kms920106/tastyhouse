@@ -54,6 +54,7 @@ public final class IntegrationFixtures {
         "PRODUCT_OPTION_GROUP_LINK",
         "PRODUCT_OPTION_GROUP",
         "PRODUCT_PRICE",
+        "PRODUCT_EXPOSURE_HOUR",
         "PRODUCT_SHOP_LINK",
         "PRODUCT_CATEGORY",
         "PRODUCT",

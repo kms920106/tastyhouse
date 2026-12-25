@@ -285,7 +285,7 @@ class ProductRepresentativeApprovalServiceTest {
         }
 
         @Override
-        public Optional<Product> findActiveById(ProductId id) {
+        public Optional<Product> findActiveByIdForUpdate(ProductId id) {
             return Optional.ofNullable(products.get(id.value()));
         }
 
@@ -318,7 +318,17 @@ class ProductRepresentativeApprovalServiceTest {
 
         @Override
         public Optional<Product> findByIdIncludingDeleted(ProductId id) {
-            return findActiveById(id);
+            return findActiveByIdForUpdate(id);
+        }
+
+        @Override
+        public long countVisibleByShopIdExcluding(ShopId shopId, List<ProductId> excludedIds) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public long countVisibleRepresentativeByShopIdExcluding(ShopId shopId, List<ProductId> excludedIds) {
+            throw new UnsupportedOperationException();
         }
 
         @Override
@@ -348,6 +358,26 @@ class ProductRepresentativeApprovalServiceTest {
 
         @Override
         public long countActiveByCategoryId(ProductCategoryId productCategoryId) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public Optional<Product> findActiveById(ProductId id) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<Product> findAllActiveByShopIdAndIdInForUpdate(ShopId shopId, List<ProductId> ids) {
+            return findAllActiveByShopIdAndIdIn(shopId, ids);
+        }
+
+        @Override
+        public List<Product> findAllActiveByShopIdAndCategoryIdForUpdate(ShopId shopId, ProductCategoryId productCategoryId) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public long countActiveByShopIdAndCategoryId(ShopId shopId, ProductCategoryId productCategoryId) {
             throw new UnsupportedOperationException();
         }
     }

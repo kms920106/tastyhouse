@@ -1,9 +1,15 @@
 package com.tastyhouse.infrastructure.jpa.product.persistence;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.product.model.ProductPrice;
@@ -53,6 +59,16 @@ class ProductPricePersistenceAdapter implements ProductPriceLoadPort, ProductPri
     }
 
     @Override
+    public Optional<ProductPrice> findByIdForUpdate(ProductPriceId id) {
+        ProductPriceJpaEntity entity = queryFactory
+            .selectFrom(productPriceJpaEntity)
+            .where(productPriceJpaEntity.id.eq(id.value()))
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetchOne();
+        return Optional.ofNullable(entity).map(ProductPriceMapper::toDomain);
+    }
+
+    @Override
     public List<ProductPrice> findAllByProductId(ProductId productId) {
         return queryFactory
             .selectFrom(productPriceJpaEntity)
@@ -61,6 +77,20 @@ class ProductPricePersistenceAdapter implements ProductPriceLoadPort, ProductPri
             .fetch()
             .stream()
             .map(ProductPriceMapper::toDomain)
+            .toList();
+    }
+
+    @Override
+    public List<ProductPrice> findAllByProductIdForUpdate(ProductId productId) {
+        return queryFactory
+            .selectFrom(productPriceJpaEntity)
+            .where(productPriceJpaEntity.productId.eq(productId.value()))
+            .orderBy(productPriceJpaEntity.id.asc())
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetch()
+            .stream()
+            .map(ProductPriceMapper::toDomain)
+            .sorted(Comparator.comparing(ProductPrice::getSort, Comparator.nullsFirst(Comparator.naturalOrder())))
             .toList();
     }
 
@@ -78,6 +108,39 @@ class ProductPricePersistenceAdapter implements ProductPriceLoadPort, ProductPri
             .orderBy(productShopLinkJpaEntity.sort.asc(), productPriceJpaEntity.sort.asc())
             .fetch()
             .stream()
+            .map(ProductPriceMapper::toDomain)
+            .toList();
+    }
+
+    @Override
+    public List<ProductPrice> findAllOfActiveProductsByShopIdForUpdate(ShopId shopId) {
+        List<Long> orderedIds = queryFactory
+            .select(productPriceJpaEntity.id)
+            .from(productPriceJpaEntity, productJpaEntity, productShopLinkJpaEntity)
+            .where(
+                productPriceJpaEntity.productId.eq(productJpaEntity.id),
+                productShopLinkJpaEntity.productId.eq(productJpaEntity.id),
+                productShopLinkJpaEntity.shopId.eq(shopId.value()),
+                productJpaEntity.deleted.isFalse()
+            )
+            .orderBy(productShopLinkJpaEntity.sort.asc(), productPriceJpaEntity.sort.asc())
+            .fetch();
+        if (orderedIds.isEmpty()) {
+            return List.of();
+        }
+
+        Map<Long, ProductPriceJpaEntity> lockedById = queryFactory
+            .selectFrom(productPriceJpaEntity)
+            .where(productPriceJpaEntity.id.in(orderedIds))
+            .orderBy(productPriceJpaEntity.id.asc())
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetch()
+            .stream()
+            .collect(Collectors.toMap(ProductPriceJpaEntity::getId, Function.identity()));
+
+        return orderedIds.stream()
+            .map(lockedById::get)
+            .filter(Objects::nonNull)
             .map(ProductPriceMapper::toDomain)
             .toList();
     }

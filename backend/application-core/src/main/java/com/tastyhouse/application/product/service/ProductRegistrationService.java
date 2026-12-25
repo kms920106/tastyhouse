@@ -136,7 +136,7 @@ public class ProductRegistrationService {
         boolean visible,
         Integer sort
     ) {
-        Product product = loadProduct(productId);
+        Product product = loadProductForUpdate(productId);
         product.update(
             productCategoryId,
             name,
@@ -154,13 +154,13 @@ public class ProductRegistrationService {
     }
 
     public void markSoldOut(ProductId productId) {
-        Product product = loadProduct(productId);
+        Product product = loadProductForUpdate(productId);
         product.markSoldOut();
         productSavePort.save(product);
     }
 
     public void deactivateProduct(ProductId productId) {
-        Product product = loadProduct(productId);
+        Product product = loadProductForUpdate(productId);
         product.deactivate();
         productSavePort.save(product);
     }
@@ -262,8 +262,8 @@ public class ProductRegistrationService {
         productBbqSavePort.save(bbq);
     }
 
-    private Product loadProduct(ProductId productId) {
-        return productLoadPort.findActiveById(productId)
+    private Product loadProductForUpdate(ProductId productId) {
+        return productLoadPort.findActiveByIdForUpdate(productId)
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
     }
 }

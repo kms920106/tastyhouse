@@ -1,6 +1,7 @@
 package com.tastyhouse.domain.product.model;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -203,5 +204,33 @@ class ProductTest {
 
         assertThat(product.getOriginalPrice()).isEqualTo(-5000);
         assertThat(product.getDiscountPrice()).isEqualTo(99999);
+    }
+
+    @Test
+    @DisplayName("품절 해제 시각이 지금이거나 지났을 때만 기한이 끝난 품절이다")
+    void isSoldOutExpired_onlyWhenDeadlineReached() {
+        LocalDateTime now = LocalDateTime.of(2026, 12, 24, 12, 0);
+        Product product = productWithPrices(10000, null);
+
+        product.markSoldOut(now.plusNanos(1));
+        assertThat(product.isSoldOutExpired(now)).isFalse();
+
+        product.markSoldOut(now);
+        assertThat(product.isSoldOutExpired(now)).isTrue();
+
+        product.markSoldOut(now.minusNanos(1));
+        assertThat(product.isSoldOutExpired(now)).isTrue();
+    }
+
+    @Test
+    @DisplayName("해제 시각이 없는 무기한 품절과 품절이 아닌 상태는 기한이 끝난 품절이 아니다")
+    void isSoldOutExpired_falseWhenIndefiniteOrNotSoldOut() {
+        LocalDateTime now = LocalDateTime.of(2026, 12, 24, 12, 0);
+        Product product = productWithPrices(10000, null);
+
+        assertThat(product.isSoldOutExpired(now)).isFalse();
+
+        product.markSoldOut(null);
+        assertThat(product.isSoldOutExpired(now)).isFalse();
     }
 }

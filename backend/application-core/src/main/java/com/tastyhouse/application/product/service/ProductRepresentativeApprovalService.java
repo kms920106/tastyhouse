@@ -77,7 +77,7 @@ class ProductRepresentativeApprovalService {
 
     public void approve(ProductRepresentativeRequestId requestId) {
         ProductRepresentativeRequest request = loadRequest(requestId);
-        Product product = loadProduct(request.getProductId());
+        Product product = loadProductForUpdate(request.getProductId());
 
         if (!product.isRepresentative()) {
             validateApprovableLimit(request.getShopId());
@@ -104,7 +104,7 @@ class ProductRepresentativeApprovalService {
     }
 
     public void clearRepresentative(ShopId shopId, ProductId productId) {
-        Product product = loadOwnedProduct(shopId, productId);
+        Product product = loadOwnedProductForUpdate(shopId, productId);
         if (!product.isRepresentative()) {
             return;
         }
@@ -145,13 +145,21 @@ class ProductRepresentativeApprovalService {
             .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.PRODUCT_REPRESENTATIVE_REQUEST_NOT_FOUND));
     }
 
-    private Product loadProduct(ProductId productId) {
-        return productLoadPort.findActiveById(productId)
+    private Product loadProductForUpdate(ProductId productId) {
+        return productLoadPort.findActiveByIdForUpdate(productId)
             .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
     }
 
     private Product loadOwnedProduct(ShopId shopId, ProductId productId) {
         List<Product> found = productLoadPort.findAllActiveByShopIdAndIdIn(shopId, List.of(productId));
+        if (found.isEmpty()) {
+            throw new ApplicationException(ApplicationErrorCode.PRODUCT_NOT_FOUND);
+        }
+        return found.getFirst();
+    }
+
+    private Product loadOwnedProductForUpdate(ShopId shopId, ProductId productId) {
+        List<Product> found = productLoadPort.findAllActiveByShopIdAndIdInForUpdate(shopId, List.of(productId));
         if (found.isEmpty()) {
             throw new ApplicationException(ApplicationErrorCode.PRODUCT_NOT_FOUND);
         }

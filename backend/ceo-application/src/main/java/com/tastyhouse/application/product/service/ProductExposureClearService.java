@@ -45,7 +45,7 @@ class ProductExposureClearService implements ProductExposureClearUseCase {
 
     private void requireOwnedProduct(Long ceoId, Long shopId, Long productId) {
         shopOwnershipValidator.validateOwnership(ceoId, shopId);
-        List<Product> found = productLoadPort.findAllActiveByShopIdAndIdIn(
+        List<Product> found = productLoadPort.findAllActiveByShopIdAndIdInForUpdate(
             ShopId.of(shopId), List.of(ProductId.of(productId)));
         if (found.isEmpty()) {
             throw new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND);

@@ -1,11 +1,13 @@
 package com.tastyhouse.infrastructure.jpa.product.persistence;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.product.model.Product;
@@ -34,6 +36,16 @@ class ProductPersistenceAdapter implements ProductLoadPort, ProductSavePort {
         ProductJpaEntity entity = queryFactory
             .selectFrom(productJpaEntity)
             .where(productJpaEntity.id.eq(id.value()), productJpaEntity.deleted.isFalse())
+            .fetchOne();
+        return Optional.ofNullable(entity).map(ProductMapper::toDomain);
+    }
+
+    @Override
+    public Optional<Product> findActiveByIdForUpdate(ProductId id) {
+        ProductJpaEntity entity = queryFactory
+            .selectFrom(productJpaEntity)
+            .where(productJpaEntity.id.eq(id.value()), productJpaEntity.deleted.isFalse())
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
             .fetchOne();
         return Optional.ofNullable(entity).map(ProductMapper::toDomain);
     }
@@ -75,7 +87,37 @@ class ProductPersistenceAdapter implements ProductLoadPort, ProductSavePort {
     }
 
     @Override
+    public List<Product> findAllActiveByShopIdAndIdInForUpdate(ShopId shopId, List<ProductId> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return queryFactory
+            .selectFrom(productJpaEntity)
+            .where(
+                productJpaEntity.shopId.eq(shopId.value()),
+                productJpaEntity.id.in(ids.stream().map(ProductId::value).toList()),
+                productJpaEntity.deleted.isFalse()
+            )
+            .orderBy(productJpaEntity.id.asc())
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetch()
+            .stream()
+            .map(ProductMapper::toDomain)
+            .toList();
+    }
+
+    @Override
     public long countVisibleByShopId(ShopId shopId) {
+        return countVisibleByShopIdExcluding(shopId, List.of());
+    }
+
+    @Override
+    public long countVisibleRepresentativeByShopId(ShopId shopId) {
+        return countVisibleRepresentativeByShopIdExcluding(shopId, List.of());
+    }
+
+    @Override
+    public long countVisibleByShopIdExcluding(ShopId shopId, List<ProductId> excludedIds) {
         Long count = queryFactory
             .select(productJpaEntity.id.countDistinct())
             .from(productJpaEntity, productShopLinkJpaEntity)
@@ -83,14 +125,15 @@ class ProductPersistenceAdapter implements ProductLoadPort, ProductSavePort {
                 productShopLinkJpaEntity.productId.eq(productJpaEntity.id),
                 productShopLinkJpaEntity.shopId.eq(shopId.value()),
                 productJpaEntity.visible.isTrue(),
-                productJpaEntity.deleted.isFalse()
+                productJpaEntity.deleted.isFalse(),
+                ownedIdNotIn(shopId, excludedIds)
             )
             .fetchOne();
         return count == null ? 0L : count;
     }
 
     @Override
-    public long countVisibleRepresentativeByShopId(ShopId shopId) {
+    public long countVisibleRepresentativeByShopIdExcluding(ShopId shopId, List<ProductId> excludedIds) {
         Long count = queryFactory
             .select(productJpaEntity.count())
             .from(productJpaEntity)
@@ -98,7 +141,8 @@ class ProductPersistenceAdapter implements ProductLoadPort, ProductSavePort {
                 productJpaEntity.shopId.eq(shopId.value()),
                 productJpaEntity.visible.isTrue(),
                 productJpaEntity.representative.isTrue(),
-                productJpaEntity.deleted.isFalse()
+                productJpaEntity.deleted.isFalse(),
+                ownedIdNotIn(shopId, excludedIds)
             )
             .fetchOne();
         return count == null ? 0L : count;
@@ -179,6 +223,43 @@ class ProductPersistenceAdapter implements ProductLoadPort, ProductSavePort {
     }
 
     @Override
+    public List<Product> findAllActiveByShopIdAndCategoryIdForUpdate(
+        ShopId shopId,
+        ProductCategoryId productCategoryId
+    ) {
+        Long categoryId = productCategoryId == null ? null : productCategoryId.value();
+        return queryFactory
+            .selectFrom(productJpaEntity)
+            .where(
+                productJpaEntity.shopId.eq(shopId.value()),
+                productCategoryIdEq(categoryId),
+                productJpaEntity.deleted.isFalse()
+            )
+            .orderBy(productJpaEntity.id.asc())
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetch()
+            .stream()
+            .map(ProductMapper::toDomain)
+            .sorted(Comparator.comparing(Product::getSort, Comparator.nullsFirst(Comparator.naturalOrder())))
+            .toList();
+    }
+
+    @Override
+    public long countActiveByShopIdAndCategoryId(ShopId shopId, ProductCategoryId productCategoryId) {
+        Long categoryId = productCategoryId == null ? null : productCategoryId.value();
+        Long count = queryFactory
+            .select(productJpaEntity.count())
+            .from(productJpaEntity)
+            .where(
+                productJpaEntity.shopId.eq(shopId.value()),
+                productCategoryIdEq(categoryId),
+                productJpaEntity.deleted.isFalse()
+            )
+            .fetchOne();
+        return count == null ? 0L : count;
+    }
+
+    @Override
     public long countActiveByCategoryId(ProductCategoryId productCategoryId) {
         Long count = queryFactory
             .select(productJpaEntity.count())
@@ -189,6 +270,14 @@ class ProductPersistenceAdapter implements ProductLoadPort, ProductSavePort {
             )
             .fetchOne();
         return count == null ? 0L : count;
+    }
+
+    private BooleanExpression ownedIdNotIn(ShopId shopId, List<ProductId> excludedIds) {
+        if (excludedIds.isEmpty()) {
+            return null;
+        }
+        return productJpaEntity.shopId.ne(shopId.value())
+            .or(productJpaEntity.id.notIn(excludedIds.stream().map(ProductId::value).toList()));
     }
 
     private BooleanExpression productCategoryIdEq(Long categoryId) {

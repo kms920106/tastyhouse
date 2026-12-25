@@ -263,6 +263,10 @@ public class Product {
         return this.soldOutUntil;
     }
 
+    public boolean isSoldOutExpired(LocalDateTime now) {
+        return this.soldOut && this.soldOutUntil != null && !this.soldOutUntil.isAfter(now);
+    }
+
     public boolean isVisible() {
         return this.visible;
     }

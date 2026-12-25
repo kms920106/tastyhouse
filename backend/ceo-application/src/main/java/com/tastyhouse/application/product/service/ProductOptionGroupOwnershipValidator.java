@@ -37,8 +37,8 @@ class ProductOptionGroupOwnershipValidator {
         return group;
     }
 
-    public ProductOption loadOwnedOption(Long shopId, Long optionId) {
-        ProductOption option = productOptionLoadPort.findById(ProductOptionId.of(optionId))
+    public ProductOption loadOwnedOptionForUpdate(Long shopId, Long optionId) {
+        ProductOption option = productOptionLoadPort.findByIdForUpdate(ProductOptionId.of(optionId))
             .orElseThrow(() -> new ResourceNotFoundException(CeoErrorCode.PRODUCT_OPTION_NOT_FOUND));
 
         if (doesNotOwnOptionGroup(shopId, option.getOptionGroupId().value())) {

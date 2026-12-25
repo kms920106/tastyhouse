@@ -63,7 +63,7 @@ class ProductOptionUpdateService implements ProductOptionUpdateUseCase {
         shopOwnershipValidator.validateOwnership(ceoId, shopId);
         prohibitedWordValidator.validate(name);
 
-        ProductOption option = productOptionGroupOwnershipValidator.loadOwnedOption(shopId, optionId);
+        ProductOption option = productOptionGroupOwnershipValidator.loadOwnedOptionForUpdate(shopId, optionId);
         ProductOptionGroup optionGroup = productOptionGroupOwnershipValidator
             .loadOwnedOptionGroup(shopId, option.getOptionGroupId().value());
         CupDepositOptionRule.validateOptionValues(
@@ -94,7 +94,7 @@ class ProductOptionUpdateService implements ProductOptionUpdateUseCase {
         }
 
         List<ProductOption> options = productOptionLoadPort
-            .findAllByOptionGroupId(changed.getOptionGroupId()).stream()
+            .findAllByOptionGroupIdForUpdate(changed.getOptionGroupId()).stream()
             .map(option -> option.getId().equals(changed.getId()) ? changed : option)
             .toList();
         ProductOptionSelectionRule.validateZeroPriceOption(group, options);

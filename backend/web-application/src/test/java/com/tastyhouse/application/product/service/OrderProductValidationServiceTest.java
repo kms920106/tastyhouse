@@ -440,7 +440,7 @@ class OrderProductValidationServiceTest {
         }
 
         @Override
-        public List<ProductOption> findAllByIdIn(List<ProductOptionId> ids) {
+        public List<ProductOption> findAllByIdInForUpdate(List<ProductOptionId> ids) {
             return ids.stream()
                 .map(id -> options.get(id.value()))
                 .filter(java.util.Objects::nonNull)
@@ -450,6 +450,16 @@ class OrderProductValidationServiceTest {
         @Override
         public List<ProductOption> findAllSoldOutExpiredBefore(LocalDateTime baseTime) {
             return List.of();
+        }
+
+        @Override
+        public Optional<ProductOption> findByIdForUpdate(ProductOptionId id) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<ProductOption> findAllByOptionGroupIdForUpdate(ProductOptionGroupId optionGroupId) {
+            throw new UnsupportedOperationException();
         }
     }
 
@@ -532,6 +542,21 @@ class OrderProductValidationServiceTest {
 
         @Override
         public void deleteAllByIdIn(List<ProductPriceId> ids) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public Optional<ProductPrice> findByIdForUpdate(ProductPriceId id) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<ProductPrice> findAllByProductIdForUpdate(ProductId productId) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<ProductPrice> findAllOfActiveProductsByShopIdForUpdate(ShopId shopId) {
             throw new UnsupportedOperationException();
         }
     }

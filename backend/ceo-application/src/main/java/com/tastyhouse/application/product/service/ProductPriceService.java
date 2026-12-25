@@ -57,13 +57,13 @@ class ProductPriceService {
         List<ProductPriceSpec> specs,
         LocalDateTime now
     ) {
-        Product product = loadOwnedProduct(shopId, productId);
+        Product product = loadOwnedProductForUpdate(shopId, productId);
 
         requireNoDiscountInProgress(product);
         validateSpecs(specs);
         requireVerifiedIfStoreOrPickupPriceGiven(shopId, specs);
 
-        List<ProductPrice> existing = productPriceLoadPort.findAllByProductId(productId);
+        List<ProductPrice> existing = productPriceLoadPort.findAllByProductIdForUpdate(productId);
         List<ProductPrice> saved = applySpecs(productId, specs, existing, now);
 
         syncOriginalPrice(product, saved);
@@ -180,7 +180,7 @@ class ProductPriceService {
         if (!storePriceVerificationPort.isStorePriceVerified(shopId.value())) {
             return;
         }
-        List<ProductPrice> violated = productPriceLoadPort.findAllOfActiveProductsByShopId(shopId).stream()
+        List<ProductPrice> violated = productPriceLoadPort.findAllOfActiveProductsByShopIdForUpdate(shopId).stream()
             .filter(ProductPrice::isDeliveryPriceHigherThanStorePrice)
             .toList();
         if (violated.isEmpty()) {
@@ -194,8 +194,8 @@ class ProductPriceService {
         storePriceVerificationPort.clearStorePriceVerification(shopId.value());
     }
 
-    private Product loadOwnedProduct(ShopId shopId, ProductId productId) {
-        List<Product> found = productLoadPort.findAllActiveByShopIdAndIdIn(shopId, List.of(productId));
+    private Product loadOwnedProductForUpdate(ShopId shopId, ProductId productId) {
+        List<Product> found = productLoadPort.findAllActiveByShopIdAndIdInForUpdate(shopId, List.of(productId));
         if (found.isEmpty()) {
             throw new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND);
         }

@@ -248,7 +248,7 @@ class ProductSortServiceTest {
     private record StubProductPersistence(Map<Long, Product> products) implements ProductLoadPort, ProductSavePort {
 
         @Override
-        public List<Product> findAllActiveByShopIdAndCategoryId(ShopId shopId, ProductCategoryId productCategoryId) {
+        public List<Product> findAllActiveByShopIdAndCategoryIdForUpdate(ShopId shopId, ProductCategoryId productCategoryId) {
             Long target = productCategoryId == null ? null : productCategoryId.value();
             return products.values().stream()
                 .filter(product -> {
@@ -262,7 +262,7 @@ class ProductSortServiceTest {
         }
 
         @Override
-        public List<Product> findAllActiveByShopIdAndIdIn(ShopId shopId, List<ProductId> ids) {
+        public List<Product> findAllActiveByShopIdAndIdInForUpdate(ShopId shopId, List<ProductId> ids) {
             return ids.stream()
                 .map(id -> products.get(id.value()))
                 .filter(java.util.Objects::nonNull)
@@ -282,6 +282,16 @@ class ProductSortServiceTest {
         @Override
         public Optional<Product> findByIdIncludingDeleted(ProductId id) {
             return findActiveById(id);
+        }
+
+        @Override
+        public long countVisibleByShopIdExcluding(ShopId shopId, List<ProductId> excludedIds) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public long countVisibleRepresentativeByShopIdExcluding(ShopId shopId, List<ProductId> excludedIds) {
+            throw new UnsupportedOperationException();
         }
 
         @Override
@@ -316,6 +326,26 @@ class ProductSortServiceTest {
 
         @Override
         public long countActiveByCategoryId(ProductCategoryId productCategoryId) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public Optional<Product> findActiveByIdForUpdate(ProductId id) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<Product> findAllActiveByShopIdAndIdIn(ShopId shopId, List<ProductId> ids) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<Product> findAllActiveByShopIdAndCategoryId(ShopId shopId, ProductCategoryId productCategoryId) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public long countActiveByShopIdAndCategoryId(ShopId shopId, ProductCategoryId productCategoryId) {
             throw new UnsupportedOperationException();
         }
     }

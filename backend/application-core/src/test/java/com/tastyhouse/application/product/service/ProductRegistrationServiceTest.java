@@ -202,13 +202,23 @@ class ProductRegistrationServiceTest {
         }
 
         @Override
-        public Optional<Product> findActiveById(ProductId id) {
+        public Optional<Product> findActiveByIdForUpdate(ProductId id) {
             return Optional.ofNullable(existing);
         }
 
         @Override
         public List<Product> findAllActiveByShopIdAndIdIn(ShopId shopId, List<ProductId> ids) {
             return List.of();
+        }
+
+        @Override
+        public long countVisibleByShopIdExcluding(ShopId shopId, List<ProductId> excludedIds) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public long countVisibleRepresentativeByShopIdExcluding(ShopId shopId, List<ProductId> excludedIds) {
+            throw new UnsupportedOperationException();
         }
 
         @Override
@@ -292,6 +302,26 @@ class ProductRegistrationServiceTest {
                 null
             );
         }
+
+        @Override
+        public Optional<Product> findActiveById(ProductId id) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<Product> findAllActiveByShopIdAndIdInForUpdate(ShopId shopId, List<ProductId> ids) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<Product> findAllActiveByShopIdAndCategoryIdForUpdate(ShopId shopId, ProductCategoryId productCategoryId) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public long countActiveByShopIdAndCategoryId(ShopId shopId, ProductCategoryId productCategoryId) {
+            throw new UnsupportedOperationException();
+        }
     }
 
     private static final class ProductCategoryPersistenceStub implements ProductCategoryLoadPort, ProductCategorySavePort {
@@ -371,7 +401,7 @@ class ProductRegistrationServiceTest {
         }
 
         @Override
-        public List<ProductOption> findAllByIdIn(List<ProductOptionId> ids) {
+        public List<ProductOption> findAllByIdInForUpdate(List<ProductOptionId> ids) {
             return List.of();
         }
 
@@ -389,6 +419,16 @@ class ProductRegistrationServiceTest {
         public ProductOption save(ProductOption productOption) {
             saved.add(productOption);
             return productOption;
+        }
+
+        @Override
+        public Optional<ProductOption> findByIdForUpdate(ProductOptionId id) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<ProductOption> findAllByOptionGroupIdForUpdate(ProductOptionGroupId optionGroupId) {
+            throw new UnsupportedOperationException();
         }
     }
 

@@ -25,6 +25,9 @@ public final class IntegrationFixtures {
         "POINT",
         "MEMBER_COUPON",
         "COUPON",
+        "PRODUCT_OPTION",
+        "PRODUCT_OPTION_GROUP",
+        "PRODUCT",
         "SHOP",
         "MEMBER"
     );
@@ -63,6 +66,45 @@ public final class IntegrationFixtures {
             "INSERT INTO SHOP (station_id, name, latitude, longitude, created_at, updated_at) "
                 + "VALUES (?, ?, ?, ?, ?, ?)",
             1L, name, 37.5, 127.0, now, now
+        );
+    }
+
+    public long insertSoldOutProduct(
+        long shopId,
+        String name,
+        int originalPrice,
+        int discountPrice,
+        LocalDateTime soldOutUntil
+    ) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PRODUCT (shop_id, name, original_price, discount_price, is_sold_out, sold_out_until, is_visible, "
+                + "is_rating_excluded, is_deleted, single_serving, sort, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            shopId, name, originalPrice, discountPrice, 1, soldOutUntil, 1, 0, 0, 0, 1, now, now
+        );
+    }
+
+    public long insertProductOptionGroup(long productId, String name) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PRODUCT_OPTION_GROUP (product_id, name, is_required, is_multiple_select, group_type, sort, "
+                + "is_visible, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            productId, name, 0, 0, "NORMAL", 0, 1, now, now
+        );
+    }
+
+    public long insertSoldOutProductOption(
+        long optionGroupId,
+        String name,
+        int additionalPrice,
+        LocalDateTime soldOutUntil
+    ) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PRODUCT_OPTION (option_group_id, name, additional_price, sort, is_sold_out, sold_out_until, is_visible, "
+                + "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            optionGroupId, name, additionalPrice, 0, 1, soldOutUntil, 1, now, now
         );
     }
 

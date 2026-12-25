@@ -40,6 +40,16 @@ public final class StubProductPersistence implements ProductLoadPort, ProductSav
     }
 
     @Override
+    public long countVisibleByShopIdExcluding(ShopId shopId, List<ProductId> excludedIds) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public long countVisibleRepresentativeByShopIdExcluding(ShopId shopId, List<ProductId> excludedIds) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
     public long countVisibleByShopId(ShopId shopId) {
         throw new UnsupportedOperationException();
     }
@@ -79,6 +89,26 @@ public final class StubProductPersistence implements ProductLoadPort, ProductSav
 
     @Override
     public long countActiveByCategoryId(ProductCategoryId productCategoryId) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public Optional<Product> findActiveByIdForUpdate(ProductId id) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public List<Product> findAllActiveByShopIdAndIdInForUpdate(ShopId shopId, List<ProductId> ids) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public List<Product> findAllActiveByShopIdAndCategoryIdForUpdate(ShopId shopId, ProductCategoryId productCategoryId) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public long countActiveByShopIdAndCategoryId(ShopId shopId, ProductCategoryId productCategoryId) {
         throw new UnsupportedOperationException();
     }
 }
