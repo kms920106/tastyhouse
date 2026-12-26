@@ -410,7 +410,7 @@ batch는 CQRS 분리를 쓰지 않는다 — `*CommandService`/`*QueryService`�
 | `EnumCodeConstantsTest` | `pgProviderCodeMatchesPgProvider`·`socialTempTokenProviderMatchesSocialProvider`(벤더 계약 enum과 domain enum의 상수명·순서 대조) · `portOutShouldNotMirrorDomainEnums`(`port.out`의 모든 enum을 도메인 enum과 상수 집합으로 대조해 복제본을 막는다. `isNotEmpty()`로 공허 통과 방지, 허용 목록 `PgProviderCode`) · `portOutShouldNotDeclareDomainEnumConstantStrings`. **알려진 취약점**: `SocialProvider`는 도메인 `MemberSocialProvider`와 `GOOGLE` 하나만 다르다 — 둘이 같아져 테스트가 실패하면 `SocialProvider`를 허용 목록에 추가하는 것이 올바른 조치다(벤더 계약 enum이지 복제본이 아니다) |
 | `OutboundPortNamingRulesTest` | `port.out`의 interface는 이름이 `Port`로 끝난다(앱 모듈 포트 포함) |
 | `ExecutorCallerTransactionRulesTest` | `*InNewTx` 메서드를 호출하는 메서드는 그 메서드에도 소속 클래스에도 `@Transactional`이 없어야 한다 + anchor(호출 클래스 ≥4) — 아래 "봉인·가드 목록" |
-| `ContendedStateLockRulesTest` | 경합 애그리거트(로드 포트에 `*ForUpdate`가 있는 14개)를 저장하는 메서드는 같은 클래스 안에서 그 애그리거트의 `*ForUpdate`로 읽어야 하고 잠그지 않는 조회로 같은 애그리거트를 읽으면 안 된다 + 등록 목록 일치·봉인 낡음 검사·anchor(저장 메서드 ≥68) — 아래 "봉인·가드 목록" |
+| `ContendedStateLockRulesTest` | 경합 애그리거트(로드 포트에 `*ForUpdate`가 있는 15개)를 저장하는 메서드는 같은 클래스 안에서 그 애그리거트의 `*ForUpdate`로 읽어야 하고 잠그지 않는 조회로 같은 애그리거트를 읽으면 안 된다 + 등록 목록 일치·봉인 낡음 검사·anchor(저장 메서드 ≥83) — 아래 "봉인·가드 목록" |
 | `AsyncRulesTest` | `@Async` 메서드가 있으면 `@EnableAsync`가 코어 `shared/config`에 있어야 한다 |
 | `ResultWitherComponentOrderTest` | `port/out` Result wither의 컴포넌트 순서 — 아래 "봉인·가드 목록" |
 | `SplitPackageUniquenessTest` | 5모듈 사이 FQCN 중복 금지 |
@@ -547,19 +547,19 @@ reference 구현: `PaymentEventListenerTest`(협력자 mock + 조건 분기 3종
 
 원문 취지: 규칙 본문은 `backend/docs/conventions/persistence.md`의 [경합 값 쓰기 규칙](../docs/conventions/persistence.md#경합-값-쓰기-규칙-읽고-판정한-뒤-쓰는-값은-잠금조건부-updateversion-중-하나를-거친다)이다. 이 가드는 그 규칙의 기본값(비관적 락)을 강제한다.
 
-- **보호 대상 찾기**: `port.out.write`의 `*LoadPort` 중 `*ForUpdate` 메서드가 있는 것. 짝 `*SavePort`는 같은 패키지에서 접미어만 바꿔 찾고, 애그리거트 타입은 `SavePort#save`의 파라미터로 안다. 지금 14개다 — `MemberCoupon`·`Point`·`Payment`·`PaymentBenefitSettlement`·`Order`·`Reservation`·`Member`·`MemberReferral`·`SmsVerification`·`MailVerification`·`Product`·`ProductOption`·`ProductCommonOption`·`ProductPrice`. 발견 결과가 등록 목록(`CONTENDED_AGGREGATES`)과 정확히 같아야 한다 — 누가 잠금 조회를 지우면 검사에서 조용히 빠지지 않고 `contendedPortsShouldMatchRegistry`가 실패한다.
+- **보호 대상 찾기**: `port.out.write`의 `*LoadPort` 중 `*ForUpdate` 메서드가 있는 것. 짝 `*SavePort`는 같은 패키지에서 접미어만 바꿔 찾고, 애그리거트 타입은 `SavePort#save`의 파라미터로 안다. 지금 15개다 — `MemberCoupon`·`Point`·`Payment`·`PaymentBenefitSettlement`·`Order`·`Reservation`·`Member`·`MemberReferral`·`SmsVerification`·`MailVerification`·`Product`·`ProductOption`·`ProductCommonOption`·`ProductPrice`·`Shop`. 발견 결과가 등록 목록(`CONTENDED_AGGREGATES`)과 정확히 같아야 한다 — 누가 잠금 조회를 지우면 검사에서 조용히 빠지지 않고 `contendedPortsShouldMatchRegistry`가 실패한다.
 - **판정**: private이 아닌 메서드마다 같은 클래스 안에서 이어지는 호출(메서드 호출과 메서드 참조. 람다 본문의 호출은 람다를 감싼 메서드의 호출로 잡힌다)을 모은다. 그 안에 보호 대상의 `SavePort#save` 또는 `#saveImmediately`가 있으면 ① **같은 애그리거트를 돌려주는** `*ForUpdate` 호출이 있어야 하고(결제를 잠갔다고 주문 저장까지 통과시키지 않는다) ② 같은 애그리거트를 돌려주면서 이름이 `*ForUpdate`가 아닌 조회(`domain` 패키지 제외)가 없어야 한다. 최상위 클래스가 같은 타입(자기 자신과 그 중첩 타입)의 메서드는 조회로 보지 않는다 — 서비스 안의 중첩 record accessor(`ProductOptionAvailabilityService`의 `LoadedOptions#options` 등)가 이미 잠근 객체를 돌려주는 것을 잠기지 않은 조회로 오인하지 않기 위해서다. 반환 타입은 `Optional<Member>`처럼 감싸여 있어도 `getAllInvolvedRawTypes()`로 판정한다.
 - **봉인 목록에 넣어도 되는 기준**(키는 `JavaMethod#getFullName()` — 파라미터까지 포함해 같은 이름의 메서드를 구분한다):
-  - `INSERT_ONLY`: **새 행만** 저장한다. 이 메서드 안으로는 더 따라가지 않는다. 지금 12개 — `CouponIssueService#issueCoupon`, `PaymentConfirmationService#open`, `PaymentBenefitSettlementService#register`, `OrderPlacementService#place`, `ReservationBookingService#book`, `MemberRegistrationService#signUp`·`#signUpSocial`, `ReferralRegistrationService#register`, `SmsVerificationService#issue`, `MailVerificationService#issue`, `ProductRegistrationService#createProduct`·`#saveProductOption`.
+  - `INSERT_ONLY`: **새 행만** 저장한다. 이 메서드 안으로는 더 따라가지 않는다. 지금 13개 — `CouponIssueService#issueCoupon`, `PaymentConfirmationService#open`, `PaymentBenefitSettlementService#register`, `OrderPlacementService#place`, `ReservationBookingService#book`, `MemberRegistrationService#signUp`·`#signUpSocial`, `ReferralRegistrationService#register`, `SmsVerificationService#issue`, `MailVerificationService#issue`, `ProductRegistrationService#createProduct`·`#saveProductOption`, `ShopLifecycleService#createShop`.
   - `CALLER_LOCKED`: **호출자가 잠근 객체를 받아** 저장한다. 안으로 따라가므로 같은 클래스의 호출자도 검사된다. 지금 6개 — `OrderTransitionService#changeStatus`·`#confirm`·`#cancel`, `PaymentBenefitSettlementService#complete`·`#voidEarn`, `ReferralRewardCompletionService#complete`(같은 트랜잭션에서 `lockPending`으로 잠근 뒤 다시 읽는다).
   - 기존 행을 읽어 판정하고 저장하는데 위 둘에 해당하지 않으면 봉인하지 말고 잠금 조회로 고친다.
 - **`sealedMethodsShouldNotBeStale`**: 봉인 항목은 실제로 있어야 하고, 봉인을 풀면 여전히 위반이어야 한다. 필요 없어진 봉인을 걸러낸다.
-- **anchor**: `contendedSaveMethodsExist` — 보호 대상을 저장하는 메서드 ≥68(실측값).
+- **anchor**: `contendedSaveMethodsExist` — 보호 대상을 저장하는 메서드 ≥83(실측값).
 - **반증 probe로 확인했다**: `backend/batch-application/src/main/java/com/tastyhouse/application/order/service/AbandonedOrderCancelService.java` → `cancelAbandonedOrder`의 `findByOrderIdForUpdate`를 `findByOrderId`로 바꾸면 `contendedSavesShouldLoadWithLock`이 실패한다(저장이 람다 안에 있어 람다 추적도 함께 확인된다). 쿠폰 포트에는 잠금 없는 조회가 없어 쿠폰으로는 실험할 수 없다. 상품은 `ProductAvailabilityService`의 `findAllActiveByShopIdAndIdInForUpdate`와 `ProductOptionAvailabilityService`의 `findAllByOptionGroupIdForUpdate`를 각각 잠그지 않는 짝 조회로 바꾸면 실패한다.
 - **보지 못하는 것**:
   - 다른 클래스에서 잠갔는지 여부(같은 클래스 안 호출만 따라간다)
   - **다른 클래스의 `CALLER_LOCKED` 메서드로 저장하는 호출자**: 저장은 `SavePort#save` 호출만 세므로, `orderTransitionService.cancel(order)`·`paymentBenefitSettlementService.complete(...)`처럼 다른 클래스의 `CALLER_LOCKED` 메서드에 저장을 맡기는 호출자는 그 애그리거트를 저장하는 메서드로 인식되지 않아 검사 대상에서 아예 빠진다. 예를 들어 `PaymentCancellationService`의 취소 경로가 주문을 잠금 조회 대신 일반 조회(`OrderTransitionService#load`)로 바꿔도 통과한다. 도입 시 이런 호출자(`OrderManagementStatusTransitionService`·`PaymentConfirmationService`·`PaymentCancellationService`·`AbandonedOrderCancelService`·`PaymentEventListener`)는 모두 잠근 객체를 넘긴다 — `CALLER_LOCKED` 메서드를 부르는 코드를 고칠 때는 넘기는 객체가 잠금 조회로 읽은 것인지 직접 확인한다
-  - **다른 클래스가 같은 행을 먼저 일반 조회로 읽는 것**: 잠금 조회가 있어도 영속성 컨텍스트의 옛 값을 저장한다. 소유권 검사·래퍼 서비스를 함께 확인한다(`backend/docs/conventions/persistence.md`의 경합 값 쓰기 규칙)
+  - **다른 클래스가 같은 행을 먼저 일반 조회로 읽는 것**: 잠금 조회가 있어도 영속성 컨텍스트의 옛 값을 저장한다. 소유권 검사·래퍼 서비스를 함께 확인한다(`backend/docs/conventions/persistence.md`의 경합 값 쓰기 규칙). 점주 가게 소유권 검사는 `backend/ceo-application/src/test/java/com/tastyhouse/application/shop/service/ShopOwnershipLockUsageTest.java`와 `.../product/service/ProductPriceReplaceServiceTest.java`가 호출자별로 잠금 검사 사용을 확인한다
   - 잠금 조회가 아예 없는 애그리거트
   - `save`·`saveImmediately`가 아닌 쓰기(`bulkUpdateGrade`, `savePgAttemptToken` 등)
   - 잠금과 저장의 순서, 잠근 행과 저장한 행이 같은지
@@ -1028,7 +1028,7 @@ wither 3개가 빠져 **현재 13개**다 — `MenuReviewWritableItemResult#with
 
 메뉴 가격 저장은 product 컨텍스트의 규칙이지만, "매장가·픽업가를 설정할 수 있는가"와 "배달가가 매장가를 넘어 인증을 내려야 하는가"는 **가게 단위 상태**다. 컨텍스트 경계 규칙(`ServiceContextBoundaryTest`)이 타 컨텍스트의 `model`·write 포트(`port.out.write`, 03a 이전 `repository`, 03b 동안 `store` — **persistence domain 재허용으로 다시 `port.out.write`**)·`service` 직접 참조를 금지하므로, product는 이 포트로만 그 상태를 다룬다 — **`ShopLoadPort`·`ShopSavePort`를 직접 주입하면 신규 위반이 되고 봉인 목록은 늘릴 수 없다.**
 
-구현은 `StorePriceVerificationAdapter`(`backend/application-core/src/main/java/com/tastyhouse/application/shop/service/StorePriceVerificationAdapter.java`, `@Service`)가 `ShopLoadPort`·`ShopSavePort`에 위임한다. 도메인 모델 `Shop`을 로드해 `verifyStorePrice()`/`clearStorePriceVerification()`을 호출하고 `ResourceNotFoundException(SHOP_NOT_FOUND)`를 던지므로 application 계층에 둔다(persistence 조회 DAO는 domain을 모른다). **shop에 둔 이유는 `ShopRequestIndexSyncAdapter`와 같다** — product 쪽에 두면 어댑터가 shop의 write 포트를 참조해 `ServiceContextBoundaryTest` 위반이 되고, shop에 두면 "shop이 product의 포트(`port.out`)를 구현"하는 허용된 방향만 남는다.
+구현은 `StorePriceVerificationAdapter`(`backend/application-core/src/main/java/com/tastyhouse/application/shop/service/StorePriceVerificationAdapter.java`, `@Service`)가 `ShopLoadPort`·`ShopSavePort`에 위임한다. 도메인 모델 `Shop`을 로드해 `verifyStorePrice()`/`clearStorePriceVerification()`을 호출하고 `ResourceNotFoundException(SHOP_NOT_FOUND)`를 던지므로 application 계층에 둔다(persistence 조회 DAO는 domain을 모른다). 저장하는 두 메서드만 `findByIdForUpdate`로 읽고, 손님 화면도 쓰는 `isStorePriceVerified`는 잠그지 않는다. **shop에 둔 이유는 `ShopRequestIndexSyncAdapter`와 같다** — product 쪽에 두면 어댑터가 shop의 write 포트를 참조해 `ServiceContextBoundaryTest` 위반이 되고, shop에 두면 "shop이 product의 포트(`port.out`)를 구현"하는 허용된 방향만 남는다.
 
 #### `StorePriceVerificationService` — 애그리거트를 product가 소유하는 배치 (위 포트와 짝)
 
@@ -1040,7 +1040,7 @@ wither 3개가 빠져 **현재 13개**다 — `MenuReviewWritableItemResult#with
 
 - 테이블명이 `SHOP_STORE_PRICE_VERIFICATION`인 것은 요청이 **가게 단위**로 접수되기 때문이며, 소유 컨텍스트와는 별개다.
 - **승인은 요청 시점의 매장가를 쓴다** — 항목(`StorePriceVerificationItem`)에 박제된 값이며, 승인 시점에 현재 가격을 다시 읽지 않는다. 그러지 않으면 검수자가 보지 않은 값이 승인된다.
-- **인증을 켜기 전에 항목을 먼저 반영한다.** 순서를 뒤집으면 반영 도중 실패했을 때 인증만 켜진 채 매장가가 비어 있는 상태가 남는다.
+- **승인은 가게 인증을 먼저 켜고 가격을 id 순으로 반영한다**(`approve`). 점주 가격 교체가 가게 → 상품 → 가격 순으로 잠그므로 반대로 하면 서로를 기다린다. 가격 반영이나 요청 상태 전이가 실패하면 같은 트랜잭션이 통째로 롤백되므로 인증만 켜진 상태는 남지 않는다. 호출자(`StorePriceVerificationApproveService`)의 `@Transactional`이 이 전제다. 순서는 `StorePriceVerificationServiceTest#approve_verifiesShopBeforePrices`가 검사한다([결정 0117](../AGENTS.md#decision-0117)).
 - 상태 전이는 원본 전이와 **같은 트랜잭션**에서 인덱스에 동기 기록한다. **전이 메서드마다 이 호출을 넣는다** — 한 곳이라도 빠지면 점주 화면의 요청처리 현황이 원본과 영구히 어긋난다. **배선이 api 모듈이 아니라 이 도메인 서비스에 있는 것이 중요하다** — 승인·반려는 admin이, 취소는 ceo가 호출하므로 api 모듈에 두면 같은 전이가 두 모듈로 흩어져 한쪽이 반드시 빠진다.
 - 인증 상태 → 통합 상태 매핑을 product가 소유하는 이유도 컨텍스트 경계다 — shop이 `StorePriceVerificationStatus`(product 소유)를 알면 `ServiceContextBoundaryTest`를 위반한다. 다섯 상태가 이름까지 대응하지만 `name()`을 그대로 흘려보내지 않고 **명시 매핑**을 두는 이유는, 어느 한쪽 enum에 상수가 추가되면 **컴파일 단계에서** 대응을 결정하도록 강제하기 위해서다.
 - 할인 중인 메뉴는 인증 요청 대상이 아니다(승인 시 매장가가 할인가와 뒤엉킨다). 판정식은 `ProductPriceService`와 같다 — 이 저장소에 할인 스케줄링이 없어 "할인가 존재"로 본다.

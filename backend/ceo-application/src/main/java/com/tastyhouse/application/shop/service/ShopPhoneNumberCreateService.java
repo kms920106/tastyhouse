@@ -26,7 +26,7 @@ class ShopPhoneNumberCreateService implements ShopPhoneNumberCreateUseCase {
         String phoneNumber = command.phoneNumber();
         boolean virtual = command.virtual();
 
-        shopOwnershipValidator.validateOwnership(ceoId, shopId);
+        shopOwnershipValidator.validateOwnershipForUpdate(ceoId, shopId);
         ShopChangeActor actor = ShopChangeActor.ceo(ceoId);
         return shopPhoneNumberRegistryService.addPhoneNumber(shopId, phoneNumber, virtual, actor);
     }

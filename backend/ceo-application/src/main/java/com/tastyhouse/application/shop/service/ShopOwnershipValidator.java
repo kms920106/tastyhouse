@@ -22,9 +22,20 @@ public class ShopOwnershipValidator {
     public Shop validateOwnership(Long ceoId, Long shopId) {
         Shop shop = shopLoadPort.findById(ShopId.of(shopId))
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
+        requireOwner(shop, ceoId);
+        return shop;
+    }
+
+    public Shop validateOwnershipForUpdate(Long ceoId, Long shopId) {
+        Shop shop = shopLoadPort.findByIdForUpdate(ShopId.of(shopId))
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
+        requireOwner(shop, ceoId);
+        return shop;
+    }
+
+    private static void requireOwner(Shop shop, Long ceoId) {
         if (shop.getCeoId() == null || !shop.getCeoId().equals(CeoId.of(ceoId))) {
             throw new ApplicationException(ApplicationErrorCode.SHOP_ACCESS_DENIED);
         }
-        return shop;
     }
 }

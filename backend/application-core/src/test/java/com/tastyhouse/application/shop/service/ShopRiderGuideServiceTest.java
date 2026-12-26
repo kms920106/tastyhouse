@@ -100,6 +100,11 @@ class ShopRiderGuideServiceTest {
         }
 
         @Override
+        public Optional<Shop> findByIdForUpdate(ShopId shopId) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public Optional<Shop> findVisibleById(ShopId shopId) {
             return findById(shopId).filter(shop -> !shop.isPermanentlyClosed());
         }

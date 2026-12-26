@@ -159,7 +159,7 @@ class ShopPhoneNumberRegistryService {
 
     private void syncShopPhoneNumber(Long shopId, String phoneNumber) {
         ShopId targetShopId = ShopId.of(shopId);
-        Shop shop = shopLoadPort.findById(targetShopId)
+        Shop shop = shopLoadPort.findByIdForUpdate(targetShopId)
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
         shop.changePhoneNumber(phoneNumber);
         shopSavePort.save(shop);

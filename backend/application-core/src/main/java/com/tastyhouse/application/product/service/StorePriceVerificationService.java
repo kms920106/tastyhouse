@@ -134,6 +134,8 @@ public class StorePriceVerificationService {
     public void approve(StorePriceVerificationId verificationId, LocalDateTime now) {
         StorePriceVerification verification = loadVerification(verificationId);
 
+        storePriceVerificationPort.verifyStorePrice(verification.getShopId().value());
+
         List<StorePriceVerificationItem> itemsInLockOrder = verificationLoadPort
             .findAllItemsByVerificationId(verificationId).stream()
             .sorted(Comparator.comparing(item -> item.getProductPriceId().value()))
@@ -148,8 +150,6 @@ public class StorePriceVerificationService {
         verification.approve(now);
         verificationSavePort.save(verification);
         syncIndex(verification, null);
-
-        storePriceVerificationPort.verifyStorePrice(verification.getShopId().value());
     }
 
     public void reject(StorePriceVerificationId verificationId, String rejectReason, LocalDateTime now) {

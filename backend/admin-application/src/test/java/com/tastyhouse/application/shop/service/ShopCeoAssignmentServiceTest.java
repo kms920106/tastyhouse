@@ -170,12 +170,17 @@ class ShopCeoAssignmentServiceTest {
 
         @Override
         public Optional<Shop> findById(ShopId shopId) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public Optional<Shop> findByIdForUpdate(ShopId shopId) {
             return Optional.ofNullable(shops.get(shopId.value()));
         }
 
         @Override
         public Optional<Shop> findVisibleById(ShopId shopId) {
-            return findById(shopId);
+            throw new UnsupportedOperationException();
         }
 
         @Override

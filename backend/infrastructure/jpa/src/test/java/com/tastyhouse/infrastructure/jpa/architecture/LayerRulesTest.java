@@ -36,7 +36,7 @@ class LayerRulesTest {
 
     private static final String PERSISTENCE_ADAPTER_SUFFIX = "PersistenceAdapter";
     private static final String LOCK_SUFFIX = "ForUpdate";
-    private static final int MIN_FOR_UPDATE_LOADS = 25;
+    private static final int MIN_FOR_UPDATE_LOADS = 26;
 
     private final JavaClasses classes = new ClassFileImporter()
         .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)

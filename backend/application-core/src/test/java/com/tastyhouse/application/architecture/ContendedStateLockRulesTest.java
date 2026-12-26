@@ -32,7 +32,7 @@ class ContendedStateLockRulesTest {
     private static final String WRITE_PORT_PACKAGE_SEGMENT = ".port.out.write";
     private static final String DOMAIN_PACKAGE = "com.tastyhouse.domain";
     private static final Set<String> SAVE_METHOD_NAMES = Set.of("save", "saveImmediately");
-    private static final int MIN_CONTENDED_SAVE_METHODS = 68;
+    private static final int MIN_CONTENDED_SAVE_METHODS = 83;
 
     private static final Set<String> CONTENDED_AGGREGATES = Set.of(
         "MemberCoupon",
@@ -48,7 +48,8 @@ class ContendedStateLockRulesTest {
         "Product",
         "ProductOption",
         "ProductCommonOption",
-        "ProductPrice"
+        "ProductPrice",
+        "Shop"
     );
 
     private static final Set<String> INSERT_ONLY = Set.of(
@@ -63,7 +64,8 @@ class ContendedStateLockRulesTest {
         "com.tastyhouse.application.phoneverification.service.SmsVerificationService.issue(java.lang.String)",
         "com.tastyhouse.application.emailverification.service.MailVerificationService.issue(java.lang.String, com.tastyhouse.domain.emailverification.model.MailVerificationPurpose)",
         "com.tastyhouse.application.product.service.ProductRegistrationService.createProduct(com.tastyhouse.domain.shop.vo.ShopId, com.tastyhouse.domain.product.vo.ProductCategoryId, java.lang.String, java.lang.String, java.lang.Integer, java.lang.Integer, java.math.BigDecimal, java.lang.Double, java.lang.Integer, boolean, java.lang.Integer, boolean, boolean, java.lang.Integer, boolean, java.lang.String, boolean)",
-        "com.tastyhouse.application.product.service.ProductRegistrationService.saveProductOption(com.tastyhouse.domain.product.vo.ProductOptionGroupId, java.lang.String, java.lang.Integer, java.lang.Integer, boolean, boolean, java.lang.Integer, java.lang.Integer)"
+        "com.tastyhouse.application.product.service.ProductRegistrationService.saveProductOption(com.tastyhouse.domain.product.vo.ProductOptionGroupId, java.lang.String, java.lang.Integer, java.lang.Integer, boolean, boolean, java.lang.Integer, java.lang.Integer)",
+        "com.tastyhouse.application.shop.service.ShopLifecycleService.createShop(java.lang.Long, java.lang.Long, java.lang.Long, java.lang.String, java.math.BigDecimal, java.math.BigDecimal, java.lang.String, java.lang.String, java.lang.String, java.lang.Long)"
     );
 
     private static final Set<String> CALLER_LOCKED = Set.of(

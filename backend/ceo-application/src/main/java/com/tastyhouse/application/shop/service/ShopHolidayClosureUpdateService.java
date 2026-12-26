@@ -29,7 +29,7 @@ class ShopHolidayClosureUpdateService implements ShopHolidayClosureUpdateUseCase
         Long shopId = command.shopId();
         boolean closedOnPublicHolidays = command.closedOnPublicHolidays();
 
-        shopOwnershipValidator.validateOwnership(ceoId, shopId);
+        shopOwnershipValidator.validateOwnershipForUpdate(ceoId, shopId);
         ShopId targetShopId = ShopId.of(shopId);
         ShopChangeActor actor = ShopChangeActor.ceo(ceoId);
         shopLifecycleService.updateHolidayClosure(targetShopId, closedOnPublicHolidays, actor);

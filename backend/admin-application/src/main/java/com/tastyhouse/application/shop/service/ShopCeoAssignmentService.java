@@ -34,7 +34,7 @@ class ShopCeoAssignmentService {
     }
 
     public void assign(ShopId shopId, CeoId ceoId, Long actorAdminId) {
-        Shop shop = loadShop(shopId);
+        Shop shop = loadShopForUpdate(shopId);
         validateCeoExists(ceoId);
 
         CeoId currentCeoId = shop.getCeoId();
@@ -52,7 +52,7 @@ class ShopCeoAssignmentService {
     }
 
     public void revoke(ShopId shopId, Long actorAdminId) {
-        Shop shop = loadShop(shopId);
+        Shop shop = loadShopForUpdate(shopId);
 
         CeoId currentCeoId = shop.getCeoId();
         if (currentCeoId == null) {
@@ -65,8 +65,8 @@ class ShopCeoAssignmentService {
         shopCeoAssignmentRecorder.recordRevoke(shopId, currentCeoId, actorAdminId);
     }
 
-    private Shop loadShop(ShopId shopId) {
-        return shopLoadPort.findById(shopId)
+    private Shop loadShopForUpdate(ShopId shopId) {
+        return shopLoadPort.findByIdForUpdate(shopId)
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
     }
 

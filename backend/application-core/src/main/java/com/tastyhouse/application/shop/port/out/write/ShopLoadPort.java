@@ -9,5 +9,7 @@ public interface ShopLoadPort {
 
     Optional<Shop> findById(ShopId id);
 
+    Optional<Shop> findByIdForUpdate(ShopId id);
+
     Optional<Shop> findVisibleById(ShopId id);
 }

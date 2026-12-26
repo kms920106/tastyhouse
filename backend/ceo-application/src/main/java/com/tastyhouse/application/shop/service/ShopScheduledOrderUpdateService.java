@@ -37,7 +37,7 @@ class ShopScheduledOrderUpdateService implements ShopScheduledOrderUpdateUseCase
         Long shopId = command.shopId();
         boolean enabled = command.enabled();
 
-        Shop shop = shopOwnershipValidator.validateOwnership(ceoId, shopId);
+        Shop shop = shopOwnershipValidator.validateOwnershipForUpdate(ceoId, shopId);
         String previousValue = describeScheduledOrder(shop.isScheduledOrderEnabled());
 
         shop.changeScheduledOrderEnabled(enabled);

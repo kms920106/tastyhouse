@@ -18,6 +18,7 @@ import com.tastyhouse.domain.shop.model.Shop;
 import com.tastyhouse.domain.shop.model.ShopBookmark;
 import com.tastyhouse.domain.shop.model.ShopCeoAssignmentActionType;
 import com.tastyhouse.domain.shop.model.ShopCeoAssignmentHistory;
+import com.tastyhouse.domain.shop.model.ShopChangeActor;
 import com.tastyhouse.domain.shop.model.ShopImageChangeRequest;
 import com.tastyhouse.domain.shop.vo.ShopId;
 import com.tastyhouse.application.shop.port.out.write.ProhibitedWordLoadPort;
@@ -40,6 +41,7 @@ class ShopLifecycleServiceTest {
     private static final Long STATION_ID = 3L;
 
     private RecordingShopCeoAssignmentHistorySavePort assignmentHistorySavePort;
+    private FakeShopPersistence fakeShopPersistence;
     private ShopLifecycleService shopLifecycleService;
 
     @BeforeEach
@@ -47,7 +49,7 @@ class ShopLifecycleServiceTest {
         assignmentHistorySavePort = new RecordingShopCeoAssignmentHistorySavePort();
         ShopChangeHistoryRecorder changeHistoryRecorder =
             new ShopChangeHistoryRecorder(new RecordingShopChangeHistorySavePort());
-        FakeShopPersistence fakeShopPersistence = new FakeShopPersistence();
+        fakeShopPersistence = new FakeShopPersistence();
         FakeShopBookmarkPersistence fakeShopBookmarkPersistence = new FakeShopBookmarkPersistence();
         FakeShopImageChangeRequestPersistence fakeShopImageChangeRequestPersistence = new FakeShopImageChangeRequestPersistence();
         FakeShopPersistence imageApprovalShopPersistence = new FakeShopPersistence();
@@ -95,6 +97,43 @@ class ShopLifecycleServiceTest {
         assertThat(assignmentHistorySavePort.saved()).isEmpty();
     }
 
+    @Test
+    @DisplayName("가게를 저장하는 변경은 모두 잠금 조회로만 읽는다")
+    void shopChanges_loadShopWithLockOnly() {
+        ShopId shopId = createShop(CEO_ID).getShopId();
+        ShopChangeActor actor = ShopChangeActor.ceo(CEO_ID);
+
+        shopLifecycleService.updateShop(
+            shopId,
+            STATION_ID,
+            "맛있는 분식 2호점",
+            BigDecimal.valueOf(37.497942),
+            BigDecimal.valueOf(127.027621),
+            "서울시 송파구 위례성대로 10",
+            "서울시 송파구 방이동 44-1",
+            "02-1234-5678",
+            null
+        );
+        shopLifecycleService.changeCupDepositEnabled(shopId, true);
+        shopLifecycleService.updateHolidayClosure(shopId, true, actor);
+        shopLifecycleService.changeVisibility(shopId, true, actor);
+        shopLifecycleService.closeShop(shopId);
+
+        assertThat(fakeShopPersistence.lockedLoads).isEqualTo(5);
+        assertThat(fakeShopPersistence.unlockedLoads).isZero();
+    }
+
+    @Test
+    @DisplayName("찜하기는 가게 존재만 확인하고 가게를 잠그지 않는다")
+    void toggleBookmark_doesNotLockShop() {
+        ShopId shopId = createShop(CEO_ID).getShopId();
+
+        assertThat(shopLifecycleService.toggleBookmark(shopId.value(), MemberId.of(1L))).isTrue();
+
+        assertThat(fakeShopPersistence.lockedLoads).isZero();
+        assertThat(fakeShopPersistence.unlockedLoads).isEqualTo(1);
+    }
+
     private Shop createShop(Long ceoId) {
         return shopLifecycleService.createShop(
             ADMIN_ID,
@@ -114,9 +153,18 @@ class ShopLifecycleServiceTest {
 
         private final Map<Long, Shop> shops = new HashMap<>();
         private final AtomicLong sequence = new AtomicLong();
+        private int lockedLoads;
+        private int unlockedLoads;
 
         @Override
         public Optional<Shop> findById(ShopId shopId) {
+            unlockedLoads++;
+            return Optional.ofNullable(shops.get(shopId.value()));
+        }
+
+        @Override
+        public Optional<Shop> findByIdForUpdate(ShopId shopId) {
+            lockedLoads++;
             return Optional.ofNullable(shops.get(shopId.value()));
         }
 

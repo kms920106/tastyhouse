@@ -67,6 +67,35 @@ class StorePriceVerificationServiceTest {
         verify(productPriceLoadPort, never()).findById(any());
     }
 
+    @Test
+    @DisplayName("승인은 가게 인증을 가격 잠금·저장보다 먼저 처리한다")
+    void approve_verifiesShopBeforePrices() {
+        StorePriceVerificationLoadPort verificationLoadPort = mock(StorePriceVerificationLoadPort.class);
+        ProductPriceLoadPort productPriceLoadPort = mock(ProductPriceLoadPort.class);
+        ProductPriceSavePort productPriceSavePort = mock(ProductPriceSavePort.class);
+        StorePriceVerificationPort storePriceVerificationPort = mock(StorePriceVerificationPort.class);
+        when(verificationLoadPort.findById(VERIFICATION_ID)).thenReturn(Optional.of(inProgressVerification()));
+        when(verificationLoadPort.findAllItemsByVerificationId(VERIFICATION_ID)).thenReturn(List.of(item(1L, 10L)));
+        when(productPriceLoadPort.findByIdForUpdate(any()))
+            .thenAnswer(invocation -> Optional.of(price(invocation.getArgument(0))));
+        StorePriceVerificationService service = new StorePriceVerificationService(
+            verificationLoadPort,
+            mock(StorePriceVerificationSavePort.class),
+            productPriceLoadPort,
+            productPriceSavePort,
+            mock(ProductLoadPort.class),
+            storePriceVerificationPort,
+            mock(ShopRequestIndexSyncPort.class)
+        );
+
+        service.approve(VERIFICATION_ID, NOW);
+
+        InOrder lockOrder = inOrder(storePriceVerificationPort, productPriceLoadPort, productPriceSavePort);
+        lockOrder.verify(storePriceVerificationPort).verifyStorePrice(1L);
+        lockOrder.verify(productPriceLoadPort).findByIdForUpdate(ProductPriceId.of(10L));
+        lockOrder.verify(productPriceSavePort).save(any());
+    }
+
     private static StorePriceVerification inProgressVerification() {
         return StorePriceVerification.reconstitute(
             1L, ShopId.of(1L), UploadedFileId.of(5L), StorePriceVerificationStatus.IN_PROGRESS, null, 7L, null, NOW, NOW);

@@ -3,6 +3,7 @@ package com.tastyhouse.infrastructure.jpa.shop.persistence;
 import java.util.Optional;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.shop.model.Shop;
@@ -26,6 +27,15 @@ class ShopPersistenceAdapter implements ShopLoadPort, ShopSavePort {
     @Override
     public Optional<Shop> findById(ShopId id) {
         return shopJpaRepository.findById(id.value()).map(ShopMapper::toDomain);
+    }
+
+    @Override
+    public Optional<Shop> findByIdForUpdate(ShopId id) {
+        ShopJpaEntity entity = queryFactory.selectFrom(shopJpaEntity)
+            .where(shopJpaEntity.id.eq(id.value()))
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetchOne();
+        return Optional.ofNullable(entity).map(ShopMapper::toDomain);
     }
 
     @Override

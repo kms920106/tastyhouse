@@ -208,6 +208,11 @@ class ShopOrderAvailabilityServiceTest {
         }
 
         @Override
+        public Optional<Shop> findByIdForUpdate(ShopId id) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public Optional<Shop> findVisibleById(ShopId id) {
             return shop.isPermanentlyClosed() || shop.isHidden() ? Optional.empty() : Optional.of(shop);
         }

@@ -193,7 +193,7 @@
 
 **승인은 신청 시점에 적어 낸 매장가를 그대로 쓴다.** 승인하는 순간의 현재 가격을 다시 읽어 쓰지 않는데, 그러면 검수자가 화면에서 보지 않은 값이 승인되기 때문이다. 신청과 승인 사이에 점주가 가격을 고쳐도 승인된 것은 어디까지나 검수자가 본 값이다.
 
-**가격 변경과 승인이 겹치면 순서대로 처리한다.** 먼저 가격을 잠근 쪽이 끝날 때까지 다른 쪽이 기다린다. 승인이 나중이면 매장가(신청 때 선택했으면 픽업가도)만 바꾸므로 점주가 바꾼 배달가가 남는다. 점주의 가격 교체가 나중이면 매장가를 포함해 교체 요청에 담긴 값이 최종 값이다(`backend/application-core/src/main/java/com/tastyhouse/application/product/service/StorePriceVerificationService.java` → `approve`).
+**가격 변경과 승인이 겹치면 순서대로 처리한다.** 둘 다 가게를 먼저 잠그므로, 먼저 잠근 쪽이 끝날 때까지 다른 쪽이 기다린다. 승인이 나중이면 매장가(신청 때 선택했으면 픽업가도)만 바꾸므로 점주가 바꾼 배달가가 남는다. 점주의 가격 교체가 나중이면 매장가를 포함해 교체 요청에 담긴 값이 최종 값이다(`backend/application-core/src/main/java/com/tastyhouse/application/product/service/StorePriceVerificationService.java` → `approve`).
 
 **인증의 켜짐·꺼짐은 가게 단위 상태다.** 신청 한 건은 메뉴 목록을 담지만, 승인 결과로 붙는 표시는 메뉴가 아니라 가게가 갖는다.
 

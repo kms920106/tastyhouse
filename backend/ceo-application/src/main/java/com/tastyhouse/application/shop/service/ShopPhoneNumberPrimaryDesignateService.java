@@ -36,7 +36,7 @@ class ShopPhoneNumberPrimaryDesignateService implements ShopPhoneNumberPrimaryDe
 
         ShopPhoneNumber phoneNumber = shopPhoneNumberLoadPort.findById(phoneNumberId)
             .orElseThrow(() -> new ResourceNotFoundException(CeoErrorCode.SHOP_PHONE_NUMBER_NOT_FOUND));
-        shopOwnershipValidator.validateOwnership(ceoId, phoneNumber.getShopId().value());
+        shopOwnershipValidator.validateOwnershipForUpdate(ceoId, phoneNumber.getShopId().value());
 
         ShopChangeActor actor = ShopChangeActor.ceo(ceoId);
         shopPhoneNumberRegistryService.designatePrimary(phoneNumberId, actor);

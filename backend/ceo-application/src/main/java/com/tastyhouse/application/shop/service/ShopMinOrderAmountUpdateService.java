@@ -37,7 +37,7 @@ class ShopMinOrderAmountUpdateService implements ShopMinOrderAmountUpdateUseCase
         Long shopId = command.shopId();
         int minOrderAmount = command.minOrderAmount();
 
-        Shop shop = shopOwnershipValidator.validateOwnership(ceoId, shopId);
+        Shop shop = shopOwnershipValidator.validateOwnershipForUpdate(ceoId, shopId);
         String previousValue = describeMinOrderAmount(shop.getMinOrderAmount());
 
         shop.changeMinOrderAmount(minOrderAmount);

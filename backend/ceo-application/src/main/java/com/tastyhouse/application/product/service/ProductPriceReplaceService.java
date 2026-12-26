@@ -36,7 +36,7 @@ class ProductPriceReplaceService implements ProductPriceReplaceUseCase {
         Long productId = command.productId();
         List<ProductPriceItemCommand> prices = command.prices();
 
-        shopOwnershipValidator.validateOwnership(ceoId, shopId);
+        shopOwnershipValidator.validateOwnershipForUpdate(ceoId, shopId);
 
         ShopId targetShopId = ShopId.of(shopId);
         ProductId targetProductId = ProductId.of(productId);

@@ -28,7 +28,7 @@ class ShopStatusUpdateService implements ShopStatusUpdateUseCase {
         Long shopId = command.shopId();
         String status = command.status();
 
-        shopOwnershipValidator.validateOwnership(ceoId, shopId);
+        shopOwnershipValidator.validateOwnershipForUpdate(ceoId, shopId);
         boolean hidden = STATUS_HIDDEN.equals(status);
         ShopId id = ShopId.of(shopId);
         ShopChangeActor actor = ShopChangeActor.ceo(ceoId);

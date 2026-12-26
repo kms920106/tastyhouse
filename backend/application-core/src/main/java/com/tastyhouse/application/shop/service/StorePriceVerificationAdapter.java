@@ -28,20 +28,25 @@ class StorePriceVerificationAdapter implements StorePriceVerificationPort {
 
     @Override
     public void verifyStorePrice(Long shopId) {
-        Shop shop = loadShop(shopId);
+        Shop shop = loadShopForUpdate(shopId);
         shop.verifyStorePrice();
         shopSavePort.save(shop);
     }
 
     @Override
     public void clearStorePriceVerification(Long shopId) {
-        Shop shop = loadShop(shopId);
+        Shop shop = loadShopForUpdate(shopId);
         shop.clearStorePriceVerification();
         shopSavePort.save(shop);
     }
 
     private Shop loadShop(Long shopId) {
         return shopLoadPort.findById(ShopId.of(shopId))
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
+    }
+
+    private Shop loadShopForUpdate(Long shopId) {
+        return shopLoadPort.findByIdForUpdate(ShopId.of(shopId))
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
     }
 }

@@ -98,7 +98,7 @@ class ShopImageApprovalService {
         shopImageChangeRequestSavePort.save(shopImageChangeRequest);
 
         ShopId shopId = shopImageChangeRequest.getShopId();
-        Shop shop = shopLoadPort.findById(shopId)
+        Shop shop = shopLoadPort.findByIdForUpdate(shopId)
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
         if (shopImageChangeRequest.getImageType() == ShopImageType.TRADEMARK) {
             shop.changeTrademarkImage(shopImageChangeRequest.getImageFileId());
