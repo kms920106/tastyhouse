@@ -51,19 +51,19 @@ class ShopMenuCollectionImageService {
     }
 
     public void approve(ShopMenuCollectionImageId imageId) {
-        ShopMenuCollectionImage image = loadImage(imageId);
+        ShopMenuCollectionImage image = loadImageForUpdate(imageId);
         image.approve();
         imageSavePort.save(image);
     }
 
     public void reject(ShopMenuCollectionImageId imageId, String rejectReason) {
-        ShopMenuCollectionImage image = loadImage(imageId);
+        ShopMenuCollectionImage image = loadImageForUpdate(imageId);
         image.reject(rejectReason);
         imageSavePort.save(image);
     }
 
     public void reorder(ShopId shopId, List<Long> orderedImageIds) {
-        List<ShopMenuCollectionImage> current = imageLoadPort.findAllByShopId(shopId);
+        List<ShopMenuCollectionImage> current = imageLoadPort.findAllByShopIdForUpdate(shopId);
         Set<Long> currentIds = current.stream()
             .map(ShopMenuCollectionImage::getId)
             .collect(Collectors.toSet());
@@ -86,7 +86,7 @@ class ShopMenuCollectionImageService {
     }
 
     public void delete(ShopId shopId, ShopMenuCollectionImageId imageId) {
-        List<ShopMenuCollectionImage> current = imageLoadPort.findAllByShopId(shopId);
+        List<ShopMenuCollectionImage> current = imageLoadPort.findAllByShopIdForUpdate(shopId);
         ShopMenuCollectionImage target = current.stream()
             .filter(candidate -> candidate.getId().equals(imageId.value()))
             .findFirst()
@@ -114,8 +114,8 @@ class ShopMenuCollectionImageService {
         }
     }
 
-    private ShopMenuCollectionImage loadImage(ShopMenuCollectionImageId imageId) {
-        return imageLoadPort.findById(imageId)
+    private ShopMenuCollectionImage loadImageForUpdate(ShopMenuCollectionImageId imageId) {
+        return imageLoadPort.findByIdForUpdate(imageId)
             .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.SHOP_MENU_COLLECTION_IMAGE_NOT_FOUND));
     }
 

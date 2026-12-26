@@ -4,6 +4,7 @@ import java.util.Optional;
 
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.product.model.ProductRepresentativeRequest;
@@ -50,6 +51,16 @@ class ProductRepresentativeRequestPersistenceAdapter implements ProductRepresent
     public Optional<ProductRepresentativeRequest> findById(ProductRepresentativeRequestId id) {
         return productRepresentativeRequestJpaRepository.findById(id.value())
             .map(ProductRepresentativeRequestMapper::toDomain);
+    }
+
+    @Override
+    public Optional<ProductRepresentativeRequest> findByIdForUpdate(ProductRepresentativeRequestId id) {
+        ProductRepresentativeRequestJpaEntity entity = queryFactory
+            .selectFrom(productRepresentativeRequestJpaEntity)
+            .where(productRepresentativeRequestJpaEntity.id.eq(id.value()))
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetchOne();
+        return Optional.ofNullable(entity).map(ProductRepresentativeRequestMapper::toDomain);
     }
 
     @Override

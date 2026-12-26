@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.shop.model.DeliveryAreaAdjustmentStatus;
@@ -32,6 +33,16 @@ class ShopDeliveryAreaAdjustmentRequestPersistenceAdapter implements ShopDeliver
     public Optional<ShopDeliveryAreaAdjustmentRequest> findById(Long id) {
         return shopDeliveryAreaAdjustmentRequestJpaRepository.findById(id)
             .map(ShopDeliveryAreaAdjustmentRequestMapper::toDomain);
+    }
+
+    @Override
+    public Optional<ShopDeliveryAreaAdjustmentRequest> findByIdForUpdate(Long id) {
+        ShopDeliveryAreaAdjustmentRequestJpaEntity entity = queryFactory
+            .selectFrom(shopDeliveryAreaAdjustmentRequestJpaEntity)
+            .where(shopDeliveryAreaAdjustmentRequestJpaEntity.id.eq(id))
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetchOne();
+        return Optional.ofNullable(entity).map(ShopDeliveryAreaAdjustmentRequestMapper::toDomain);
     }
 
     @Override

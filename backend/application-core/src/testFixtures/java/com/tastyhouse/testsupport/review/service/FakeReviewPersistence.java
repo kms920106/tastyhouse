@@ -1,6 +1,8 @@
 package com.tastyhouse.testsupport.review.service;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -16,6 +18,7 @@ import com.tastyhouse.application.review.port.out.write.ReviewSavePort;
 public class FakeReviewPersistence implements ReviewLoadPort, ReviewSavePort {
 
     private final Map<Long, Review> reviews = new HashMap<>();
+    private final List<Long> lockedIds = new ArrayList<>();
     private long sequence = 0L;
 
     @Override
@@ -24,8 +27,24 @@ public class FakeReviewPersistence implements ReviewLoadPort, ReviewSavePort {
     }
 
     @Override
+    public Optional<Review> findByIdForUpdate(ReviewId reviewId) {
+        lockedIds.add(reviewId.value());
+        return findById(reviewId);
+    }
+
+    @Override
     public Optional<Review> findByIdAndMemberId(ReviewId reviewId, MemberId memberId) {
         return findById(reviewId).filter(review -> review.getMemberId().equals(memberId));
+    }
+
+    @Override
+    public Optional<Review> findByIdAndMemberIdForUpdate(ReviewId reviewId, MemberId memberId) {
+        lockedIds.add(reviewId.value());
+        return findByIdAndMemberId(reviewId, memberId);
+    }
+
+    public List<Long> lockedIds() {
+        return List.copyOf(lockedIds);
     }
 
     @Override

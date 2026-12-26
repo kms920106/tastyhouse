@@ -1,6 +1,7 @@
 package com.tastyhouse.testsupport.review.service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -17,11 +18,18 @@ import com.tastyhouse.application.review.port.out.write.ReviewBlindRequestSavePo
 public class FakeReviewBlindRequestPersistence implements ReviewBlindRequestLoadPort, ReviewBlindRequestSavePort {
 
     private final Map<Long, ReviewBlindRequest> requests = new HashMap<>();
+    private final List<Long> lockedIds = new ArrayList<>();
     private long sequence = 0L;
 
     @Override
     public Optional<ReviewBlindRequest> findById(ReviewBlindRequestId reviewBlindRequestId) {
         return Optional.ofNullable(requests.get(reviewBlindRequestId.value()));
+    }
+
+    @Override
+    public Optional<ReviewBlindRequest> findByIdForUpdate(ReviewBlindRequestId reviewBlindRequestId) {
+        lockedIds.add(reviewBlindRequestId.value());
+        return findById(reviewBlindRequestId);
     }
 
     @Override
@@ -51,6 +59,17 @@ public class FakeReviewBlindRequestPersistence implements ReviewBlindRequestLoad
             .filter(request -> request.getReviewId().equals(reviewId))
             .filter(request -> request.getStatus() == ReviewBlindStatus.APPROVED)
             .max(Comparator.comparing(ReviewBlindRequest::getId));
+    }
+
+    @Override
+    public Optional<ReviewBlindRequest> findApprovedByReviewIdForUpdate(ReviewId reviewId) {
+        Optional<ReviewBlindRequest> approved = findApprovedByReviewId(reviewId);
+        approved.ifPresent(request -> lockedIds.add(request.getId()));
+        return approved;
+    }
+
+    public List<Long> lockedIds() {
+        return List.copyOf(lockedIds);
     }
 
     @Override

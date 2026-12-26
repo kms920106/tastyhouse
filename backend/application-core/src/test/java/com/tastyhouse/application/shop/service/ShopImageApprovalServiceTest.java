@@ -1,7 +1,9 @@
 package com.tastyhouse.application.shop.service;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -37,11 +39,13 @@ class ShopImageApprovalServiceTest {
 
     private RecordingShopChangeHistorySavePort shopChangeHistorySavePort;
     private RecordingShopRequestIndexPersistence shopRequestIndexPersistence;
+    private FakeShopImageChangeRequestPersistence imageRequestPersistence;
     private ShopImageApprovalService shopImageApprovalService;
 
     private static final class FakeShopImageChangeRequestPersistence implements ShopImageChangeRequestLoadPort, ShopImageChangeRequestSavePort {
 
         private final Map<Long, ShopImageChangeRequest> requests = new HashMap<>();
+        private final List<Long> lockedIds = new ArrayList<>();
         private long sequence = 0L;
 
         @Override
@@ -64,6 +68,12 @@ class ShopImageApprovalServiceTest {
         @Override
         public Optional<ShopImageChangeRequest> findById(Long id) {
             return Optional.ofNullable(requests.get(id));
+        }
+
+        @Override
+        public Optional<ShopImageChangeRequest> findByIdForUpdate(Long id) {
+            lockedIds.add(id);
+            return findById(id);
         }
 
         @Override
@@ -120,11 +130,11 @@ class ShopImageApprovalServiceTest {
     void setUp() {
         shopChangeHistorySavePort = new RecordingShopChangeHistorySavePort();
         shopRequestIndexPersistence = new RecordingShopRequestIndexPersistence();
-        FakeShopImageChangeRequestPersistence fakeShopImageChangeRequestPersistence = new FakeShopImageChangeRequestPersistence();
+        imageRequestPersistence = new FakeShopImageChangeRequestPersistence();
         FakeShopPersistence fakeShopPersistence = new FakeShopPersistence();
         shopImageApprovalService = new ShopImageApprovalService(
-            fakeShopImageChangeRequestPersistence,
-            fakeShopImageChangeRequestPersistence,
+            imageRequestPersistence,
+            imageRequestPersistence,
             fakeShopPersistence,
             fakeShopPersistence,
             new ShopChangeHistoryRecorder(shopChangeHistorySavePort),
@@ -164,7 +174,7 @@ class ShopImageApprovalServiceTest {
     }
 
     @Test
-    @DisplayName("관리자 승인·반려는 변경이력을 남기지 않는다(점주가 한 변경이 아니다)")
+    @DisplayName("관리자 승인·반려는 요청을 잠가서 읽고, 변경이력을 남기지 않는다(점주가 한 변경이 아니다)")
     void reviewActions_doNotRecordShopChangeHistory() {
         Long trademarkRequestId = shopImageApprovalService.requestImageChange(
             SHOP_ID, ShopImageType.TRADEMARK, 4821L, ShopChangeActor.ceo(7L)
@@ -176,6 +186,7 @@ class ShopImageApprovalServiceTest {
         shopImageApprovalService.approveImageChange(trademarkRequestId);
         shopImageApprovalService.rejectImageChange(thumbnailRequestId, "해상도가 낮습니다.");
 
+        assertThat(imageRequestPersistence.lockedIds).containsExactly(trademarkRequestId, thumbnailRequestId);
         assertThat(shopChangeHistorySavePort.saved()).hasSize(2);
     }
 

@@ -29,7 +29,7 @@ class ReviewHiddenChangeService implements ReviewHiddenChangeUseCase {
         Long id = command.reviewId();
         boolean hidden = command.hidden();
         ReviewId reviewId = ReviewId.of(id);
-        Review review = reviewLoadPort.findById(reviewId)
+        Review review = reviewLoadPort.findByIdForUpdate(reviewId)
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.REVIEW_NOT_FOUND));
 
         if (hidden) {

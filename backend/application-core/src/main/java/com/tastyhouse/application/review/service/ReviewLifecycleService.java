@@ -132,7 +132,7 @@ class ReviewLifecycleService {
         Integer deliveryRating,
         String deliveryComment
     ) {
-        Review review = reviewLoadPort.findByIdAndMemberId(reviewId, memberId)
+        Review review = reviewLoadPort.findByIdAndMemberIdForUpdate(reviewId, memberId)
             .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.REVIEW_ACCESS_DENIED));
 
         review.updateContent(

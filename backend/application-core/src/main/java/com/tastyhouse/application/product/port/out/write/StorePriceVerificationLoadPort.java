@@ -13,6 +13,8 @@ public interface StorePriceVerificationLoadPort {
 
     Optional<StorePriceVerification> findById(StorePriceVerificationId id);
 
+    Optional<StorePriceVerification> findByIdForUpdate(StorePriceVerificationId id);
+
     boolean existsByShopIdAndStatusIn(ShopId shopId, List<StorePriceVerificationStatus> statuses);
 
     List<StorePriceVerificationItem> findAllItemsByVerificationId(StorePriceVerificationId verificationId);

@@ -43,7 +43,7 @@ class ReviewUpdateService implements ReviewUpdateUseCase {
         String deliveryComment = command.deliveryComment();
 
         ReviewId targetReviewId = ReviewId.of(command.reviewId());
-        Review review = reviewLoadPort.findById(targetReviewId)
+        Review review = reviewLoadPort.findByIdForUpdate(targetReviewId)
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.REVIEW_NOT_FOUND));
         validateDeliveryRating(review.getOrderId(), deliveryRating, deliveryComment);
 

@@ -25,11 +25,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ReviewLifecycleServiceTest {
 
+    private FakeReviewPersistence reviewPersistence;
     private ReviewLifecycleService reviewLifecycleService;
 
     @BeforeEach
     void setUp() {
-        FakeReviewPersistence reviewPersistence = new FakeReviewPersistence();
+        reviewPersistence = new FakeReviewPersistence();
         FakeReviewLikePersistence fakeReviewLikePersistence = new FakeReviewLikePersistence();
         FakeTagPersistence fakeTagPersistence = new FakeTagPersistence();
         reviewLifecycleService = new ReviewLifecycleService(
@@ -119,5 +120,24 @@ class ReviewLifecycleServiceTest {
         );
 
         assertThat(secondRegistration.review().getId()).isNotEqualTo(firstReview.getId());
+    }
+
+    @Test
+    @DisplayName("수정은 리뷰를 잠가서 읽고, 관리자가 숨긴 상태를 유지한 채 내용만 바꾼다")
+    void modify_locksReviewAndKeepsHidden() {
+        Review review = reviewLifecycleService.register(
+            ShopId.of(1L), ProductId.of(2L), MemberId.of(3L), null,
+            5, 5, 5, "맛있어요", List.of(), List.of(), false, null, null
+        ).review();
+        review.hide();
+        reviewPersistence.save(review);
+
+        Review modified = reviewLifecycleService.modify(
+            review.getReviewId(), MemberId.of(3L), 4, 4, 4, "고친 내용", List.of(), List.of(), null, null
+        ).review();
+
+        assertThat(reviewPersistence.lockedIds()).containsExactly(review.getId());
+        assertThat(modified.getContent()).isEqualTo("고친 내용");
+        assertThat(modified.isHidden()).isTrue();
     }
 }

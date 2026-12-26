@@ -230,6 +230,11 @@ class ShopLifecycleServiceTest {
         }
 
         @Override
+        public Optional<ShopImageChangeRequest> findByIdForUpdate(Long id) {
+            return Optional.empty();
+        }
+
+        @Override
         public boolean existsByShopIdAndImageTypeAndStatus(
             Long shopId,
             com.tastyhouse.domain.shop.model.ShopImageType imageType,

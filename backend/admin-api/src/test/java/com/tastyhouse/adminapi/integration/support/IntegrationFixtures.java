@@ -25,6 +25,9 @@ public final class IntegrationFixtures {
         "SHOP_REQUEST_INDEX",
         "SHOP_STORE_PRICE_VERIFICATION_ITEM",
         "SHOP_STORE_PRICE_VERIFICATION",
+        "SHOP_IMAGE_CHANGE_REQUEST",
+        "PRODUCT_IMAGE_CHANGE_REQUEST",
+        "PRODUCT_IMAGE",
         "PRODUCT_PRICE",
         "PRODUCT",
         "SHOP",
@@ -129,6 +132,30 @@ public final class IntegrationFixtures {
             shopId, "STORE_PRICE_VERIFICATION", verificationId, "매장가격 인증", "PENDING", now, now
         );
         return verificationId;
+    }
+
+    public long insertPendingShopThumbnailRequest(long shopId, long imageFileId) {
+        LocalDateTime now = LocalDateTime.now();
+        long requestId = insert(
+            "INSERT INTO SHOP_IMAGE_CHANGE_REQUEST (shop_id, image_type, image_file_id, status, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?)",
+            shopId, "THUMBNAIL", imageFileId, "PENDING", now, now
+        );
+        insert(
+            "INSERT INTO SHOP_REQUEST_INDEX (shop_id, request_type, source_request_id, summary, status, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            shopId, "THUMBNAIL_CHANGE", requestId, "대표이미지 변경요청", "PENDING", now, now
+        );
+        return requestId;
+    }
+
+    public long insertPendingProductImageRequest(long productId, long imageFileId) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PRODUCT_IMAGE_CHANGE_REQUEST (product_id, image_file_id, status, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?)",
+            productId, imageFileId, "PENDING", now, now
+        );
     }
 
     public long insertAmountCoupon(String name, int discountAmount) {

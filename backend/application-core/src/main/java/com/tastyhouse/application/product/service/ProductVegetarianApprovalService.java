@@ -61,7 +61,7 @@ class ProductVegetarianApprovalService {
     }
 
     public void approve(ProductVegetarianRequestId requestId) {
-        ProductVegetarianRequest request = loadRequest(requestId);
+        ProductVegetarianRequest request = loadRequestForUpdate(requestId);
         request.approve();
         requestSavePort.save(request);
 
@@ -71,13 +71,13 @@ class ProductVegetarianApprovalService {
     }
 
     public void reject(ProductVegetarianRequestId requestId, String rejectReason) {
-        ProductVegetarianRequest request = loadRequest(requestId);
+        ProductVegetarianRequest request = loadRequestForUpdate(requestId);
         request.reject(rejectReason);
         requestSavePort.save(request);
     }
 
     public void cancel(ProductVegetarianRequestId requestId) {
-        ProductVegetarianRequest request = loadRequest(requestId);
+        ProductVegetarianRequest request = loadRequestForUpdate(requestId);
         request.cancel();
         requestSavePort.save(request);
     }
@@ -101,8 +101,8 @@ class ProductVegetarianApprovalService {
         }
     }
 
-    private ProductVegetarianRequest loadRequest(ProductVegetarianRequestId requestId) {
-        return requestLoadPort.findById(requestId)
+    private ProductVegetarianRequest loadRequestForUpdate(ProductVegetarianRequestId requestId) {
+        return requestLoadPort.findByIdForUpdate(requestId)
             .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.PRODUCT_VEGETARIAN_REQUEST_NOT_FOUND));
     }
 

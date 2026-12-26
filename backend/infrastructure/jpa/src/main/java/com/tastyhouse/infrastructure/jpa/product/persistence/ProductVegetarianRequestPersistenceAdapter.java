@@ -4,6 +4,7 @@ import java.util.Optional;
 
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.product.model.ProductVegetarianRequest;
@@ -47,6 +48,16 @@ class ProductVegetarianRequestPersistenceAdapter implements ProductVegetarianReq
     public Optional<ProductVegetarianRequest> findById(ProductVegetarianRequestId id) {
         return productVegetarianRequestJpaRepository.findById(id.value())
             .map(ProductVegetarianRequestMapper::toDomain);
+    }
+
+    @Override
+    public Optional<ProductVegetarianRequest> findByIdForUpdate(ProductVegetarianRequestId id) {
+        ProductVegetarianRequestJpaEntity entity = queryFactory
+            .selectFrom(productVegetarianRequestJpaEntity)
+            .where(productVegetarianRequestJpaEntity.id.eq(id.value()))
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetchOne();
+        return Optional.ofNullable(entity).map(ProductVegetarianRequestMapper::toDomain);
     }
 
     @Override

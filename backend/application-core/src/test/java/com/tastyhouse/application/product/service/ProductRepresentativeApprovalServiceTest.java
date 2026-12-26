@@ -111,6 +111,7 @@ class ProductRepresentativeApprovalServiceTest {
 
         assertThat(product.isRepresentative()).isTrue();
         assertThat(request.getStatus()).isEqualTo(ApprovalStatus.APPROVED);
+        assertThat(fixture.requestPersistence.lockedIds).containsExactly(1L);
     }
 
     @Test
@@ -149,6 +150,7 @@ class ProductRepresentativeApprovalServiceTest {
         assertThat(request.getStatus()).isEqualTo(ApprovalStatus.REJECTED);
         assertThat(request.getRejectReason()).isEqualTo("사진이 어둡습니다.");
         assertThat(product.isRepresentative()).isFalse();
+        assertThat(fixture.requestPersistence.lockedIds).containsExactly(1L);
     }
 
     @Test
@@ -386,6 +388,7 @@ class ProductRepresentativeApprovalServiceTest {
         implements ProductRepresentativeRequestLoadPort, ProductRepresentativeRequestSavePort {
 
         private final Map<Long, ProductRepresentativeRequest> byId = new LinkedHashMap<>();
+        private final List<Long> lockedIds = new ArrayList<>();
         private final List<ProductRepresentativeRequest> saved = new ArrayList<>();
         private long pendingCount;
         private long sequence = 100L;
@@ -413,6 +416,12 @@ class ProductRepresentativeApprovalServiceTest {
         @Override
         public Optional<ProductRepresentativeRequest> findById(ProductRepresentativeRequestId id) {
             return Optional.ofNullable(byId.get(id.value()));
+        }
+
+        @Override
+        public Optional<ProductRepresentativeRequest> findByIdForUpdate(ProductRepresentativeRequestId id) {
+            lockedIds.add(id.value());
+            return findById(id);
         }
 
         @Override

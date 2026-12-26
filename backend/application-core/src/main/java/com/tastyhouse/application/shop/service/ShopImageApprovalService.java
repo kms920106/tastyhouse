@@ -92,7 +92,7 @@ class ShopImageApprovalService {
     }
 
     public void approveImageChange(Long id) {
-        ShopImageChangeRequest shopImageChangeRequest = shopImageChangeRequestLoadPort.findById(id)
+        ShopImageChangeRequest shopImageChangeRequest = shopImageChangeRequestLoadPort.findByIdForUpdate(id)
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_IMAGE_CHANGE_REQUEST_NOT_FOUND));
         shopImageChangeRequest.approve();
         shopImageChangeRequestSavePort.save(shopImageChangeRequest);
@@ -116,7 +116,7 @@ class ShopImageApprovalService {
     }
 
     public void rejectImageChange(Long id, String reason) {
-        ShopImageChangeRequest shopImageChangeRequest = shopImageChangeRequestLoadPort.findById(id)
+        ShopImageChangeRequest shopImageChangeRequest = shopImageChangeRequestLoadPort.findByIdForUpdate(id)
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_IMAGE_CHANGE_REQUEST_NOT_FOUND));
         shopImageChangeRequest.reject(reason);
         shopImageChangeRequestSavePort.save(shopImageChangeRequest);

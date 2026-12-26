@@ -11,5 +11,7 @@ public interface ShopDeliveryAreaAdjustmentRequestLoadPort {
 
     Optional<ShopDeliveryAreaAdjustmentRequest> findById(Long id);
 
+    Optional<ShopDeliveryAreaAdjustmentRequest> findByIdForUpdate(Long id);
+
     boolean existsByShopIdAndStatusIn(ShopId shopId, List<DeliveryAreaAdjustmentStatus> statuses);
 }

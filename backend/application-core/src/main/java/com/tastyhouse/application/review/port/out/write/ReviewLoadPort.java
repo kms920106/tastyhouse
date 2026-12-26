@@ -12,7 +12,11 @@ public interface ReviewLoadPort {
 
     Optional<Review> findById(ReviewId reviewId);
 
+    Optional<Review> findByIdForUpdate(ReviewId reviewId);
+
     Optional<Review> findByIdAndMemberId(ReviewId reviewId, MemberId memberId);
+
+    Optional<Review> findByIdAndMemberIdForUpdate(ReviewId reviewId, MemberId memberId);
 
     boolean existsByOrderIdAndProductId(OrderId orderId, ProductId productId);
 }

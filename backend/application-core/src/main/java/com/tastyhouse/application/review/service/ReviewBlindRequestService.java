@@ -102,11 +102,11 @@ public class ReviewBlindRequestService {
     }
 
     public void approve(Long requestId, LocalDateTime now) {
-        ReviewBlindRequest request = loadRequest(requestId);
+        ReviewBlindRequest request = loadRequestForUpdate(requestId);
         request.approve(now.plusDays(ReviewBlindRequest.BLIND_PERIOD_DAYS));
         request = reviewBlindRequestSavePort.save(request);
 
-        Review review = reviewLoadPort.findById(request.getReviewId())
+        Review review = reviewLoadPort.findByIdForUpdate(request.getReviewId())
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.REVIEW_NOT_FOUND));
         review.hide();
         reviewSavePort.save(review);
@@ -123,7 +123,7 @@ public class ReviewBlindRequestService {
     }
 
     public void reject(Long requestId, String rejectReason) {
-        ReviewBlindRequest request = loadRequest(requestId);
+        ReviewBlindRequest request = loadRequestForUpdate(requestId);
         request.reject(rejectReason);
         request = reviewBlindRequestSavePort.save(request);
 
@@ -131,7 +131,7 @@ public class ReviewBlindRequestService {
     }
 
     public void cancel(Long requestId, Long shopId) {
-        ReviewBlindRequest request = loadRequest(requestId);
+        ReviewBlindRequest request = loadRequestForUpdate(requestId);
         if (!request.getShopId().equals(ShopId.of(shopId))) {
             throw new ResourceNotFoundException(ApplicationErrorCode.REVIEW_BLIND_REQUEST_NOT_FOUND);
         }
@@ -144,7 +144,7 @@ public class ReviewBlindRequestService {
     public void consentToDelete(ReviewId reviewId, MemberId memberId) {
         Review review = loadOwnedReview(reviewId, memberId);
 
-        ReviewBlindRequest request = reviewBlindRequestLoadPort.findApprovedByReviewId(reviewId)
+        ReviewBlindRequest request = reviewBlindRequestLoadPort.findApprovedByReviewIdForUpdate(reviewId)
             .orElseThrow(() -> new DomainException(DomainErrorCode.REVIEW_BLIND_REQUEST_NOT_APPROVED));
 
         request.deleteByConsent();
@@ -163,11 +163,11 @@ public class ReviewBlindRequestService {
     }
 
     public void expire(Long requestId) {
-        ReviewBlindRequest request = loadRequest(requestId);
+        ReviewBlindRequest request = loadRequestForUpdate(requestId);
         request.expire();
         request = reviewBlindRequestSavePort.save(request);
 
-        reviewLoadPort.findById(request.getReviewId()).ifPresent(review -> {
+        reviewLoadPort.findByIdForUpdate(request.getReviewId()).ifPresent(review -> {
             review.unhide();
             reviewSavePort.save(review);
         });
@@ -218,8 +218,8 @@ public class ReviewBlindRequestService {
             + "(리뷰 #" + reviewId + ")";
     }
 
-    private ReviewBlindRequest loadRequest(Long requestId) {
-        return reviewBlindRequestLoadPort.findById(ReviewBlindRequestId.of(requestId))
+    private ReviewBlindRequest loadRequestForUpdate(Long requestId) {
+        return reviewBlindRequestLoadPort.findByIdForUpdate(ReviewBlindRequestId.of(requestId))
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.REVIEW_BLIND_REQUEST_NOT_FOUND));
     }
 

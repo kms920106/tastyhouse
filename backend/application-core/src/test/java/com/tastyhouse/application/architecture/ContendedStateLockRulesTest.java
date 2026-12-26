@@ -32,7 +32,7 @@ class ContendedStateLockRulesTest {
     private static final String WRITE_PORT_PACKAGE_SEGMENT = ".port.out.write";
     private static final String DOMAIN_PACKAGE = "com.tastyhouse.domain";
     private static final Set<String> SAVE_METHOD_NAMES = Set.of("save", "saveImmediately");
-    private static final int MIN_CONTENDED_SAVE_METHODS = 83;
+    private static final int MIN_CONTENDED_SAVE_METHODS = 109;
 
     private static final Set<String> CONTENDED_AGGREGATES = Set.of(
         "MemberCoupon",
@@ -49,7 +49,16 @@ class ContendedStateLockRulesTest {
         "ProductOption",
         "ProductCommonOption",
         "ProductPrice",
-        "Shop"
+        "Shop",
+        "Review",
+        "ReviewBlindRequest",
+        "ShopImageChangeRequest",
+        "ShopDeliveryAreaAdjustmentRequest",
+        "ShopMenuCollectionImage",
+        "ProductImageChangeRequest",
+        "ProductVegetarianRequest",
+        "ProductRepresentativeRequest",
+        "StorePriceVerification"
     );
 
     private static final Set<String> INSERT_ONLY = Set.of(
@@ -65,7 +74,16 @@ class ContendedStateLockRulesTest {
         "com.tastyhouse.application.emailverification.service.MailVerificationService.issue(java.lang.String, com.tastyhouse.domain.emailverification.model.MailVerificationPurpose)",
         "com.tastyhouse.application.product.service.ProductRegistrationService.createProduct(com.tastyhouse.domain.shop.vo.ShopId, com.tastyhouse.domain.product.vo.ProductCategoryId, java.lang.String, java.lang.String, java.lang.Integer, java.lang.Integer, java.math.BigDecimal, java.lang.Double, java.lang.Integer, boolean, java.lang.Integer, boolean, boolean, java.lang.Integer, boolean, java.lang.String, boolean)",
         "com.tastyhouse.application.product.service.ProductRegistrationService.saveProductOption(com.tastyhouse.domain.product.vo.ProductOptionGroupId, java.lang.String, java.lang.Integer, java.lang.Integer, boolean, boolean, java.lang.Integer, java.lang.Integer)",
-        "com.tastyhouse.application.shop.service.ShopLifecycleService.createShop(java.lang.Long, java.lang.Long, java.lang.Long, java.lang.String, java.math.BigDecimal, java.math.BigDecimal, java.lang.String, java.lang.String, java.lang.String, java.lang.Long)"
+        "com.tastyhouse.application.shop.service.ShopLifecycleService.createShop(java.lang.Long, java.lang.Long, java.lang.Long, java.lang.String, java.math.BigDecimal, java.math.BigDecimal, java.lang.String, java.lang.String, java.lang.String, java.lang.Long)",
+        "com.tastyhouse.application.review.service.ReviewBlindRequestService.request(java.lang.Long, java.lang.Long, java.lang.Long, com.tastyhouse.domain.review.model.ReviewBlindReason, java.lang.String, java.util.List)",
+        "com.tastyhouse.application.review.service.ReviewLifecycleService.register(com.tastyhouse.domain.shop.vo.ShopId, com.tastyhouse.domain.product.vo.ProductId, com.tastyhouse.domain.member.vo.MemberId, com.tastyhouse.domain.order.vo.OrderId, java.lang.Integer, java.lang.Integer, java.lang.Integer, java.lang.String, java.util.List, java.util.List, boolean, java.lang.Integer, java.lang.String)",
+        "com.tastyhouse.application.shop.service.ShopDeliveryAreaAdjustmentService.request(com.tastyhouse.domain.shop.vo.ShopId, java.lang.String, java.lang.String, java.lang.String, java.lang.String, com.tastyhouse.domain.file.vo.UploadedFileId, com.tastyhouse.domain.shop.model.ShopChangeActor)",
+        "com.tastyhouse.application.shop.service.ShopImageApprovalService.requestImageChange(java.lang.Long, com.tastyhouse.domain.shop.model.ShopImageType, java.lang.Long, com.tastyhouse.domain.shop.model.ShopChangeActor)",
+        "com.tastyhouse.application.shop.service.ShopMenuCollectionImageService.register(com.tastyhouse.domain.shop.vo.ShopId, com.tastyhouse.domain.file.vo.UploadedFileId)",
+        "com.tastyhouse.application.product.service.ProductImageApprovalService.requestImageChange(com.tastyhouse.domain.product.vo.ProductId, com.tastyhouse.domain.file.vo.UploadedFileId)",
+        "com.tastyhouse.application.product.service.ProductRepresentativeApprovalService.requestRepresentative(com.tastyhouse.domain.shop.vo.ShopId, java.util.List)",
+        "com.tastyhouse.application.product.service.ProductVegetarianApprovalService.requestVegetarian(com.tastyhouse.domain.product.vo.ProductId, com.tastyhouse.domain.product.model.VegetarianType, java.lang.String, java.lang.String, java.util.Set)",
+        "com.tastyhouse.application.product.service.StorePriceVerificationService.request(com.tastyhouse.domain.shop.vo.ShopId, com.tastyhouse.domain.file.vo.UploadedFileId, java.util.List, java.lang.Long)"
     );
 
     private static final Set<String> CALLER_LOCKED = Set.of(

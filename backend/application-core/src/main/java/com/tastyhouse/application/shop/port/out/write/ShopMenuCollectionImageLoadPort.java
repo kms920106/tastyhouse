@@ -11,5 +11,9 @@ public interface ShopMenuCollectionImageLoadPort {
 
     Optional<ShopMenuCollectionImage> findById(ShopMenuCollectionImageId id);
 
+    Optional<ShopMenuCollectionImage> findByIdForUpdate(ShopMenuCollectionImageId id);
+
     List<ShopMenuCollectionImage> findAllByShopId(ShopId shopId);
+
+    List<ShopMenuCollectionImage> findAllByShopIdForUpdate(ShopId shopId);
 }

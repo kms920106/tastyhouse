@@ -3,6 +3,7 @@ package com.tastyhouse.infrastructure.jpa.review.persistence;
 import java.util.Optional;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.member.vo.MemberId;
@@ -32,6 +33,16 @@ class ReviewPersistenceAdapter implements ReviewLoadPort, ReviewSavePort {
     }
 
     @Override
+    public Optional<Review> findByIdForUpdate(ReviewId reviewId) {
+        ReviewJpaEntity entity = queryFactory
+            .selectFrom(reviewJpaEntity)
+            .where(reviewJpaEntity.id.eq(reviewId.value()))
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetchOne();
+        return Optional.ofNullable(entity).map(ReviewMapper::toDomain);
+    }
+
+    @Override
     public Optional<Review> findByIdAndMemberId(ReviewId reviewId, MemberId memberId) {
         ReviewJpaEntity entity = queryFactory
             .selectFrom(reviewJpaEntity)
@@ -39,6 +50,19 @@ class ReviewPersistenceAdapter implements ReviewLoadPort, ReviewSavePort {
                 reviewJpaEntity.id.eq(reviewId.value()),
                 reviewJpaEntity.memberId.eq(memberId.value())
             )
+            .fetchOne();
+        return Optional.ofNullable(entity).map(ReviewMapper::toDomain);
+    }
+
+    @Override
+    public Optional<Review> findByIdAndMemberIdForUpdate(ReviewId reviewId, MemberId memberId) {
+        ReviewJpaEntity entity = queryFactory
+            .selectFrom(reviewJpaEntity)
+            .where(
+                reviewJpaEntity.id.eq(reviewId.value()),
+                reviewJpaEntity.memberId.eq(memberId.value())
+            )
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
             .fetchOne();
         return Optional.ofNullable(entity).map(ReviewMapper::toDomain);
     }

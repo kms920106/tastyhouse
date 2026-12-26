@@ -125,14 +125,14 @@ public class StorePriceVerificationService {
     }
 
     public void startReview(StorePriceVerificationId verificationId, LocalDateTime now) {
-        StorePriceVerification verification = loadVerification(verificationId);
+        StorePriceVerification verification = loadVerificationForUpdate(verificationId);
         verification.startReview(now);
         verificationSavePort.save(verification);
         syncIndex(verification, null);
     }
 
     public void approve(StorePriceVerificationId verificationId, LocalDateTime now) {
-        StorePriceVerification verification = loadVerification(verificationId);
+        StorePriceVerification verification = loadVerificationForUpdate(verificationId);
 
         storePriceVerificationPort.verifyStorePrice(verification.getShopId().value());
 
@@ -153,14 +153,14 @@ public class StorePriceVerificationService {
     }
 
     public void reject(StorePriceVerificationId verificationId, String rejectReason, LocalDateTime now) {
-        StorePriceVerification verification = loadVerification(verificationId);
+        StorePriceVerification verification = loadVerificationForUpdate(verificationId);
         verification.reject(rejectReason, now);
         verificationSavePort.save(verification);
         syncIndex(verification, rejectReason);
     }
 
     public void cancel(StorePriceVerificationId verificationId, LocalDateTime now) {
-        StorePriceVerification verification = loadVerification(verificationId);
+        StorePriceVerification verification = loadVerificationForUpdate(verificationId);
         verification.cancel(now);
         verificationSavePort.save(verification);
         syncIndex(verification, null);
@@ -205,8 +205,8 @@ public class StorePriceVerificationService {
         };
     }
 
-    private StorePriceVerification loadVerification(StorePriceVerificationId verificationId) {
-        return verificationLoadPort.findById(verificationId)
+    private StorePriceVerification loadVerificationForUpdate(StorePriceVerificationId verificationId) {
+        return verificationLoadPort.findByIdForUpdate(verificationId)
             .orElseThrow(() -> new ResourceNotFoundException(
                 ApplicationErrorCode.SHOP_STORE_PRICE_VERIFICATION_NOT_FOUND));
     }

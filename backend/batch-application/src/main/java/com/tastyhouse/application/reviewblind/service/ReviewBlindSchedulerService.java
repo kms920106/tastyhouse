@@ -40,10 +40,13 @@ class ReviewBlindSchedulerService implements ExpireBlindedReviewsUseCase {
         int succeeded = 0;
         int failed = 0;
         for (ReviewBlindRequest request : expirable) {
-            if (reviewBlindExpirationExecutor.expire(request)) {
+            try {
+                reviewBlindExpirationExecutor.expire(request.getId());
                 succeeded++;
-            } else {
+            } catch (Exception e) {
                 failed++;
+                log.error("게시중단 만료 재노출 실패: blindRequestId={}, reviewId={}, blindUntil={}",
+                    request.getId(), request.getReviewId().value(), request.getBlindUntil(), e);
             }
         }
 

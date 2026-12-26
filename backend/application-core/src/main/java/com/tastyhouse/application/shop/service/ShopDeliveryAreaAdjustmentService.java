@@ -88,28 +88,28 @@ class ShopDeliveryAreaAdjustmentService {
     }
 
     public void startProgress(Long requestId) {
-        ShopDeliveryAreaAdjustmentRequest request = findRequest(requestId);
+        ShopDeliveryAreaAdjustmentRequest request = findRequestForUpdate(requestId);
         request.startProgress();
         shopDeliveryAreaAdjustmentRequestSavePort.save(request);
         shopRequestIndexRecorder.syncAdjustmentStatus(requestId, request.getStatus(), null);
     }
 
     public void complete(Long requestId) {
-        ShopDeliveryAreaAdjustmentRequest request = findRequest(requestId);
+        ShopDeliveryAreaAdjustmentRequest request = findRequestForUpdate(requestId);
         request.complete();
         shopDeliveryAreaAdjustmentRequestSavePort.save(request);
         shopRequestIndexRecorder.syncAdjustmentStatus(requestId, request.getStatus(), null);
     }
 
     public void reject(Long requestId, String reason) {
-        ShopDeliveryAreaAdjustmentRequest request = findRequest(requestId);
+        ShopDeliveryAreaAdjustmentRequest request = findRequestForUpdate(requestId);
         request.reject(reason);
         shopDeliveryAreaAdjustmentRequestSavePort.save(request);
         shopRequestIndexRecorder.syncAdjustmentStatus(requestId, request.getStatus(), reason);
     }
 
-    private ShopDeliveryAreaAdjustmentRequest findRequest(Long requestId) {
-        return shopDeliveryAreaAdjustmentRequestLoadPort.findById(requestId)
+    private ShopDeliveryAreaAdjustmentRequest findRequestForUpdate(Long requestId) {
+        return shopDeliveryAreaAdjustmentRequestLoadPort.findByIdForUpdate(requestId)
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_DELIVERY_AREA_ADJUSTMENT_REQUEST_NOT_FOUND));
     }
 }

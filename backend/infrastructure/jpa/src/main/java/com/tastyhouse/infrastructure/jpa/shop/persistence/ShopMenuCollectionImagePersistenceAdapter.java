@@ -1,9 +1,11 @@
 package com.tastyhouse.infrastructure.jpa.shop.persistence;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.shop.model.ShopMenuCollectionImage;
@@ -49,6 +51,16 @@ class ShopMenuCollectionImagePersistenceAdapter implements ShopMenuCollectionIma
     }
 
     @Override
+    public Optional<ShopMenuCollectionImage> findByIdForUpdate(ShopMenuCollectionImageId id) {
+        ShopMenuCollectionImageJpaEntity entity = queryFactory
+            .selectFrom(shopMenuCollectionImageJpaEntity)
+            .where(shopMenuCollectionImageJpaEntity.id.eq(id.value()))
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetchOne();
+        return Optional.ofNullable(entity).map(ShopMenuCollectionImageMapper::toDomain);
+    }
+
+    @Override
     public List<ShopMenuCollectionImage> findAllByShopId(ShopId shopId) {
         return queryFactory
             .selectFrom(shopMenuCollectionImageJpaEntity)
@@ -57,6 +69,20 @@ class ShopMenuCollectionImagePersistenceAdapter implements ShopMenuCollectionIma
             .fetch()
             .stream()
             .map(ShopMenuCollectionImageMapper::toDomain)
+            .toList();
+    }
+
+    @Override
+    public List<ShopMenuCollectionImage> findAllByShopIdForUpdate(ShopId shopId) {
+        return queryFactory
+            .selectFrom(shopMenuCollectionImageJpaEntity)
+            .where(shopMenuCollectionImageJpaEntity.shopId.eq(shopId.value()))
+            .orderBy(shopMenuCollectionImageJpaEntity.id.asc())
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetch()
+            .stream()
+            .map(ShopMenuCollectionImageMapper::toDomain)
+            .sorted(Comparator.comparing(ShopMenuCollectionImage::getSort))
             .toList();
     }
 

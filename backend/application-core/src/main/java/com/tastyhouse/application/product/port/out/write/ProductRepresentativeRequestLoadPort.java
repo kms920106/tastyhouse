@@ -12,6 +12,8 @@ public interface ProductRepresentativeRequestLoadPort {
 
     Optional<ProductRepresentativeRequest> findById(ProductRepresentativeRequestId id);
 
+    Optional<ProductRepresentativeRequest> findByIdForUpdate(ProductRepresentativeRequestId id);
+
     boolean existsByProductIdAndStatus(ProductId productId, ApprovalStatus status);
 
     long countByShopIdAndStatus(ShopId shopId, ApprovalStatus status);

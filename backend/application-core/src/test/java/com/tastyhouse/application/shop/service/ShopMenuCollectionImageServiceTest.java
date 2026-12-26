@@ -168,6 +168,7 @@ class ShopMenuCollectionImageServiceTest {
 
         assertThat(fixture.imagePersistence.sortsOf())
             .containsExactly(entry(10L, 0), entry(12L, 1), entry(13L, 2));
+        assertThat(fixture.imagePersistence.lockedIds).containsExactly(10L, 11L, 12L, 13L);
     }
 
     @Test
@@ -191,6 +192,7 @@ class ShopMenuCollectionImageServiceTest {
 
         assertThat(fixture.imagePersistence.sortsOf())
             .containsExactly(entry(12L, 0), entry(10L, 1), entry(11L, 2));
+        assertThat(fixture.imagePersistence.lockedIds).containsExactly(10L, 11L, 12L);
     }
 
     @Test
@@ -267,6 +269,7 @@ class ShopMenuCollectionImageServiceTest {
         assertThat(approved.getStatus()).isEqualTo(ApprovalStatus.APPROVED);
         assertThat(approved.getRejectReason()).isNull();
         assertThat(approved.getSort()).isEqualTo(1);
+        assertThat(fixture.imagePersistence.lockedIds).containsExactly(11L);
     }
 
     @Test
@@ -279,6 +282,7 @@ class ShopMenuCollectionImageServiceTest {
         ShopMenuCollectionImage rejected = fixture.imagePersistence.require(11L);
         assertThat(rejected.getStatus()).isEqualTo(ApprovalStatus.REJECTED);
         assertThat(rejected.getRejectReason()).isEqualTo("메뉴판 글씨가 흐립니다.");
+        assertThat(fixture.imagePersistence.lockedIds).containsExactly(11L);
     }
 
     @Test
@@ -375,6 +379,7 @@ class ShopMenuCollectionImageServiceTest {
         implements ShopMenuCollectionImageLoadPort, ShopMenuCollectionImageSavePort {
 
         private final Map<Long, ShopMenuCollectionImage> images = new LinkedHashMap<>();
+        private final List<Long> lockedIds = new ArrayList<>();
         private long sequence = 900L;
 
         private FakeShopMenuCollectionImagePersistence(List<ShopMenuCollectionImage> images) {
@@ -440,8 +445,21 @@ class ShopMenuCollectionImageServiceTest {
         }
 
         @Override
+        public Optional<ShopMenuCollectionImage> findByIdForUpdate(ShopMenuCollectionImageId id) {
+            lockedIds.add(id.value());
+            return findById(id);
+        }
+
+        @Override
         public List<ShopMenuCollectionImage> findAllByShopId(ShopId shopId) {
             return imagesOf(shopId);
+        }
+
+        @Override
+        public List<ShopMenuCollectionImage> findAllByShopIdForUpdate(ShopId shopId) {
+            List<ShopMenuCollectionImage> found = imagesOf(shopId);
+            found.forEach(image -> lockedIds.add(image.getId()));
+            return found;
         }
 
         @Override

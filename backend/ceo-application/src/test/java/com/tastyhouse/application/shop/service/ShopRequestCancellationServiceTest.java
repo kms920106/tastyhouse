@@ -63,7 +63,7 @@ class ShopRequestCancellationServiceTest {
     }
 
     @Test
-    @DisplayName("대기중인 이미지 변경요청을 취소하면 원본과 인덱스가 함께 CANCELED가 된다")
+    @DisplayName("대기중인 이미지 변경요청을 취소하면 요청을 잠가서 읽고 원본과 인덱스가 함께 CANCELED가 된다")
     void cancel_pendingImageChange_transitionsSourceAndIndex() {
         Long requestId = registerImageChangeRequest();
 
@@ -74,6 +74,7 @@ class ShopRequestCancellationServiceTest {
             .isEqualTo(ApprovalStatus.CANCELED);
         assertThat(indexPersistence.require(ShopRequestType.TRADEMARK_CHANGE, 1L).getStatus())
             .isEqualTo(ShopRequestStatus.CANCELED);
+        assertThat(imagePersistence.lockedIds).containsExactly(1L);
     }
 
     @Test
@@ -104,6 +105,7 @@ class ShopRequestCancellationServiceTest {
             .isEqualTo(DeliveryAreaAdjustmentStatus.CANCELED);
         assertThat(indexPersistence.require(ShopRequestType.DELIVERY_AREA_ADJUSTMENT, 1L).getStatus())
             .isEqualTo(ShopRequestStatus.CANCELED);
+        assertThat(adjustmentPersistence.lockedIds).containsExactly(1L);
     }
 
     @Test
@@ -194,6 +196,7 @@ class ShopRequestCancellationServiceTest {
     private static final class FakeShopImageChangeRequestPersistence implements ShopImageChangeRequestLoadPort, ShopImageChangeRequestSavePort {
 
         private final Map<Long, ShopImageChangeRequest> requests = new HashMap<>();
+        private final List<Long> lockedIds = new ArrayList<>();
         private long sequence = 0L;
 
         @Override
@@ -223,6 +226,12 @@ class ShopRequestCancellationServiceTest {
         }
 
         @Override
+        public Optional<ShopImageChangeRequest> findByIdForUpdate(Long id) {
+            lockedIds.add(id);
+            return findById(id);
+        }
+
+        @Override
         public boolean existsByShopIdAndImageTypeAndStatus(Long shopId, ShopImageType imageType, ApprovalStatus status) {
             return requests.values().stream().anyMatch(request ->
                 request.getShopId().equals(ShopId.of(shopId))
@@ -240,6 +249,7 @@ class ShopRequestCancellationServiceTest {
     private static final class FakeAdjustmentPersistence implements ShopDeliveryAreaAdjustmentRequestLoadPort, ShopDeliveryAreaAdjustmentRequestSavePort {
 
         private final List<ShopDeliveryAreaAdjustmentRequest> store = new ArrayList<>();
+        private final List<Long> lockedIds = new ArrayList<>();
         private long sequence = 0L;
 
         @Override
@@ -247,6 +257,12 @@ class ShopRequestCancellationServiceTest {
             return store.stream()
                 .filter(request -> id.equals(request.getId()))
                 .findFirst();
+        }
+
+        @Override
+        public Optional<ShopDeliveryAreaAdjustmentRequest> findByIdForUpdate(Long id) {
+            lockedIds.add(id);
+            return findById(id);
         }
 
         @Override

@@ -104,7 +104,7 @@ class ShopDeliveryAreaAdjustmentServiceTest {
     }
 
     @Test
-    @DisplayName("startProgress는 애그리거트 전이 후 명시적으로 저장한다")
+    @DisplayName("startProgress는 잠가서 읽은 신청을 전이한 뒤 명시적으로 저장한다")
     void startProgress_savesTransitionedRequest() {
         Long requestId = request();
         repository.saved.clear();
@@ -113,10 +113,11 @@ class ShopDeliveryAreaAdjustmentServiceTest {
 
         assertThat(repository.saved).hasSize(1);
         assertThat(repository.saved.getFirst().getStatus()).isEqualTo(DeliveryAreaAdjustmentStatus.IN_PROGRESS);
+        assertThat(repository.lockedIds).containsOnly(requestId);
     }
 
     @Test
-    @DisplayName("complete는 애그리거트 전이 후 명시적으로 저장한다")
+    @DisplayName("complete는 잠가서 읽은 신청을 전이한 뒤 명시적으로 저장한다")
     void complete_savesTransitionedRequest() {
         Long requestId = request();
         service.startProgress(requestId);
@@ -126,10 +127,11 @@ class ShopDeliveryAreaAdjustmentServiceTest {
 
         assertThat(repository.saved).hasSize(1);
         assertThat(repository.saved.getFirst().getStatus()).isEqualTo(DeliveryAreaAdjustmentStatus.COMPLETED);
+        assertThat(repository.lockedIds).containsOnly(requestId);
     }
 
     @Test
-    @DisplayName("reject는 사유와 함께 저장한다")
+    @DisplayName("reject는 잠가서 읽은 신청을 사유와 함께 저장한다")
     void reject_savesReasonWithRejectedStatus() {
         Long requestId = request();
         repository.saved.clear();
@@ -139,6 +141,7 @@ class ShopDeliveryAreaAdjustmentServiceTest {
         assertThat(repository.saved).hasSize(1);
         assertThat(repository.saved.getFirst().getStatus()).isEqualTo(DeliveryAreaAdjustmentStatus.REJECTED);
         assertThat(repository.saved.getFirst().getRejectReason()).isEqualTo("동의서가 식별되지 않습니다.");
+        assertThat(repository.lockedIds).containsOnly(requestId);
     }
 
     @Test
@@ -226,6 +229,7 @@ class ShopDeliveryAreaAdjustmentServiceTest {
 
         private final List<ShopDeliveryAreaAdjustmentRequest> store = new ArrayList<>();
         private final List<ShopDeliveryAreaAdjustmentRequest> saved = new ArrayList<>();
+        private final List<Long> lockedIds = new ArrayList<>();
         private long sequence = 0L;
 
         @Override
@@ -233,6 +237,12 @@ class ShopDeliveryAreaAdjustmentServiceTest {
             return store.stream()
                 .filter(request -> id.equals(request.getId()))
                 .findFirst();
+        }
+
+        @Override
+        public Optional<ShopDeliveryAreaAdjustmentRequest> findByIdForUpdate(Long id) {
+            lockedIds.add(id);
+            return findById(id);
         }
 
         @Override

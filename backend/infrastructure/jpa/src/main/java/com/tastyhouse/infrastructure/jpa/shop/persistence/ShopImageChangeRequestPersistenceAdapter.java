@@ -4,6 +4,7 @@ import java.util.Optional;
 
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.shared.model.ApprovalStatus;
@@ -43,6 +44,16 @@ class ShopImageChangeRequestPersistenceAdapter implements ShopImageChangeRequest
     public Optional<ShopImageChangeRequest> findById(Long id) {
         return shopImageChangeRequestJpaRepository.findById(id)
             .map(ShopImageChangeRequestMapper::toDomain);
+    }
+
+    @Override
+    public Optional<ShopImageChangeRequest> findByIdForUpdate(Long id) {
+        ShopImageChangeRequestJpaEntity entity = queryFactory
+            .selectFrom(shopImageChangeRequestJpaEntity)
+            .where(shopImageChangeRequestJpaEntity.id.eq(id))
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetchOne();
+        return Optional.ofNullable(entity).map(ShopImageChangeRequestMapper::toDomain);
     }
 
     @Override

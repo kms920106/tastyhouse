@@ -76,7 +76,7 @@ class ProductRepresentativeApprovalService {
     }
 
     public void approve(ProductRepresentativeRequestId requestId) {
-        ProductRepresentativeRequest request = loadRequest(requestId);
+        ProductRepresentativeRequest request = loadRequestForUpdate(requestId);
         Product product = loadProductForUpdate(request.getProductId());
 
         if (!product.isRepresentative()) {
@@ -92,13 +92,13 @@ class ProductRepresentativeApprovalService {
     }
 
     public void reject(ProductRepresentativeRequestId requestId, String rejectReason) {
-        ProductRepresentativeRequest request = loadRequest(requestId);
+        ProductRepresentativeRequest request = loadRequestForUpdate(requestId);
         request.reject(rejectReason);
         requestSavePort.save(request);
     }
 
     public void cancel(ProductRepresentativeRequestId requestId) {
-        ProductRepresentativeRequest request = loadRequest(requestId);
+        ProductRepresentativeRequest request = loadRequestForUpdate(requestId);
         request.cancel();
         requestSavePort.save(request);
     }
@@ -140,8 +140,8 @@ class ProductRepresentativeApprovalService {
         }
     }
 
-    private ProductRepresentativeRequest loadRequest(ProductRepresentativeRequestId requestId) {
-        return requestLoadPort.findById(requestId)
+    private ProductRepresentativeRequest loadRequestForUpdate(ProductRepresentativeRequestId requestId) {
+        return requestLoadPort.findByIdForUpdate(requestId)
             .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.PRODUCT_REPRESENTATIVE_REQUEST_NOT_FOUND));
     }
 

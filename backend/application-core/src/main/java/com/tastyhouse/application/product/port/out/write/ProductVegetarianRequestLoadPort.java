@@ -11,5 +11,7 @@ public interface ProductVegetarianRequestLoadPort {
 
     Optional<ProductVegetarianRequest> findById(ProductVegetarianRequestId id);
 
+    Optional<ProductVegetarianRequest> findByIdForUpdate(ProductVegetarianRequestId id);
+
     boolean existsByProductIdAndStatus(ProductId productId, ApprovalStatus status);
 }

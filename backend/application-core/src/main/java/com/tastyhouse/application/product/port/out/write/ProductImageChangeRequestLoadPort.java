@@ -11,5 +11,7 @@ public interface ProductImageChangeRequestLoadPort {
 
     Optional<ProductImageChangeRequest> findById(ProductImageChangeRequestId id);
 
+    Optional<ProductImageChangeRequest> findByIdForUpdate(ProductImageChangeRequestId id);
+
     boolean existsByProductIdAndStatus(ProductId productId, ApprovalStatus status);
 }

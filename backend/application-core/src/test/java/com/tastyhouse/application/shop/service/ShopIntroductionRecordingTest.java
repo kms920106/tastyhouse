@@ -133,6 +133,11 @@ class ShopIntroductionRecordingTest {
         }
 
         @Override
+        public Optional<ShopImageChangeRequest> findByIdForUpdate(Long id) {
+            return Optional.empty();
+        }
+
+        @Override
         public boolean existsByShopIdAndImageTypeAndStatus(Long shopId, ShopImageType imageType, ApprovalStatus status) {
             return false;
         }

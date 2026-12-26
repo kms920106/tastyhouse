@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.review.model.ReviewBlindRequest;
@@ -35,6 +36,16 @@ class ReviewBlindRequestPersistenceAdapter implements ReviewBlindRequestLoadPort
     public Optional<ReviewBlindRequest> findById(ReviewBlindRequestId reviewBlindRequestId) {
         return reviewBlindRequestJpaRepository.findById(reviewBlindRequestId.value())
             .map(ReviewBlindRequestMapper::toDomain);
+    }
+
+    @Override
+    public Optional<ReviewBlindRequest> findByIdForUpdate(ReviewBlindRequestId reviewBlindRequestId) {
+        ReviewBlindRequestJpaEntity entity = queryFactory
+            .selectFrom(reviewBlindRequestJpaEntity)
+            .where(reviewBlindRequestJpaEntity.id.eq(reviewBlindRequestId.value()))
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetchOne();
+        return Optional.ofNullable(entity).map(ReviewBlindRequestMapper::toDomain);
     }
 
     @Override
@@ -86,6 +97,20 @@ class ReviewBlindRequestPersistenceAdapter implements ReviewBlindRequestLoadPort
                 reviewBlindRequestJpaEntity.status.eq(ReviewBlindStatus.APPROVED.name())
             )
             .orderBy(reviewBlindRequestJpaEntity.id.desc())
+            .fetchFirst();
+        return Optional.ofNullable(entity).map(ReviewBlindRequestMapper::toDomain);
+    }
+
+    @Override
+    public Optional<ReviewBlindRequest> findApprovedByReviewIdForUpdate(ReviewId reviewId) {
+        ReviewBlindRequestJpaEntity entity = queryFactory
+            .selectFrom(reviewBlindRequestJpaEntity)
+            .where(
+                reviewBlindRequestJpaEntity.reviewId.eq(reviewId.value()),
+                reviewBlindRequestJpaEntity.status.eq(ReviewBlindStatus.APPROVED.name())
+            )
+            .orderBy(reviewBlindRequestJpaEntity.id.desc())
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
             .fetchFirst();
         return Optional.ofNullable(entity).map(ReviewBlindRequestMapper::toDomain);
     }

@@ -43,7 +43,7 @@ class StorePriceVerificationServiceTest {
     void approve_locksPricesInIdOrder() {
         StorePriceVerificationLoadPort verificationLoadPort = mock(StorePriceVerificationLoadPort.class);
         ProductPriceLoadPort productPriceLoadPort = mock(ProductPriceLoadPort.class);
-        when(verificationLoadPort.findById(VERIFICATION_ID)).thenReturn(Optional.of(inProgressVerification()));
+        when(verificationLoadPort.findByIdForUpdate(VERIFICATION_ID)).thenReturn(Optional.of(inProgressVerification()));
         when(verificationLoadPort.findAllItemsByVerificationId(VERIFICATION_ID))
             .thenReturn(List.of(item(1L, 30L), item(2L, 10L), item(3L, 20L)));
         when(productPriceLoadPort.findByIdForUpdate(any()))
@@ -68,13 +68,13 @@ class StorePriceVerificationServiceTest {
     }
 
     @Test
-    @DisplayName("승인은 가게 인증을 가격 잠금·저장보다 먼저 처리한다")
-    void approve_verifiesShopBeforePrices() {
+    @DisplayName("승인은 신청 → 가게 인증 → 가격 순으로 잠그고 저장한다")
+    void approve_locksVerificationThenShopThenPrices() {
         StorePriceVerificationLoadPort verificationLoadPort = mock(StorePriceVerificationLoadPort.class);
         ProductPriceLoadPort productPriceLoadPort = mock(ProductPriceLoadPort.class);
         ProductPriceSavePort productPriceSavePort = mock(ProductPriceSavePort.class);
         StorePriceVerificationPort storePriceVerificationPort = mock(StorePriceVerificationPort.class);
-        when(verificationLoadPort.findById(VERIFICATION_ID)).thenReturn(Optional.of(inProgressVerification()));
+        when(verificationLoadPort.findByIdForUpdate(VERIFICATION_ID)).thenReturn(Optional.of(inProgressVerification()));
         when(verificationLoadPort.findAllItemsByVerificationId(VERIFICATION_ID)).thenReturn(List.of(item(1L, 10L)));
         when(productPriceLoadPort.findByIdForUpdate(any()))
             .thenAnswer(invocation -> Optional.of(price(invocation.getArgument(0))));
@@ -90,7 +90,9 @@ class StorePriceVerificationServiceTest {
 
         service.approve(VERIFICATION_ID, NOW);
 
-        InOrder lockOrder = inOrder(storePriceVerificationPort, productPriceLoadPort, productPriceSavePort);
+        InOrder lockOrder = inOrder(
+            verificationLoadPort, storePriceVerificationPort, productPriceLoadPort, productPriceSavePort);
+        lockOrder.verify(verificationLoadPort).findByIdForUpdate(VERIFICATION_ID);
         lockOrder.verify(storePriceVerificationPort).verifyStorePrice(1L);
         lockOrder.verify(productPriceLoadPort).findByIdForUpdate(ProductPriceId.of(10L));
         lockOrder.verify(productPriceSavePort).save(any());

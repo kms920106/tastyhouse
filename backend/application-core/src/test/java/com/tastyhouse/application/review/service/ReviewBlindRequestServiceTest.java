@@ -185,6 +185,8 @@ class ReviewBlindRequestServiceTest {
             assertThat(saved.getBlindUntil())
                 .isEqualTo(NOW.plusDays(ReviewBlindRequest.BLIND_PERIOD_DAYS));
             assertThat(reviewPersistence.findById(ReviewId.of(REVIEW_ID)).orElseThrow().isHidden()).isTrue();
+            assertThat(reviewBlindRequestPersistence.lockedIds()).containsOnly(requestId);
+            assertThat(reviewPersistence.lockedIds()).containsOnly(REVIEW_ID);
         }
 
         @Test
@@ -224,6 +226,7 @@ class ReviewBlindRequestServiceTest {
             assertThat(saved.getStatus()).isEqualTo(ReviewBlindStatus.DELETED);
             assertThat(saved.getBlindUntil()).isNull();
             assertThat(reviewPersistence.findById(ReviewId.of(REVIEW_ID))).isEmpty();
+            assertThat(reviewBlindRequestPersistence.lockedIds()).containsExactly(requestId, requestId);
         }
 
         @Test
@@ -293,6 +296,28 @@ class ReviewBlindRequestServiceTest {
                 .orElseThrow();
             assertThat(saved.getStatus()).isEqualTo(ReviewBlindStatus.EXPIRED);
             assertThat(reviewPersistence.findById(ReviewId.of(REVIEW_ID)).orElseThrow().isHidden()).isFalse();
+            assertThat(reviewBlindRequestPersistence.lockedIds()).containsExactly(requestId, requestId);
+            assertThat(reviewPersistence.lockedIds()).containsExactly(REVIEW_ID, REVIEW_ID);
+        }
+
+        @Test
+        @DisplayName("회원이 먼저 삭제에 동의한 요청은 만료가 덮어쓰지 않고 REVIEW_BLIND_REQUEST_NOT_APPROVED로 거절된다")
+        void cannotExpireAfterConsent() {
+            Long requestId = request();
+            reviewBlindRequestService.approve(requestId, NOW);
+            reviewBlindRequestService.consentToDelete(
+                ReviewId.of(REVIEW_ID), MemberId.of(REVIEWER_MEMBER_ID)
+            );
+
+            BusinessException exception = catchThrowableOfType(
+                () -> reviewBlindRequestService.expire(requestId), BusinessException.class
+            );
+
+            assertThat(exception.getErrorCode()).isEqualTo(DomainErrorCode.REVIEW_BLIND_REQUEST_NOT_APPROVED);
+            assertThat(reviewBlindRequestPersistence
+                .findById(com.tastyhouse.domain.review.vo.ReviewBlindRequestId.of(requestId))
+                .orElseThrow()
+                .getStatus()).isEqualTo(ReviewBlindStatus.DELETED);
         }
 
         @Test

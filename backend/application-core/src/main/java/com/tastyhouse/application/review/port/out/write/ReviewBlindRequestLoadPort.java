@@ -13,6 +13,8 @@ public interface ReviewBlindRequestLoadPort {
 
     Optional<ReviewBlindRequest> findById(ReviewBlindRequestId reviewBlindRequestId);
 
+    Optional<ReviewBlindRequest> findByIdForUpdate(ReviewBlindRequestId reviewBlindRequestId);
+
     boolean existsByReviewIdAndStatus(ReviewId reviewId, ReviewBlindStatus status);
 
     boolean existsTerminatedByReviewId(ReviewId reviewId);
@@ -20,4 +22,6 @@ public interface ReviewBlindRequestLoadPort {
     List<ReviewBlindRequest> findExpirableBlinds(LocalDateTime now);
 
     Optional<ReviewBlindRequest> findApprovedByReviewId(ReviewId reviewId);
+
+    Optional<ReviewBlindRequest> findApprovedByReviewIdForUpdate(ReviewId reviewId);
 }

@@ -10,6 +10,8 @@ public interface ShopImageChangeRequestLoadPort {
 
     Optional<ShopImageChangeRequest> findById(Long id);
 
+    Optional<ShopImageChangeRequest> findByIdForUpdate(Long id);
+
     boolean existsByShopIdAndImageTypeAndStatus(Long shopId, ShopImageType imageType, ApprovalStatus status);
 
     boolean existsByShopIdAndStatus(Long shopId, ApprovalStatus status);

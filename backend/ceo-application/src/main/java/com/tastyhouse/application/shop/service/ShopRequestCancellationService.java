@@ -62,7 +62,7 @@ class ShopRequestCancellationService {
     }
 
     private void cancelImageChange(Long sourceRequestId) {
-        ShopImageChangeRequest request = shopImageChangeRequestLoadPort.findById(sourceRequestId)
+        ShopImageChangeRequest request = shopImageChangeRequestLoadPort.findByIdForUpdate(sourceRequestId)
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_REQUEST_NOT_FOUND));
         request.cancel();
         shopImageChangeRequestSavePort.save(request);
@@ -70,7 +70,7 @@ class ShopRequestCancellationService {
 
     private void cancelReviewBlind(Long sourceRequestId) {
         ReviewBlindRequest request = reviewBlindRequestLoadPort
-            .findById(ReviewBlindRequestId.of(sourceRequestId))
+            .findByIdForUpdate(ReviewBlindRequestId.of(sourceRequestId))
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_REQUEST_NOT_FOUND));
         if (request.getStatus() != ReviewBlindStatus.PENDING) {
             throw new DomainException(DomainErrorCode.SHOP_REQUEST_NOT_CANCELABLE);
@@ -80,7 +80,7 @@ class ShopRequestCancellationService {
     }
 
     private void cancelAdjustment(Long sourceRequestId) {
-        ShopDeliveryAreaAdjustmentRequest request = shopDeliveryAreaAdjustmentRequestLoadPort.findById(sourceRequestId)
+        ShopDeliveryAreaAdjustmentRequest request = shopDeliveryAreaAdjustmentRequestLoadPort.findByIdForUpdate(sourceRequestId)
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_REQUEST_NOT_FOUND));
         request.cancel();
         shopDeliveryAreaAdjustmentRequestSavePort.save(request);

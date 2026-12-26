@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.product.model.StorePriceVerification;
@@ -54,6 +55,16 @@ class StorePriceVerificationPersistenceAdapter implements StorePriceVerification
     public Optional<StorePriceVerification> findById(StorePriceVerificationId id) {
         return storePriceVerificationJpaRepository.findById(id.value())
             .map(StorePriceVerificationMapper::toDomain);
+    }
+
+    @Override
+    public Optional<StorePriceVerification> findByIdForUpdate(StorePriceVerificationId id) {
+        StorePriceVerificationJpaEntity entity = queryFactory
+            .selectFrom(storePriceVerificationJpaEntity)
+            .where(storePriceVerificationJpaEntity.id.eq(id.value()))
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetchOne();
+        return Optional.ofNullable(entity).map(StorePriceVerificationMapper::toDomain);
     }
 
     @Override
