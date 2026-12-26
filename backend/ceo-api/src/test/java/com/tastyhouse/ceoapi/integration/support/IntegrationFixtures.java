@@ -375,6 +375,14 @@ public final class IntegrationFixtures {
         );
     }
 
+    public long insertOrderNotice(long shopId, String content) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_ORDER_NOTICE (shop_id, content, is_hidden, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+            shopId, content, 0, now, now
+        );
+    }
+
     public long insertImageChangeRequest(long shopId, String imageType, String status) {
         LocalDateTime now = LocalDateTime.now();
         return insert(

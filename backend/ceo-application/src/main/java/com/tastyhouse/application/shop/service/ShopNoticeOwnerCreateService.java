@@ -64,7 +64,11 @@ class ShopNoticeOwnerCreateService implements ShopNoticeOwnerCreateUseCase {
         String content = command.content();
         Boolean exposed = command.exposed();
 
-        shopOwnershipValidator.validateOwnership(ceoId, shopId);
+        if (Boolean.TRUE.equals(exposed)) {
+            shopOwnershipValidator.validateOwnershipForUpdate(ceoId, shopId);
+        } else {
+            shopOwnershipValidator.validateOwnership(ceoId, shopId);
+        }
         prohibitedWordValidator.validate(content);
 
         List<MultipartFile> images = normalizeFiles(files);

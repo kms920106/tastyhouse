@@ -4,7 +4,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.tastyhouse.domain.shop.model.ShopChangeActor;
-import com.tastyhouse.domain.shop.model.ShopPhoneNumber;
+import com.tastyhouse.domain.shop.vo.ShopId;
 import com.tastyhouse.application.shared.exception.CeoErrorCode;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.in.ShopPhoneNumberPrimaryDesignateCommand;
@@ -34,11 +34,11 @@ class ShopPhoneNumberPrimaryDesignateService implements ShopPhoneNumberPrimaryDe
         Long ceoId = command.ceoId();
         Long phoneNumberId = command.phoneNumberId();
 
-        ShopPhoneNumber phoneNumber = shopPhoneNumberLoadPort.findById(phoneNumberId)
+        ShopId shopId = shopPhoneNumberLoadPort.findShopIdById(phoneNumberId)
             .orElseThrow(() -> new ResourceNotFoundException(CeoErrorCode.SHOP_PHONE_NUMBER_NOT_FOUND));
-        shopOwnershipValidator.validateOwnershipForUpdate(ceoId, phoneNumber.getShopId().value());
+        shopOwnershipValidator.validateOwnershipForUpdate(ceoId, shopId.value());
 
         ShopChangeActor actor = ShopChangeActor.ceo(ceoId);
-        shopPhoneNumberRegistryService.designatePrimary(phoneNumberId, actor);
+        shopPhoneNumberRegistryService.designatePrimary(shopId, phoneNumberId, actor);
     }
 }

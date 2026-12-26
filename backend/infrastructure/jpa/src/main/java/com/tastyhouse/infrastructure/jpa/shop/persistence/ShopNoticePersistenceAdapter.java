@@ -1,8 +1,10 @@
 package com.tastyhouse.infrastructure.jpa.shop.persistence;
 
+import java.util.List;
 import java.util.Optional;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.shop.model.ShopNotice;
@@ -37,21 +39,42 @@ class ShopNoticePersistenceAdapter implements ShopNoticeLoadPort, ShopNoticeSave
     }
 
     @Override
-    public Optional<ShopNotice> findById(Long id) {
-        return shopNoticeJpaRepository.findById(id).map(ShopNoticeMapper::toDomain);
+    public Optional<ShopNotice> findByIdForUpdate(Long id) {
+        ShopNoticeJpaEntity entity = queryFactory
+            .selectFrom(shopNoticeJpaEntity)
+            .where(shopNoticeJpaEntity.id.eq(id))
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetchOne();
+        return Optional.ofNullable(entity).map(ShopNoticeMapper::toDomain);
     }
 
     @Override
-    public Optional<ShopNotice> findExposedByShopId(ShopId shopId) {
-        ShopNoticeJpaEntity entity = queryFactory
-            .selectFrom(shopNoticeJpaEntity)
+    public List<Long> findExposedIdsByShopId(ShopId shopId) {
+        return queryFactory
+            .select(shopNoticeJpaEntity.id)
+            .from(shopNoticeJpaEntity)
             .where(
                 shopNoticeJpaEntity.shopId.eq(shopId.value()),
                 shopNoticeJpaEntity.exposed.isTrue()
             )
-            .orderBy(shopNoticeJpaEntity.id.desc())
-            .fetchFirst();
-        return Optional.ofNullable(entity).map(ShopNoticeMapper::toDomain);
+            .orderBy(shopNoticeJpaEntity.id.asc())
+            .fetch();
+    }
+
+    @Override
+    public List<ShopNotice> findAllByIdInForUpdate(List<Long> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return queryFactory
+            .selectFrom(shopNoticeJpaEntity)
+            .where(shopNoticeJpaEntity.id.in(ids))
+            .orderBy(shopNoticeJpaEntity.id.asc())
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetch()
+            .stream()
+            .map(ShopNoticeMapper::toDomain)
+            .toList();
     }
 
     @Override

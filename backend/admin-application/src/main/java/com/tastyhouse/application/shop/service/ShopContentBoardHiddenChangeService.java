@@ -27,7 +27,7 @@ class ShopContentBoardHiddenChangeService implements ShopContentBoardHiddenChang
     public void changeHidden(ShopContentBoardHiddenChangeCommand command) {
         Long contentBoardId = command.contentBoardId();
         boolean hidden = command.hidden();
-        ShopContentBoard shopContentBoard = loadContentBoard(contentBoardId);
+        ShopContentBoard shopContentBoard = loadContentBoardForUpdate(contentBoardId);
         if (hidden) {
             shopContentBoard.hide();
         } else {
@@ -36,8 +36,8 @@ class ShopContentBoardHiddenChangeService implements ShopContentBoardHiddenChang
         shopContentBoardSavePort.save(shopContentBoard);
     }
 
-    private ShopContentBoard loadContentBoard(Long contentBoardId) {
-        return shopContentBoardLoadPort.findById(contentBoardId)
+    private ShopContentBoard loadContentBoardForUpdate(Long contentBoardId) {
+        return shopContentBoardLoadPort.findByIdForUpdate(contentBoardId)
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_CONTENT_BOARD_NOT_FOUND));
     }
 }

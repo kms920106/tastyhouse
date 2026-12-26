@@ -39,8 +39,8 @@ class ShopNoticeOwnerExposureChangeService implements ShopNoticeOwnerExposureCha
         Long noticeId = command.noticeId();
         boolean exposed = command.exposed();
 
-        shopOwnershipValidator.validateOwnership(ceoId, shopId);
-        ShopNotice notice = shopNoticeOwnerReader.loadOwnedNotice(shopId, noticeId);
+        shopOwnershipValidator.validateOwnershipForUpdate(ceoId, shopId);
+        ShopNotice notice = shopNoticeOwnerReader.loadOwnedNoticeForUpdate(shopId, noticeId);
         String previousValue = describeNotice(notice);
 
         if (exposed) {

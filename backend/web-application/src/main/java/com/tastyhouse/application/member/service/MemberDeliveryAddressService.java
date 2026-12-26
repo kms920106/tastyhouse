@@ -11,7 +11,9 @@ import com.tastyhouse.domain.region.model.AdminDong;
 import com.tastyhouse.domain.region.vo.AdminDongId;
 import com.tastyhouse.application.member.port.out.write.MemberDeliveryAddressLoadPort;
 import com.tastyhouse.application.member.port.out.write.MemberDeliveryAddressSavePort;
+import com.tastyhouse.application.member.port.out.write.MemberLoadPort;
 import com.tastyhouse.application.region.port.out.write.AdminDongLoadPort;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shared.exception.WebErrorCode;
@@ -23,15 +25,18 @@ public class MemberDeliveryAddressService {
 
     private static final int ADDRESS_TOKEN_MIN_COUNT = 3;
 
+    private final MemberLoadPort memberLoadPort;
     private final MemberDeliveryAddressLoadPort memberDeliveryAddressLoadPort;
     private final MemberDeliveryAddressSavePort memberDeliveryAddressSavePort;
     private final AdminDongLoadPort adminDongLoadPort;
 
     public MemberDeliveryAddressService(
+        MemberLoadPort memberLoadPort,
         MemberDeliveryAddressLoadPort memberDeliveryAddressLoadPort,
         MemberDeliveryAddressSavePort memberDeliveryAddressSavePort,
         AdminDongLoadPort adminDongLoadPort
     ) {
+        this.memberLoadPort = memberLoadPort;
         this.memberDeliveryAddressLoadPort = memberDeliveryAddressLoadPort;
         this.memberDeliveryAddressSavePort = memberDeliveryAddressSavePort;
         this.adminDongLoadPort = adminDongLoadPort;
@@ -47,6 +52,7 @@ public class MemberDeliveryAddressService {
         BigDecimal longitude,
         boolean isDefault
     ) {
+        lockMember(memberId);
         if (memberDeliveryAddressLoadPort.countByMemberId(memberId) >= MAX_ADDRESS_COUNT) {
             throw new ApplicationException(WebErrorCode.MEMBER_DELIVERY_ADDRESS_LIMIT_EXCEEDED);
         }
@@ -80,6 +86,7 @@ public class MemberDeliveryAddressService {
         BigDecimal latitude,
         BigDecimal longitude
     ) {
+        lockMember(memberId);
         MemberDeliveryAddress address = loadOwnedAddress(memberId, addressId);
 
         address.update(
@@ -95,11 +102,13 @@ public class MemberDeliveryAddressService {
     }
 
     public void delete(MemberId memberId, Long addressId) {
+        lockMember(memberId);
         MemberDeliveryAddress address = loadOwnedAddress(memberId, addressId);
         memberDeliveryAddressSavePort.deleteById(address.getId());
     }
 
     public void changeDefault(MemberId memberId, Long addressId) {
+        lockMember(memberId);
         MemberDeliveryAddress address = loadOwnedAddress(memberId, addressId);
 
         unmarkExistingDefault(memberId);
@@ -112,6 +121,11 @@ public class MemberDeliveryAddressService {
         return loadOwnedAddress(memberId, addressId);
     }
 
+    private void lockMember(MemberId memberId) {
+        memberLoadPort.findByIdForUpdate(memberId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.MEMBER_NOT_FOUND));
+    }
+
     private MemberDeliveryAddress loadOwnedAddress(MemberId memberId, Long addressId) {
         MemberDeliveryAddress address = memberDeliveryAddressLoadPort.findById(addressId)
             .orElseThrow(() -> new ResourceNotFoundException(WebErrorCode.MEMBER_DELIVERY_ADDRESS_NOT_FOUND));
@@ -122,10 +136,10 @@ public class MemberDeliveryAddressService {
     }
 
     private void unmarkExistingDefault(MemberId memberId) {
-        memberDeliveryAddressLoadPort.findDefaultByMemberId(memberId).ifPresent(existing -> {
+        for (MemberDeliveryAddress existing : memberDeliveryAddressLoadPort.findAllDefaultsByMemberId(memberId)) {
             existing.unmarkDefault();
             memberDeliveryAddressSavePort.save(existing);
-        });
+        }
     }
 
     private AdminDongId matchAdminDongId(String roadAddress, String lotAddress) {

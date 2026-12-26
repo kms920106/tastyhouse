@@ -44,7 +44,7 @@ class ShopNoticeOwnerDeleteService implements ShopNoticeOwnerDeleteUseCase {
         Long noticeId = command.noticeId();
 
         shopOwnershipValidator.validateOwnership(ceoId, shopId);
-        ShopNotice notice = shopNoticeOwnerReader.loadOwnedNotice(shopId, noticeId);
+        ShopNotice notice = shopNoticeOwnerReader.loadOwnedNoticeForUpdate(shopId, noticeId);
         String previousValue = describeNotice(notice);
 
         shopNoticeImageSavePort.deleteByShopNoticeId(noticeId);

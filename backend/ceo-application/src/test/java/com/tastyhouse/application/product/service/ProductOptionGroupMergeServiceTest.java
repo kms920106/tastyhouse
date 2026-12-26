@@ -272,6 +272,34 @@ class ProductOptionGroupMergeServiceTest {
             .isEqualTo(DomainErrorCode.PRODUCT_OPTION_MIN_SELECT_VIOLATION);
     }
 
+    @Test
+    @DisplayName("★ 기준과 대상 그룹을 모두 한 번의 잠금 조회로 읽는다 — 일반 조회로 읽으면 먼저 커밋된 숨김을 옛 값으로 덮는다")
+    void merge_locksBaseAndTargetGroups() {
+        Fixture fixture = defaultFixture();
+        fixture.addGroup(300L, "또다른흡수", 1);
+        fixture.addOption(301L, 300L, "옵션");
+        fixture.addProduct(30L, MY_SHOP);
+        fixture.links.seed(30L, 300L, 0);
+
+        fixture.merge(TARGET_GROUP, 300L);
+
+        assertThat(fixture.optionGroups.lockedIdBatches)
+            .containsExactly(List.of(BASE_GROUP, TARGET_GROUP, 300L));
+        assertThat(fixture.optionGroups.unlockedReadCount).isZero();
+    }
+
+    @Test
+    @DisplayName("잠금 조회 결과에 없는 대상 그룹은 404로 거부한다")
+    void merge_missingTargetGroup_rejected() {
+        Fixture fixture = defaultFixture();
+
+        assertThatThrownBy(() -> fixture.merge(999L))
+            .isInstanceOf(ResourceNotFoundException.class)
+            .extracting("errorCode")
+            .isEqualTo(ApplicationErrorCode.PRODUCT_OPTION_GROUP_NOT_FOUND);
+        assertThat(fixture.histories).isEmpty();
+    }
+
     private static Fixture defaultFixture() {
         Fixture fixture = new Fixture();
         fixture.addProduct(10L, MY_SHOP);
@@ -294,15 +322,15 @@ class ProductOptionGroupMergeServiceTest {
         private final Map<Long, ProductOptionGroup> groups = new LinkedHashMap<>();
         private final FakeProductOptionPersistence options = new FakeProductOptionPersistence();
         private final List<ProductOptionGroupMergeHistory> histories = new ArrayList<>();
+        private final StubOptionGroupPersistence optionGroups = new StubOptionGroupPersistence(groups);
         private final ProductOptionGroupMergeService service;
 
         private Fixture() {
             ProductOptionGroupLinkService linkService =
                 new ProductOptionGroupLinkService(links, links, new StubProductPersistence(products));
-            StubOptionGroupPersistence stubOptionGroupPersistence = new StubOptionGroupPersistence(groups);
             this.service = new ProductOptionGroupMergeService(
-                stubOptionGroupPersistence,
-                stubOptionGroupPersistence,
+                optionGroups,
+                optionGroups,
                 options,
                 options,
                 links,
@@ -421,6 +449,8 @@ class ProductOptionGroupMergeServiceTest {
     private static final class StubOptionGroupPersistence implements ProductOptionGroupLoadPort, ProductOptionGroupSavePort {
 
         private final Map<Long, ProductOptionGroup> groups;
+        private final List<List<Long>> lockedIdBatches = new ArrayList<>();
+        private int unlockedReadCount;
 
         private StubOptionGroupPersistence(Map<Long, ProductOptionGroup> groups) {
             this.groups = groups;
@@ -434,11 +464,27 @@ class ProductOptionGroupMergeServiceTest {
 
         @Override
         public Optional<ProductOptionGroup> findById(ProductOptionGroupId id) {
+            unlockedReadCount++;
+            return Optional.ofNullable(groups.get(id.value()));
+        }
+
+        @Override
+        public Optional<ProductOptionGroup> findByIdForUpdate(ProductOptionGroupId id) {
             return Optional.ofNullable(groups.get(id.value()));
         }
 
         @Override
         public List<ProductOptionGroup> findAllByIdIn(List<ProductOptionGroupId> ids) {
+            unlockedReadCount++;
+            return ids.stream()
+                .map(id -> groups.get(id.value()))
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        }
+
+        @Override
+        public List<ProductOptionGroup> findAllByIdInForUpdate(List<ProductOptionGroupId> ids) {
+            lockedIdBatches.add(ids.stream().map(ProductOptionGroupId::value).toList());
             return ids.stream()
                 .map(id -> groups.get(id.value()))
                 .filter(java.util.Objects::nonNull)

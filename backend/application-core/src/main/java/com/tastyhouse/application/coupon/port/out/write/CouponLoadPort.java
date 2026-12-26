@@ -9,5 +9,7 @@ public interface CouponLoadPort {
 
     Optional<Coupon> findActiveById(CouponId id);
 
+    Optional<Coupon> findActiveByIdForUpdate(CouponId id);
+
     Optional<Coupon> findByIdIncludingDeleted(CouponId id);
 }

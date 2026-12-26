@@ -21,6 +21,8 @@ public final class IntegrationFixtures {
         "POINT",
         "MEMBER_COUPON",
         "COUPON",
+        "BUG_REPORT",
+        "POLICY_DOCUMENT",
         "MEMBER_WITHDRAWAL",
         "SHOP_REQUEST_INDEX",
         "SHOP_STORE_PRICE_VERIFICATION_ITEM",
@@ -167,6 +169,24 @@ public final class IntegrationFixtures {
                 + "issue_start_at, issue_end_at, use_start_at, use_end_at, created_at, updated_at) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             name, "AMOUNT", discountAmount, 0, startAt, endAt, startAt, endAt, now, now
+        );
+    }
+
+    public long insertInProgressBugReport(long memberId, String title) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO BUG_REPORT (member_id, device, title, content, status, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            memberId, "integration-device", title, title + " 내용", "IN_PROGRESS", now, now
+        );
+    }
+
+    public long insertPolicyDocument(String type, String version, boolean current) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO POLICY_DOCUMENT (type, version, title, content, is_current, mandatory, effective_date, "
+                + "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            type, version, type + " " + version, "<p>" + version + "</p>", current ? 1 : 0, 1, now, now, now
         );
     }
 

@@ -1,8 +1,10 @@
 package com.tastyhouse.infrastructure.jpa.policy.persistence;
 
+import java.util.List;
 import java.util.Optional;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.policy.model.PolicyDocument;
@@ -25,21 +27,36 @@ class PolicyDocumentPersistenceAdapter implements PolicyDocumentLoadPort, Policy
     }
 
     @Override
-    public Optional<PolicyDocument> findById(PolicyDocumentId id) {
-        return policyDocumentJpaRepository.findById(id.value()).map(PolicyDocumentMapper::toDomain);
+    public Optional<PolicyDocument> findByIdForUpdate(PolicyDocumentId id) {
+        PolicyDocumentJpaEntity entity = queryFactory
+            .selectFrom(policyDocumentJpaEntity)
+            .where(policyDocumentJpaEntity.id.eq(id.value()))
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetchOne();
+        return Optional.ofNullable(entity).map(PolicyDocumentMapper::toDomain);
     }
 
     @Override
-    public Optional<PolicyDocument> findCurrentEntityByType(PolicyType type) {
-        PolicyDocumentJpaEntity entity = queryFactory
-            .selectFrom(policyDocumentJpaEntity)
-            .where(
-                policyDocumentJpaEntity.type.eq(type == null ? null : type.name()),
-                policyDocumentJpaEntity.current.isTrue()
-            )
+    public Optional<PolicyType> findTypeById(PolicyDocumentId id) {
+        String type = queryFactory
+            .select(policyDocumentJpaEntity.type)
+            .from(policyDocumentJpaEntity)
+            .where(policyDocumentJpaEntity.id.eq(id.value()))
             .fetchOne();
+        return Optional.ofNullable(type).map(PolicyType::valueOf);
+    }
 
-        return Optional.ofNullable(entity).map(PolicyDocumentMapper::toDomain);
+    @Override
+    public List<PolicyDocument> findAllByTypeForUpdate(PolicyType type) {
+        return queryFactory
+            .selectFrom(policyDocumentJpaEntity)
+            .where(policyDocumentJpaEntity.type.eq(type.name()))
+            .orderBy(policyDocumentJpaEntity.id.asc())
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetch()
+            .stream()
+            .map(PolicyDocumentMapper::toDomain)
+            .toList();
     }
 
     @Override

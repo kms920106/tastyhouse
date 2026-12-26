@@ -55,7 +55,7 @@ class ShopContentBoardOwnerUpdateService implements ShopContentBoardOwnerUpdateU
 
         shopOwnershipValidator.validateOwnership(ceoId, shopId);
 
-        ShopContentBoard shopContentBoard = shopContentBoardOwnerReader.loadOwnedContentBoard(shopId, contentBoardId);
+        ShopContentBoard shopContentBoard = shopContentBoardOwnerReader.loadOwnedContentBoardForUpdate(shopId, contentBoardId);
 
         String previousValue = describeContentBoard(shopContentBoard);
 

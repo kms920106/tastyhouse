@@ -26,7 +26,7 @@ class ShopOrderNoticeService {
     public void upsert(ShopId shopId, String content) {
         String validated = validateContent(content);
 
-        shopOrderNoticeLoadPort.findByShopId(shopId)
+        shopOrderNoticeLoadPort.findByShopIdForUpdate(shopId)
             .map(existing -> {
                 existing.updateContent(validated);
                 return shopOrderNoticeSavePort.save(existing);
@@ -35,13 +35,13 @@ class ShopOrderNoticeService {
     }
 
     public void hide(ShopId shopId, String reason) {
-        ShopOrderNotice notice = loadByShopId(shopId);
+        ShopOrderNotice notice = loadByShopIdForUpdate(shopId);
         notice.hide(reason);
         shopOrderNoticeSavePort.save(notice);
     }
 
     public void unhide(ShopId shopId) {
-        ShopOrderNotice notice = loadByShopId(shopId);
+        ShopOrderNotice notice = loadByShopIdForUpdate(shopId);
         notice.unhide();
         shopOrderNoticeSavePort.save(notice);
     }
@@ -58,8 +58,8 @@ class ShopOrderNoticeService {
         return trimmed;
     }
 
-    private ShopOrderNotice loadByShopId(ShopId shopId) {
-        return shopOrderNoticeLoadPort.findByShopId(shopId)
+    private ShopOrderNotice loadByShopIdForUpdate(ShopId shopId) {
+        return shopOrderNoticeLoadPort.findByShopIdForUpdate(shopId)
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_ORDER_NOTICE_NOT_FOUND));
     }
 }

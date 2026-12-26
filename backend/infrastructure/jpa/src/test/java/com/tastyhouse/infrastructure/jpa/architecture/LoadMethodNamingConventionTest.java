@@ -36,7 +36,7 @@ class LoadMethodNamingConventionTest {
 
     private static final int MIN_SOFT_DELETE_ENTITIES = 12;
 
-    private static final int MIN_FIND_BY_ID_METHODS = 40;
+    private static final int MIN_FIND_BY_ID_METHODS = 37;
 
     private static final int MIN_SOFT_DELETE_READ_METHODS = 30;
 

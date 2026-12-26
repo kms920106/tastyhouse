@@ -49,7 +49,7 @@ class ShopRiderGuideService {
         Shop shop = findActiveShop(shopId);
         shopRiderGuideValidator.validate(shop, visitGuide);
 
-        ShopRiderGuide riderGuide = findOrCreate(shopId);
+        ShopRiderGuide riderGuide = findOrCreateForUpdate(shopId);
         String previousVisitGuide = riderGuide.getVisitGuide();
 
         riderGuide.changeVisitGuide(visitGuide);
@@ -80,7 +80,7 @@ class ShopRiderGuideService {
     public void deleteVisitGuide(Long shopId, Long adminId, String reason) {
         findShop(shopId);
 
-        ShopRiderGuide riderGuide = shopRiderGuideLoadPort.findByShopId(ShopId.of(shopId))
+        ShopRiderGuide riderGuide = shopRiderGuideLoadPort.findByShopIdForUpdate(ShopId.of(shopId))
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_RIDER_VISIT_GUIDE_NOT_FOUND));
 
         String previousVisitGuide = riderGuide.getVisitGuide();
@@ -137,7 +137,7 @@ class ShopRiderGuideService {
     ) {
         findActiveShop(shopId);
 
-        ShopRiderGuide riderGuide = findOrCreate(shopId);
+        ShopRiderGuide riderGuide = findOrCreateForUpdate(shopId);
 
         String previousValue = describePickupLocation(riderGuide);
 
@@ -159,7 +159,7 @@ class ShopRiderGuideService {
     public void clearPickupLocation(Long shopId, RiderGuideActorType actorType, Long actorId) {
         findActiveShop(shopId);
 
-        shopRiderGuideLoadPort.findByShopId(ShopId.of(shopId)).ifPresent(riderGuide -> {
+        shopRiderGuideLoadPort.findByShopIdForUpdate(ShopId.of(shopId)).ifPresent(riderGuide -> {
             String previousValue = describePickupLocation(riderGuide);
 
             riderGuide.clearPickupLocation();
@@ -199,8 +199,8 @@ class ShopRiderGuideService {
             : roadAddress + " (" + detailAddress + ")";
     }
 
-    private ShopRiderGuide findOrCreate(Long shopId) {
-        return shopRiderGuideLoadPort.findByShopId(ShopId.of(shopId))
+    private ShopRiderGuide findOrCreateForUpdate(Long shopId) {
+        return shopRiderGuideLoadPort.findByShopIdForUpdate(ShopId.of(shopId))
             .orElseGet(() -> ShopRiderGuide.of(ShopId.of(shopId)));
     }
 

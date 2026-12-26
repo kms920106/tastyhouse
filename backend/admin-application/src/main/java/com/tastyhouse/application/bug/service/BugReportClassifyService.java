@@ -31,14 +31,14 @@ class BugReportClassifyService implements BugReportClassifyUseCase {
         BugReportId bugReportId = BugReportId.of(command.bugReportId());
         BugReportCategory bugReportCategory = BugReportCategory.from(command.category());
         BugReportPriority bugReportPriority = BugReportPriority.from(command.priority());
-        BugReport bugReport = findBugReportOrThrow(bugReportId);
+        BugReport bugReport = findBugReportForUpdateOrThrow(bugReportId);
 
         bugReport.classify(bugReportCategory, bugReportPriority);
         bugReportSavePort.save(bugReport);
     }
 
-    private BugReport findBugReportOrThrow(BugReportId bugReportId) {
-        return bugReportLoadPort.findById(bugReportId)
+    private BugReport findBugReportForUpdateOrThrow(BugReportId bugReportId) {
+        return bugReportLoadPort.findByIdForUpdate(bugReportId)
             .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.BUG_REPORT_NOT_FOUND));
     }
 }

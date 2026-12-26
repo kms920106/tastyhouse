@@ -32,7 +32,7 @@ class BugReportManagementStatusChangeService implements BugReportManagementStatu
         String answer = command.answer();
         BugReportId bugReportId = BugReportId.of(command.bugReportId());
         BugReportStatus bugReportStatus = BugReportStatus.from(command.status());
-        BugReport bugReport = findBugReportOrThrow(bugReportId);
+        BugReport bugReport = findBugReportForUpdateOrThrow(bugReportId);
 
         switch (bugReportStatus) {
             case IN_PROGRESS -> bugReport.startProgress();
@@ -45,8 +45,8 @@ class BugReportManagementStatusChangeService implements BugReportManagementStatu
         bugReportSavePort.save(bugReport);
     }
 
-    private BugReport findBugReportOrThrow(BugReportId bugReportId) {
-        return bugReportLoadPort.findById(bugReportId)
+    private BugReport findBugReportForUpdateOrThrow(BugReportId bugReportId) {
+        return bugReportLoadPort.findByIdForUpdate(bugReportId)
             .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.BUG_REPORT_NOT_FOUND));
     }
 }

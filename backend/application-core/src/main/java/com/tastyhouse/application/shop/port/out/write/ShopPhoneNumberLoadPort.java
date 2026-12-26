@@ -4,10 +4,13 @@ import java.util.List;
 import java.util.Optional;
 
 import com.tastyhouse.domain.shop.model.ShopPhoneNumber;
+import com.tastyhouse.domain.shop.vo.ShopId;
 
 public interface ShopPhoneNumberLoadPort {
 
     List<ShopPhoneNumber> findByShopId(Long shopId);
 
-    Optional<ShopPhoneNumber> findById(Long id);
+    Optional<ShopId> findShopIdById(Long id);
+
+    List<ShopPhoneNumber> findAllByShopIdForUpdate(ShopId shopId);
 }

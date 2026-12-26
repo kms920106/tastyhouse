@@ -1,5 +1,6 @@
 package com.tastyhouse.infrastructure.jpa.member.persistence;
 
+import java.util.List;
 import java.util.Optional;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
@@ -38,15 +39,18 @@ class MemberDeliveryAddressPersistenceAdapter implements MemberDeliveryAddressLo
     }
 
     @Override
-    public Optional<MemberDeliveryAddress> findDefaultByMemberId(MemberId memberId) {
-        MemberDeliveryAddressJpaEntity entity = queryFactory
+    public List<MemberDeliveryAddress> findAllDefaultsByMemberId(MemberId memberId) {
+        return queryFactory
             .selectFrom(memberDeliveryAddressJpaEntity)
             .where(
                 memberDeliveryAddressJpaEntity.memberId.eq(memberId.value()),
                 memberDeliveryAddressJpaEntity.defaultAddress.isTrue()
             )
-            .fetchOne();
-        return Optional.ofNullable(entity).map(MemberDeliveryAddressMapper::toDomain);
+            .orderBy(memberDeliveryAddressJpaEntity.id.asc())
+            .fetch()
+            .stream()
+            .map(MemberDeliveryAddressMapper::toDomain)
+            .toList();
     }
 
     @Override

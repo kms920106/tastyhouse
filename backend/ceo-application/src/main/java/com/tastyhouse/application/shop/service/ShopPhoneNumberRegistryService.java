@@ -80,9 +80,9 @@ class ShopPhoneNumberRegistryService {
         return saved.getId();
     }
 
-    public void deletePhoneNumber(Long id, ShopChangeActor actor) {
-        ShopPhoneNumber phoneNumber = shopPhoneNumberLoadPort.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException(CeoErrorCode.SHOP_PHONE_NUMBER_NOT_FOUND));
+    public void deletePhoneNumber(ShopId shopId, Long id, ShopChangeActor actor) {
+        List<ShopPhoneNumber> phoneNumbers = shopPhoneNumberLoadPort.findAllByShopIdForUpdate(shopId);
+        ShopPhoneNumber phoneNumber = findInShop(phoneNumbers, id);
         shopPhoneNumberSavePort.deleteById(id);
 
         shopChangeHistoryRecorder.record(
@@ -98,7 +98,9 @@ class ShopPhoneNumberRegistryService {
             return;
         }
 
-        List<ShopPhoneNumber> remainingPhoneNumbers = shopPhoneNumberLoadPort.findByShopId(phoneNumber.getShopId().value());
+        List<ShopPhoneNumber> remainingPhoneNumbers = phoneNumbers.stream()
+            .filter(remaining -> !remaining.getId().equals(id))
+            .toList();
         if (remainingPhoneNumbers.isEmpty()) {
             return;
         }
@@ -118,11 +120,10 @@ class ShopPhoneNumberRegistryService {
         );
     }
 
-    public void designatePrimary(Long id, ShopChangeActor actor) {
-        ShopPhoneNumber target = shopPhoneNumberLoadPort.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException(CeoErrorCode.SHOP_PHONE_NUMBER_NOT_FOUND));
+    public void designatePrimary(ShopId shopId, Long id, ShopChangeActor actor) {
+        List<ShopPhoneNumber> phoneNumbers = shopPhoneNumberLoadPort.findAllByShopIdForUpdate(shopId);
+        ShopPhoneNumber target = findInShop(phoneNumbers, id);
 
-        List<ShopPhoneNumber> phoneNumbers = shopPhoneNumberLoadPort.findByShopId(target.getShopId().value());
         String previousPrimaryPhoneNumber = null;
         for (ShopPhoneNumber phoneNumber : phoneNumbers) {
             if (phoneNumber.isPrimary() && !phoneNumber.getId().equals(target.getId())) {
@@ -144,6 +145,13 @@ class ShopPhoneNumberRegistryService {
             describeRepresentativePhone(previousPrimaryPhoneNumber),
             describeRepresentativePhone(saved.getPhoneNumber())
         );
+    }
+
+    private ShopPhoneNumber findInShop(List<ShopPhoneNumber> phoneNumbers, Long id) {
+        return phoneNumbers.stream()
+            .filter(phoneNumber -> phoneNumber.getId().equals(id))
+            .findFirst()
+            .orElseThrow(() -> new ResourceNotFoundException(CeoErrorCode.SHOP_PHONE_NUMBER_NOT_FOUND));
     }
 
     private String describePhoneNumber(ShopPhoneNumber phoneNumber) {

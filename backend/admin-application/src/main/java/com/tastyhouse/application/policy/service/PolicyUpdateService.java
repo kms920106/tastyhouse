@@ -34,7 +34,7 @@ class PolicyUpdateService implements PolicyUpdateUseCase {
     }
 
     private PolicyDocument findPolicyDocumentOrThrow(PolicyDocumentId policyDocumentId) {
-        return policyDocumentLoadPort.findById(policyDocumentId)
+        return policyDocumentLoadPort.findByIdForUpdate(policyDocumentId)
             .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.POLICY_NOT_FOUND));
     }
 }

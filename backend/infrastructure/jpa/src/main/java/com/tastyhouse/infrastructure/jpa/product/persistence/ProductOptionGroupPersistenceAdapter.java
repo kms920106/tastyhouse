@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.product.model.ProductOptionGroup;
@@ -33,6 +34,16 @@ class ProductOptionGroupPersistenceAdapter implements ProductOptionGroupLoadPort
     }
 
     @Override
+    public Optional<ProductOptionGroup> findByIdForUpdate(ProductOptionGroupId id) {
+        ProductOptionGroupJpaEntity entity = queryFactory
+            .selectFrom(productOptionGroupJpaEntity)
+            .where(productOptionGroupJpaEntity.id.eq(id.value()))
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetchOne();
+        return Optional.ofNullable(entity).map(ProductOptionGroupMapper::toDomain);
+    }
+
+    @Override
     public ProductOptionGroup save(ProductOptionGroup productOptionGroup) {
         if (productOptionGroup.getId() == null) {
             ProductOptionGroupJpaEntity saved =
@@ -54,6 +65,22 @@ class ProductOptionGroupPersistenceAdapter implements ProductOptionGroupLoadPort
         return queryFactory
             .selectFrom(productOptionGroupJpaEntity)
             .where(productOptionGroupJpaEntity.id.in(ids.stream().map(ProductOptionGroupId::value).toList()))
+            .fetch()
+            .stream()
+            .map(ProductOptionGroupMapper::toDomain)
+            .toList();
+    }
+
+    @Override
+    public List<ProductOptionGroup> findAllByIdInForUpdate(List<ProductOptionGroupId> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return queryFactory
+            .selectFrom(productOptionGroupJpaEntity)
+            .where(productOptionGroupJpaEntity.id.in(ids.stream().map(ProductOptionGroupId::value).toList()))
+            .orderBy(productOptionGroupJpaEntity.id.asc())
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
             .fetch()
             .stream()
             .map(ProductOptionGroupMapper::toDomain)

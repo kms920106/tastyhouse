@@ -10,5 +10,9 @@ public interface ProductOptionGroupLoadPort {
 
     Optional<ProductOptionGroup> findById(ProductOptionGroupId id);
 
+    Optional<ProductOptionGroup> findByIdForUpdate(ProductOptionGroupId id);
+
     List<ProductOptionGroup> findAllByIdIn(List<ProductOptionGroupId> ids);
+
+    List<ProductOptionGroup> findAllByIdInForUpdate(List<ProductOptionGroupId> ids);
 }

@@ -370,6 +370,16 @@ class ProductRegistrationServiceTest {
         }
 
         @Override
+        public Optional<ProductOptionGroup> findByIdForUpdate(ProductOptionGroupId id) {
+            return findById(id);
+        }
+
+        @Override
+        public List<ProductOptionGroup> findAllByIdInForUpdate(List<ProductOptionGroupId> ids) {
+            return findAllByIdIn(ids);
+        }
+
+        @Override
         public ProductOptionGroup save(ProductOptionGroup productOptionGroup) {
             saved.add(productOptionGroup);
             if (productOptionGroup.getId() != null) {

@@ -189,22 +189,23 @@ reference 구현: `reservation` 도메인 — `backend/web-application/src/main/
 
 | 상황 | 방식 | 이 저장소의 예 |
 |---|---|---|
-| 기본값. 기존 행을 읽어 판정하고 저장 | 비관적 락 `find…ForUpdate` | 포인트·쿠폰·결제·주문·예약·회원·상품(메뉴·옵션·가격)·가게·리뷰·심사요청(이미지·채식·추천·매장가·배달권역·게시중단) |
+| 기본값. 기존 행을 읽어 판정하고 저장 | 비관적 락 `find…ForUpdate` | 포인트·쿠폰·결제·주문·예약·회원·상품(메뉴·옵션·옵션그룹·가격)·가게·점주 콘텐츠(공지·콘텐츠보드·주문안내·라이더 안내)·버그 신고·약관·가게 전화번호·리뷰·심사요청(이미지·채식·추천·매장가·배달권역·게시중단) |
 | 외부 호출 전에 차례를 선점하거나, 도메인 모델 밖의 운영 컬럼을 씀 | 조건부 UPDATE(`save…If…`, 바뀐 행 수로 판정) | `PaymentSavePort#saveCancelClaimIfFree` |
 | 충돌하면 처음부터 다시 시도하는 것이 자연스러움 | `@Version` + 재시도 | 예약 슬롯(위 [낙관적 락 재시도 배치 규칙](#낙관적-락-재시도-배치-규칙-재시도-루프는-트랜잭션-경계-밖-별도-executor-빈)) |
 | 새 행의 중복을 막음 | UNIQUE 제약 + 예외 번역 | 쿠폰 발급, 결제 생성 |
 
 - **어댑터 작성법과 잠금 순서**는 여기 다시 쓰지 않는다 — `backend/infrastructure/jpa/AGENTS.md`의 "비관적 락은 로드 포트의 `find…ForUpdate`로 노출하고…" 항목이 소유한다.
 - **가드 2종**:
-  - `backend/application-core/src/test/java/com/tastyhouse/application/architecture/ContendedStateLockRulesTest.java` — `*ForUpdate` 조회가 있는 애그리거트(24개)를 저장하는 메서드는 같은 클래스 안에서 그 애그리거트의 `*ForUpdate`로 읽어야 하고, 잠그지 않는 조회로 같은 애그리거트를 읽으면 안 된다. 새 행만 저장하는 메서드(`INSERT_ONLY`)와 호출자가 잠근 객체를 받는 메서드(`CALLER_LOCKED`)는 봉인 목록으로 뺀다. 기준과 한계는 `backend/application-core/AGENTS.md`의 봉인·가드 목록.
+  - `backend/application-core/src/test/java/com/tastyhouse/application/architecture/ContendedStateLockRulesTest.java` — `*ForUpdate` 조회가 있는 애그리거트(33개)를 저장하는 메서드는 같은 클래스 안에서 그 애그리거트의 `*ForUpdate`로 읽어야 하고, 잠그지 않는 조회로 같은 애그리거트를 읽으면 안 된다. 새 행만 저장하는 메서드(`INSERT_ONLY`)와 호출자가 잠근 객체를 받는 메서드(`CALLER_LOCKED`)는 봉인 목록으로 뺀다. 기준과 한계는 `backend/application-core/AGENTS.md`의 봉인·가드 목록.
   - `backend/infrastructure/jpa/src/test/java/com/tastyhouse/infrastructure/jpa/architecture/LayerRulesTest.java` → `forUpdateLoadsShouldAcquirePessimisticLock`·`reservationSlotShouldKeepVersion` — 이름이 `ForUpdate`인 어댑터 메서드가 실제로 `PESSIMISTIC_WRITE`로 잠그는지, 예약 슬롯의 `@Version`이 남아 있는지 본다.
-- **새 경합 애그리거트를 만들 때**: 로드 포트에 `find…ForUpdate`를 추가하면 첫 가드의 등록 목록(`CONTENDED_AGGREGATES`)에도 넣어야 빌드가 통과한다. 잠금 조회가 없는 애그리거트는 가드가 보지 못하므로, 그 애그리거트를 읽고 판정한 뒤 저장하는 코드를 쓴다면 잠금 조회부터 만든다.
+- **새 경합 애그리거트를 만들 때**: 로드 포트에 `find…ForUpdate`를 추가하면 첫 가드의 등록 목록(`CONTENDED_AGGREGATES`)에도 넣어야 빌드가 통과한다. 잠금 조회 없이 읽고 저장하면 `unlockedReadModifySavesShouldBeClassified`가 실패한다. 잠금 조회를 만들거나, 조건을 만족하면 분류 목록(`UNLOCKED_READ_MODIFY_SAVES`)에 이유(`VERSIONED`·`PARENT_LOCKED`·`LAST_WRITE_WINS`)를 넣고 근거를 `backend/application-core/AGENTS.md`의 "잠금 조회가 없는 애그리거트는 이유를 분류한다" 절에 적는다. 이유별 조건도 그 절이 소유한다.
 - **잠금 조회가 그 트랜잭션에서 그 행을 읽는 첫 조회여야 한다.** Hibernate는 이미 영속성 컨텍스트에 있는 엔티티를 `FOR UPDATE`로 다시 읽어도 값을 새로 채우지 않고 락만 건다. 먼저 일반 조회로 읽었다면 잠금을 기다린 뒤에도 옛 값을 저장한다.
   - **소유권 검사처럼 다른 클래스가 먼저 읽는 경우를 특히 확인한다.** 가드는 같은 클래스 안 호출만 따라가므로 잡지 못한다. 검사 쪽을 잠금 조회로 바꾸고 이름에 드러낸다(예: `ProductOptionGroupOwnershipValidator#loadOwnedOptionForUpdate`, `ShopOwnershipValidator#validateOwnershipForUpdate`).
   - 저장하지 않는 조회 메서드까지 잠그지 않는다. 공용 헬퍼를 통째로 바꾸지 말고, 저장 메서드가 부르는 잠금 헬퍼(`load…ForUpdate`)를 따로 둔다.
 - **목록을 먼저 뽑고 건별로 저장하는 배치는 id만 넘긴다.** 건별 트랜잭션에서 잠금 조회로 다시 읽고 조건을 다시 판정한다. 조건이 풀렸거나 행이 없으면 저장하지 않고 건너뛴다(예: `ProductSoldOutReleaseExecutor`). 조건이 풀린 것을 도메인이 예외로 거절하면 건별 트랜잭션 밖의 루프에서 잡는다(예: `ReviewBlindSchedulerService`).
 - **잠근 행의 값과 일반 조회로 센 개수를 섞어 판정하지 않는다.** 일반 조회는 트랜잭션 스냅샷(잠금을 기다리기 전의 상태)을 보므로, 앞 요청이 방금 바꾼 행이 개수에 옛 상태로 남는다. 개수에서는 잠근 대상을 빼고 나머지만 센다(예: `ProductLoadPort#countVisibleByShopIdExcluding`).
+- **"여러 행 중 하나만" 규칙(현재 약관·기본 배송지·대표번호)은 묶음 전체를 한 번에 잠근다.** 바꿀 행과 지금 "하나"인 행만 잠그면, "하나"가 아직 없을 때(첫 배송지를 동시에 두 개 추가) 잠글 행이 없어 둘 다 통과한다. 그래서 묶음의 공통 부모 행을 트랜잭션의 첫 조회로 잠그고(배송지 → 회원 행 `MemberLoadPort#findByIdForUpdate`, 전화번호 → 가게 행 `ShopOwnershipValidator#validateOwnershipForUpdate`), 부모 테이블이 없으면 같은 묶음의 행을 모두 id 순으로 잠근다(약관 → `PolicyDocumentLoadPort#findAllByTypeForUpdate`). 그 뒤 대상을 뺀 "하나"를 **모두** 내리고 대상을 올린다 — 이미 둘이 된 데이터도 다음 변경에서 하나로 정리된다. 무엇을 잠글지 알려고 먼저 읽는 값은 엔티티가 아니라 바뀌지 않는 값 하나만 읽는다(`PolicyDocumentLoadPort#findTypeById`·`ShopPhoneNumberLoadPort#findShopIdById`). 엔티티를 읽으면 옛 값이 영속성 컨텍스트에 남는다. 부모만 잠그는 애그리거트는 이유 분류 목록에 `PARENT_LOCKED`로 둔다(예: `MemberDeliveryAddress`). DB UNIQUE 제약은 옛 행을 먼저 내려야 하는 UPDATE 순서를 JPA가 보장하지 않아 쓰지 않는다.
 - **여러 행을 잠그는 조회는 id 순으로 정렬해 잠그고, 반환은 잠그지 않는 짝 조회와 같은 순서로 되돌린다.** 호출자가 받은 순서대로 번호를 매기면(`ProductSortService`의 메뉴 순서), id 순 반환은 오류 없이 순서를 뒤섞는다. `ProductForUpdateOrderingIntegrationTest`가 상품·가격 조회의, `ShopMenuCollectionImageForUpdateOrderingIntegrationTest`가 메뉴모음컷 조회의 순서를 검사한다.
 
-경위는 [결정 0115](../../AGENTS.md#decision-0115), 상품·가게·리뷰·심사요청에 적용한 경위는 [결정 0117](../../AGENTS.md#decision-0117).
+경위는 [결정 0115](../../AGENTS.md#decision-0115), 상품·가게·리뷰·심사요청·쿠폰·점주 콘텐츠·버그 신고와 "여러 행 중 하나만" 규칙(약관·배송지·전화번호)에 적용한 경위는 [결정 0117](../../AGENTS.md#decision-0117).
 

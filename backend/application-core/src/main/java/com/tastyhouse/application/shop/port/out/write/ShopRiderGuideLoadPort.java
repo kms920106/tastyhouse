@@ -8,4 +8,6 @@ import com.tastyhouse.domain.shop.vo.ShopId;
 public interface ShopRiderGuideLoadPort {
 
     Optional<ShopRiderGuide> findByShopId(ShopId shopId);
+
+    Optional<ShopRiderGuide> findByShopIdForUpdate(ShopId shopId);
 }

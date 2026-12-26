@@ -71,8 +71,11 @@ class ProductOptionGroupMergeService {
     ) {
         List<Long> targetIds = distinctTargetIds(baseOptionGroupId, targetOptionGroupIds);
 
-        ProductOptionGroup base = loadGroup(baseOptionGroupId.value());
-        List<ProductOptionGroup> targets = targetIds.stream().map(this::loadGroup).toList();
+        Map<Long, ProductOptionGroup> lockedGroups = loadGroupsForUpdate(baseOptionGroupId.value(), targetIds);
+        ProductOptionGroup base = lockedGroupOf(lockedGroups, baseOptionGroupId.value());
+        List<ProductOptionGroup> targets = targetIds.stream()
+            .map(targetId -> lockedGroupOf(lockedGroups, targetId))
+            .toList();
 
         validateNotHidden(base);
         targets.forEach(this::validateNotHidden);
@@ -108,9 +111,24 @@ class ProductOptionGroupMergeService {
         return List.copyOf(unique);
     }
 
-    private ProductOptionGroup loadGroup(Long optionGroupId) {
-        return optionGroupLoadPort.findById(ProductOptionGroupId.of(optionGroupId))
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_OPTION_GROUP_NOT_FOUND));
+    private Map<Long, ProductOptionGroup> loadGroupsForUpdate(Long baseOptionGroupId, List<Long> targetIds) {
+        List<ProductOptionGroupId> groupIds = new ArrayList<>();
+        groupIds.add(ProductOptionGroupId.of(baseOptionGroupId));
+        targetIds.forEach(targetId -> groupIds.add(ProductOptionGroupId.of(targetId)));
+
+        Map<Long, ProductOptionGroup> byId = new LinkedHashMap<>();
+        for (ProductOptionGroup group : optionGroupLoadPort.findAllByIdInForUpdate(groupIds)) {
+            byId.put(group.getId(), group);
+        }
+        return byId;
+    }
+
+    private ProductOptionGroup lockedGroupOf(Map<Long, ProductOptionGroup> lockedGroups, Long optionGroupId) {
+        ProductOptionGroup group = lockedGroups.get(optionGroupId);
+        if (group == null) {
+            throw new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_OPTION_GROUP_NOT_FOUND);
+        }
+        return group;
     }
 
     private void validateNotHidden(ProductOptionGroup group) {

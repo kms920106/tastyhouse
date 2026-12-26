@@ -2,6 +2,8 @@ package com.tastyhouse.infrastructure.jpa.bug.persistence;
 
 import java.util.Optional;
 
+import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.bug.model.BugReport;
@@ -9,19 +11,27 @@ import com.tastyhouse.domain.bug.vo.BugReportId;
 import com.tastyhouse.application.bug.port.out.write.BugReportLoadPort;
 import com.tastyhouse.application.bug.port.out.write.BugReportSavePort;
 
+import static com.tastyhouse.infrastructure.jpa.bug.persistence.QBugReportJpaEntity.bugReportJpaEntity;
+
 @Repository
 class BugReportPersistenceAdapter implements BugReportLoadPort, BugReportSavePort {
 
+    private final JPAQueryFactory queryFactory;
     private final BugReportJpaRepository bugReportJpaRepository;
 
-    public BugReportPersistenceAdapter(BugReportJpaRepository bugReportJpaRepository) {
+    public BugReportPersistenceAdapter(JPAQueryFactory queryFactory, BugReportJpaRepository bugReportJpaRepository) {
+        this.queryFactory = queryFactory;
         this.bugReportJpaRepository = bugReportJpaRepository;
     }
 
     @Override
-    public Optional<BugReport> findById(BugReportId bugReportId) {
-        return bugReportJpaRepository.findById(bugReportId.value())
-            .map(BugReportMapper::toDomain);
+    public Optional<BugReport> findByIdForUpdate(BugReportId bugReportId) {
+        BugReportJpaEntity entity = queryFactory
+            .selectFrom(bugReportJpaEntity)
+            .where(bugReportJpaEntity.id.eq(bugReportId.value()))
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetchOne();
+        return Optional.ofNullable(entity).map(BugReportMapper::toDomain);
     }
 
     @Override

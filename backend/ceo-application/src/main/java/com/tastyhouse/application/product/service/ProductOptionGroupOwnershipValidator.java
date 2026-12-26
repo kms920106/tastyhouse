@@ -37,6 +37,13 @@ class ProductOptionGroupOwnershipValidator {
         return group;
     }
 
+    public ProductOptionGroup loadOwnedOptionGroupForUpdate(Long shopId, Long optionGroupId) {
+        ProductOptionGroup group = productOptionGroupLoadPort.findByIdForUpdate(ProductOptionGroupId.of(optionGroupId))
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_OPTION_GROUP_NOT_FOUND));
+        validateOptionGroupShop(shopId, optionGroupId);
+        return group;
+    }
+
     public ProductOption loadOwnedOptionForUpdate(Long shopId, Long optionId) {
         ProductOption option = productOptionLoadPort.findByIdForUpdate(ProductOptionId.of(optionId))
             .orElseThrow(() -> new ResourceNotFoundException(CeoErrorCode.PRODUCT_OPTION_NOT_FOUND));

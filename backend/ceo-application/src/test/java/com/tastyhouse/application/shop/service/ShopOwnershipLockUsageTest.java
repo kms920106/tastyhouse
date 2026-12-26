@@ -10,10 +10,11 @@ import org.junit.jupiter.api.Test;
 
 import com.tastyhouse.domain.ceo.vo.CeoId;
 import com.tastyhouse.domain.shop.model.Shop;
-import com.tastyhouse.domain.shop.model.ShopPhoneNumber;
+import com.tastyhouse.domain.shop.model.ShopNotice;
 import com.tastyhouse.domain.shop.vo.ShopId;
 import com.tastyhouse.application.shop.port.in.ShopHolidayClosureUpdateCommand;
 import com.tastyhouse.application.shop.port.in.ShopMinOrderAmountUpdateCommand;
+import com.tastyhouse.application.shop.port.in.ShopNoticeExposureChangeCommand;
 import com.tastyhouse.application.shop.port.in.ShopPhoneNumberCreateCommand;
 import com.tastyhouse.application.shop.port.in.ShopPhoneNumberDeleteCommand;
 import com.tastyhouse.application.shop.port.in.ShopPhoneNumberPrimaryDesignateCommand;
@@ -32,6 +33,7 @@ class ShopOwnershipLockUsageTest {
     private static final Long CEO_ID = 7L;
     private static final Long SHOP_ID = 12L;
     private static final Long PHONE_NUMBER_ID = 30L;
+    private static final Long NOTICE_ID = 40L;
 
     private ShopOwnershipValidator validator;
     private ShopLifecycleService lifecycleService;
@@ -45,8 +47,7 @@ class ShopOwnershipLockUsageTest {
         phoneNumberRegistryService = mock(ShopPhoneNumberRegistryService.class);
         phoneNumberLoadPort = mock(ShopPhoneNumberLoadPort.class);
         when(validator.validateOwnershipForUpdate(CEO_ID, SHOP_ID)).thenReturn(shop());
-        when(phoneNumberLoadPort.findById(PHONE_NUMBER_ID)).thenReturn(Optional.of(
-            ShopPhoneNumber.reconstitute(PHONE_NUMBER_ID, ShopId.of(SHOP_ID), "02-1234-5678", true, false, null, null)));
+        when(phoneNumberLoadPort.findShopIdById(PHONE_NUMBER_ID)).thenReturn(Optional.of(ShopId.of(SHOP_ID)));
     }
 
     @AfterEach
@@ -102,6 +103,17 @@ class ShopOwnershipLockUsageTest {
     void phoneNumberPrimaryDesignate() {
         new ShopPhoneNumberPrimaryDesignateService(phoneNumberRegistryService, phoneNumberLoadPort, validator)
             .designatePrimary(ShopPhoneNumberPrimaryDesignateCommand.of(CEO_ID, PHONE_NUMBER_ID));
+    }
+
+    @Test
+    @DisplayName("공지 노출 변경은 잠금 소유권 검사를 쓴다")
+    void noticeExposureChange() {
+        ShopNoticeOwnerReader noticeOwnerReader = mock(ShopNoticeOwnerReader.class);
+        when(noticeOwnerReader.loadOwnedNoticeForUpdate(SHOP_ID, NOTICE_ID)).thenReturn(mock(ShopNotice.class));
+
+        new ShopNoticeOwnerExposureChangeService(
+            mock(ShopNoticeExposureService.class), noticeOwnerReader, validator, mock(ShopChangeHistoryRecorder.class)
+        ).changeExposure(new ShopNoticeExposureChangeCommand(CEO_ID, SHOP_ID, NOTICE_ID, true));
     }
 
     private static Shop shop() {

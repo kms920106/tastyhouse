@@ -8,5 +8,7 @@ public interface ShopContentBoardLoadPort {
 
     Optional<ShopContentBoard> findById(Long id);
 
+    Optional<ShopContentBoard> findByIdForUpdate(Long id);
+
     long countByShopId(Long shopId);
 }

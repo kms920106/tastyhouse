@@ -3,6 +3,7 @@ package com.tastyhouse.infrastructure.jpa.shop.persistence;
 import java.util.Optional;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.shop.model.ShopOrderNotice;
@@ -39,10 +40,19 @@ class ShopOrderNoticePersistenceAdapter implements ShopOrderNoticeLoadPort, Shop
     }
 
     @Override
-    public Optional<ShopOrderNotice> findByShopId(ShopId shopId) {
+    public Optional<ShopOrderNotice> findByShopIdForUpdate(ShopId shopId) {
+        Long orderNoticeId = queryFactory
+            .select(shopOrderNoticeJpaEntity.id)
+            .from(shopOrderNoticeJpaEntity)
+            .where(shopOrderNoticeJpaEntity.shopId.eq(shopId.value()))
+            .fetchOne();
+        if (orderNoticeId == null) {
+            return Optional.empty();
+        }
         ShopOrderNoticeJpaEntity entity = queryFactory
             .selectFrom(shopOrderNoticeJpaEntity)
-            .where(shopOrderNoticeJpaEntity.shopId.eq(shopId.value()))
+            .where(shopOrderNoticeJpaEntity.id.eq(orderNoticeId))
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
             .fetchOne();
         return Optional.ofNullable(entity).map(ShopOrderNoticeMapper::toDomain);
     }

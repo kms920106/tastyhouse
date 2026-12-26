@@ -27,14 +27,14 @@ class CouponDeleteService implements CouponDeleteUseCase {
     @Override
     public void deleteCoupon(CouponDeleteCommand command) {
         CouponId couponId = CouponId.of(command.couponId());
-        Coupon coupon = findCouponOrThrow(couponId);
+        Coupon coupon = findCouponForUpdateOrThrow(couponId);
 
         coupon.delete();
         couponSavePort.save(coupon);
     }
 
-    private Coupon findCouponOrThrow(CouponId couponId) {
-        return couponLoadPort.findActiveById(couponId)
+    private Coupon findCouponForUpdateOrThrow(CouponId couponId) {
+        return couponLoadPort.findActiveByIdForUpdate(couponId)
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.COUPON_NOT_FOUND));
     }
 }

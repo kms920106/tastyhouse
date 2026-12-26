@@ -60,7 +60,7 @@ class ProductOptionGroupUpdateService implements ProductOptionGroupUpdateUseCase
         validateSelectRange(minSelect, maxSelect);
 
         ProductOptionGroup group =
-            productOptionGroupOwnershipValidator.loadOwnedOptionGroup(shopId, optionGroupId);
+            productOptionGroupOwnershipValidator.loadOwnedOptionGroupForUpdate(shopId, optionGroupId);
 
         CupDepositOptionRule.validateDepositGroupSelectRange(
             group.getGroupType(), required, multipleSelect, minSelect, maxSelect

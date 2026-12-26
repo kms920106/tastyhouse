@@ -36,7 +36,7 @@ class ProductOptionGroupDeleteService implements ProductOptionGroupDeleteUseCase
         shopOwnershipValidator.validateOwnership(ceoId, shopId);
 
         ProductOptionGroup group =
-            productOptionGroupOwnershipValidator.loadOwnedOptionGroup(shopId, optionGroupId);
+            productOptionGroupOwnershipValidator.loadOwnedOptionGroupForUpdate(shopId, optionGroupId);
         group.hide();
         productOptionGroupSavePort.save(group);
     }

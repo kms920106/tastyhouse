@@ -7,5 +7,5 @@ import com.tastyhouse.domain.bug.vo.BugReportId;
 
 public interface BugReportLoadPort {
 
-    Optional<BugReport> findById(BugReportId bugReportId);
+    Optional<BugReport> findByIdForUpdate(BugReportId bugReportId);
 }

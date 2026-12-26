@@ -68,7 +68,7 @@ class ShopNoticeOwnerUpdateService implements ShopNoticeOwnerUpdateUseCase {
         shopOwnershipValidator.validateOwnership(ceoId, shopId);
         prohibitedWordValidator.validate(content);
 
-        ShopNotice notice = shopNoticeOwnerReader.loadOwnedNotice(shopId, noticeId);
+        ShopNotice notice = shopNoticeOwnerReader.loadOwnedNoticeForUpdate(shopId, noticeId);
 
         String previousValue = describeNotice(notice);
 

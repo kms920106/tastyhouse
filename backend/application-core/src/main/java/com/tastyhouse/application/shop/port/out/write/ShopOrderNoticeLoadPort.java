@@ -7,5 +7,5 @@ import com.tastyhouse.domain.shop.vo.ShopId;
 
 public interface ShopOrderNoticeLoadPort {
 
-    Optional<ShopOrderNotice> findByShopId(ShopId shopId);
+    Optional<ShopOrderNotice> findByShopIdForUpdate(ShopId shopId);
 }

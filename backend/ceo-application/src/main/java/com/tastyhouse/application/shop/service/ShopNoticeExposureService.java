@@ -1,5 +1,7 @@
 package com.tastyhouse.application.shop.service;
 
+import java.util.List;
+
 import org.springframework.stereotype.Service;
 
 import com.tastyhouse.domain.shop.model.ShopNotice;
@@ -23,12 +25,13 @@ class ShopNoticeExposureService {
             throw new IllegalArgumentException("영속되지 않은 공지는 노출할 수 없습니다.");
         }
 
-        shopNoticeLoadPort.findExposedByShopId(shopId)
-            .filter(current -> !current.getId().equals(target.getId()))
-            .ifPresent(current -> {
-                current.unexpose();
-                shopNoticeSavePort.save(current);
-            });
+        List<Long> otherExposedIds = shopNoticeLoadPort.findExposedIdsByShopId(shopId).stream()
+            .filter(id -> !id.equals(target.getId()))
+            .toList();
+        for (ShopNotice current : shopNoticeLoadPort.findAllByIdInForUpdate(otherExposedIds)) {
+            current.unexpose();
+            shopNoticeSavePort.save(current);
+        }
         target.expose();
         shopNoticeSavePort.save(target);
     }

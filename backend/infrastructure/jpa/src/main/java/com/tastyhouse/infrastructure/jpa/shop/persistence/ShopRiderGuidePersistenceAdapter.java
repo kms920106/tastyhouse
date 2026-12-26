@@ -4,6 +4,7 @@ import java.util.Optional;
 
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.shop.model.ShopRiderGuide;
@@ -36,6 +37,24 @@ class ShopRiderGuidePersistenceAdapter implements ShopRiderGuideLoadPort, ShopRi
         ShopRiderGuideJpaEntity entity = queryFactory
             .selectFrom(shopRiderGuideJpaEntity)
             .where(shopIdEq(shopId == null ? null : shopId.value()))
+            .fetchOne();
+        return Optional.ofNullable(entity).map(ShopRiderGuideMapper::toDomain);
+    }
+
+    @Override
+    public Optional<ShopRiderGuide> findByShopIdForUpdate(ShopId shopId) {
+        Long riderGuideId = queryFactory
+            .select(shopRiderGuideJpaEntity.id)
+            .from(shopRiderGuideJpaEntity)
+            .where(shopIdEq(shopId == null ? null : shopId.value()))
+            .fetchOne();
+        if (riderGuideId == null) {
+            return Optional.empty();
+        }
+        ShopRiderGuideJpaEntity entity = queryFactory
+            .selectFrom(shopRiderGuideJpaEntity)
+            .where(shopRiderGuideJpaEntity.id.eq(riderGuideId))
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
             .fetchOne();
         return Optional.ofNullable(entity).map(ShopRiderGuideMapper::toDomain);
     }

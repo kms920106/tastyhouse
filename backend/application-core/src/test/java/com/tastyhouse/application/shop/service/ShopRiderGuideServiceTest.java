@@ -59,6 +59,11 @@ class ShopRiderGuideServiceTest {
         }
 
         @Override
+        public Optional<ShopRiderGuide> findByShopIdForUpdate(ShopId shopId) {
+            return findByShopId(shopId);
+        }
+
+        @Override
         public ShopRiderGuide save(ShopRiderGuide riderGuide) {
             guides.put(riderGuide.getShopId().value(), riderGuide);
             return riderGuide;

@@ -686,6 +686,16 @@ class ProductAvailabilityServiceTest {
             List<Long> raw = ids.stream().map(ProductOptionGroupId::value).toList();
             return groups.stream().filter(group -> raw.contains(group.getId())).toList();
         }
+
+        @Override
+        public Optional<ProductOptionGroup> findByIdForUpdate(ProductOptionGroupId id) {
+            return findById(id);
+        }
+
+        @Override
+        public List<ProductOptionGroup> findAllByIdInForUpdate(List<ProductOptionGroupId> ids) {
+            return findAllByIdIn(ids);
+        }
     }
 
     private record ProductCommonOptionGroupPersistenceStub(

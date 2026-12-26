@@ -411,6 +411,16 @@ class OrderProductValidationServiceTest {
                 .filter(java.util.Objects::nonNull)
                 .toList();
         }
+
+        @Override
+        public Optional<ProductOptionGroup> findByIdForUpdate(ProductOptionGroupId id) {
+            return findById(id);
+        }
+
+        @Override
+        public List<ProductOptionGroup> findAllByIdInForUpdate(List<ProductOptionGroupId> ids) {
+            return findAllByIdIn(ids);
+        }
     }
 
     private static final class MapOptionPersistence implements ProductOptionLoadPort, ProductOptionSavePort {

@@ -39,7 +39,7 @@ class ShopNoticeHideService implements ShopNoticeHideUseCase {
         Long adminId = command.adminId();
         Long noticeId = command.noticeId();
         String reason = command.reason();
-        ShopNotice notice = loadNotice(noticeId);
+        ShopNotice notice = loadNoticeForUpdate(noticeId);
         if (notice.isHidden()) {
             throw new ApplicationException(AdminErrorCode.SHOP_NOTICE_ALREADY_HIDDEN);
         }
@@ -57,8 +57,8 @@ class ShopNoticeHideService implements ShopNoticeHideUseCase {
         );
     }
 
-    private ShopNotice loadNotice(Long noticeId) {
-        return shopNoticeLoadPort.findById(noticeId)
+    private ShopNotice loadNoticeForUpdate(Long noticeId) {
+        return shopNoticeLoadPort.findByIdForUpdate(noticeId)
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOTICE_NOT_FOUND));
     }
 }

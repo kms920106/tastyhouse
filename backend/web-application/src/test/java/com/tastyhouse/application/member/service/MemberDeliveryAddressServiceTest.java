@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import com.tastyhouse.domain.exception.BusinessException;
+import com.tastyhouse.domain.member.model.Member;
 import com.tastyhouse.domain.member.model.MemberDeliveryAddress;
 import com.tastyhouse.domain.member.vo.MemberId;
 import com.tastyhouse.domain.region.model.AdminDong;
@@ -25,14 +26,19 @@ import com.tastyhouse.domain.region.vo.AdminDongId;
 import com.tastyhouse.domain.shared.geo.GeoBoundingBox;
 import com.tastyhouse.application.member.port.out.write.MemberDeliveryAddressLoadPort;
 import com.tastyhouse.application.member.port.out.write.MemberDeliveryAddressSavePort;
+import com.tastyhouse.application.member.port.out.write.MemberLoadPort;
 import com.tastyhouse.application.region.port.out.write.AdminDongLoadPort;
 import com.tastyhouse.application.region.port.out.write.AdminDongSavePort;
 import com.tastyhouse.application.region.port.out.write.AdminDongSyncResult;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shared.exception.WebErrorCode;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class MemberDeliveryAddressServiceTest {
 
@@ -42,6 +48,7 @@ class MemberDeliveryAddressServiceTest {
     private static final BigDecimal LONGITUDE = new BigDecimal("127.039876");
     private static final String ROAD_ADDRESS = "서울특별시 강남구 테헤란로 123";
     private static final Long GANGNAM_ADMIN_DONG_ID = 1168064000L;
+    private static final String LOCK_MEMBER = "lockMember";
 
     @Nested
     @DisplayName("등록(create)")
@@ -55,6 +62,7 @@ class MemberDeliveryAddressServiceTest {
                 addressPersistence.save(newAddress(MEMBER_ID, false));
             }
             MemberDeliveryAddressService service = new MemberDeliveryAddressService(
+                lockingMemberLoadPort(),
                 addressPersistence,
                 addressPersistence, new FakeAdminDongPersistence()
             );
@@ -73,6 +81,7 @@ class MemberDeliveryAddressServiceTest {
                 addressPersistence.save(newAddress(MEMBER_ID, false));
             }
             MemberDeliveryAddressService service = new MemberDeliveryAddressService(
+                lockingMemberLoadPort(),
                 addressPersistence,
                 addressPersistence, new FakeAdminDongPersistence()
             );
@@ -91,6 +100,7 @@ class MemberDeliveryAddressServiceTest {
                 addressPersistence.save(newAddress(OTHER_MEMBER_ID, false));
             }
             MemberDeliveryAddressService service = new MemberDeliveryAddressService(
+                lockingMemberLoadPort(),
                 addressPersistence,
                 addressPersistence, new FakeAdminDongPersistence()
             );
@@ -104,6 +114,7 @@ class MemberDeliveryAddressServiceTest {
             FakeMemberDeliveryAddressPersistence addressPersistence = new FakeMemberDeliveryAddressPersistence();
             MemberDeliveryAddress previousDefault = addressPersistence.save(newAddress(MEMBER_ID, true));
             MemberDeliveryAddressService service = new MemberDeliveryAddressService(
+                lockingMemberLoadPort(),
                 addressPersistence,
                 addressPersistence, new FakeAdminDongPersistence()
             );
@@ -115,12 +126,31 @@ class MemberDeliveryAddressServiceTest {
         }
 
         @Test
+        @DisplayName("기본 배송지가 이미 2건이어도 기본으로 등록하면 1건만 남는다")
+        void create_unmarksAllPreviousDefaults() {
+            FakeMemberDeliveryAddressPersistence addressPersistence = new FakeMemberDeliveryAddressPersistence();
+            addressPersistence.save(newAddress(MEMBER_ID, true));
+            addressPersistence.save(newAddress(MEMBER_ID, true));
+            MemberDeliveryAddressService service = new MemberDeliveryAddressService(
+                lockingMemberLoadPort(),
+                addressPersistence,
+                addressPersistence, new FakeAdminDongPersistence()
+            );
+
+            Long createdId = create(service, true);
+
+            assertThat(defaultAddressCount(addressPersistence)).isEqualTo(1);
+            assertThat(addressPersistence.findById(createdId).orElseThrow().isDefaultAddress()).isTrue();
+        }
+
+        @Test
         @DisplayName("행정동 매칭에 성공하면 adminDongId를 채운다")
         void create_fillsAdminDongIdOnMatch() {
             FakeMemberDeliveryAddressPersistence addressPersistence = new FakeMemberDeliveryAddressPersistence();
             FakeAdminDongPersistence adminDongPersistence = new FakeAdminDongPersistence();
             adminDongPersistence.registerInGangnam("테헤란로");
             MemberDeliveryAddressService service = new MemberDeliveryAddressService(
+                lockingMemberLoadPort(),
                 addressPersistence,
                 addressPersistence, adminDongPersistence
             );
@@ -138,6 +168,7 @@ class MemberDeliveryAddressServiceTest {
             FakeAdminDongPersistence adminDongPersistence = new FakeAdminDongPersistence();
             adminDongPersistence.registerInGangnam("역삼1동");
             MemberDeliveryAddressService service = new MemberDeliveryAddressService(
+                lockingMemberLoadPort(),
                 addressPersistence,
                 addressPersistence, adminDongPersistence
             );
@@ -155,6 +186,7 @@ class MemberDeliveryAddressServiceTest {
         void create_allowsNullAdminDongIdOnMatchFailure() {
             FakeMemberDeliveryAddressPersistence addressPersistence = new FakeMemberDeliveryAddressPersistence();
             MemberDeliveryAddressService service = new MemberDeliveryAddressService(
+                lockingMemberLoadPort(),
                 addressPersistence,
                 addressPersistence, new FakeAdminDongPersistence()
             );
@@ -175,6 +207,7 @@ class MemberDeliveryAddressServiceTest {
             FakeMemberDeliveryAddressPersistence addressPersistence = new FakeMemberDeliveryAddressPersistence();
             MemberDeliveryAddress othersAddress = addressPersistence.save(newAddress(OTHER_MEMBER_ID, false));
             MemberDeliveryAddressService service = new MemberDeliveryAddressService(
+                lockingMemberLoadPort(),
                 addressPersistence,
                 addressPersistence, new FakeAdminDongPersistence()
             );
@@ -192,6 +225,7 @@ class MemberDeliveryAddressServiceTest {
         void update_rejectsMissingAddress() {
             FakeMemberDeliveryAddressPersistence fakeMemberDeliveryAddressPersistence = new FakeMemberDeliveryAddressPersistence();
             MemberDeliveryAddressService service = new MemberDeliveryAddressService(
+                lockingMemberLoadPort(),
                 fakeMemberDeliveryAddressPersistence,
                 fakeMemberDeliveryAddressPersistence, new FakeAdminDongPersistence()
             );
@@ -207,6 +241,7 @@ class MemberDeliveryAddressServiceTest {
             FakeMemberDeliveryAddressPersistence addressPersistence = new FakeMemberDeliveryAddressPersistence();
             MemberDeliveryAddress address = addressPersistence.save(newAddress(MEMBER_ID, false));
             MemberDeliveryAddressService service = new MemberDeliveryAddressService(
+                lockingMemberLoadPort(),
                 addressPersistence,
                 addressPersistence, new FakeAdminDongPersistence()
             );
@@ -233,6 +268,7 @@ class MemberDeliveryAddressServiceTest {
             FakeMemberDeliveryAddressPersistence addressPersistence = new FakeMemberDeliveryAddressPersistence();
             MemberDeliveryAddress othersAddress = addressPersistence.save(newAddress(OTHER_MEMBER_ID, false));
             MemberDeliveryAddressService service = new MemberDeliveryAddressService(
+                lockingMemberLoadPort(),
                 addressPersistence,
                 addressPersistence, new FakeAdminDongPersistence()
             );
@@ -250,6 +286,7 @@ class MemberDeliveryAddressServiceTest {
             FakeMemberDeliveryAddressPersistence addressPersistence = new FakeMemberDeliveryAddressPersistence();
             MemberDeliveryAddress address = addressPersistence.save(newAddress(MEMBER_ID, false));
             MemberDeliveryAddressService service = new MemberDeliveryAddressService(
+                lockingMemberLoadPort(),
                 addressPersistence,
                 addressPersistence, new FakeAdminDongPersistence()
             );
@@ -271,6 +308,7 @@ class MemberDeliveryAddressServiceTest {
             MemberDeliveryAddress previousDefault = addressPersistence.save(newAddress(MEMBER_ID, true));
             MemberDeliveryAddress target = addressPersistence.save(newAddress(MEMBER_ID, false));
             MemberDeliveryAddressService service = new MemberDeliveryAddressService(
+                lockingMemberLoadPort(),
                 addressPersistence,
                 addressPersistence, new FakeAdminDongPersistence()
             );
@@ -283,11 +321,31 @@ class MemberDeliveryAddressServiceTest {
         }
 
         @Test
+        @DisplayName("기본 배송지가 이미 2건이어도 새 기본을 지정하면 1건만 남는다")
+        void changeDefault_unmarksAllPreviousDefaults() {
+            FakeMemberDeliveryAddressPersistence addressPersistence = new FakeMemberDeliveryAddressPersistence();
+            addressPersistence.save(newAddress(MEMBER_ID, true));
+            addressPersistence.save(newAddress(MEMBER_ID, true));
+            MemberDeliveryAddress target = addressPersistence.save(newAddress(MEMBER_ID, false));
+            MemberDeliveryAddressService service = new MemberDeliveryAddressService(
+                lockingMemberLoadPort(),
+                addressPersistence,
+                addressPersistence, new FakeAdminDongPersistence()
+            );
+
+            service.changeDefault(MEMBER_ID, target.getId());
+
+            assertThat(defaultAddressCount(addressPersistence)).isEqualTo(1);
+            assertThat(addressPersistence.findById(target.getId()).orElseThrow().isDefaultAddress()).isTrue();
+        }
+
+        @Test
         @DisplayName("기존 기본이 없어도 새 기본을 지정할 수 있다")
         void changeDefault_worksWithoutExistingDefault() {
             FakeMemberDeliveryAddressPersistence addressPersistence = new FakeMemberDeliveryAddressPersistence();
             MemberDeliveryAddress target = addressPersistence.save(newAddress(MEMBER_ID, false));
             MemberDeliveryAddressService service = new MemberDeliveryAddressService(
+                lockingMemberLoadPort(),
                 addressPersistence,
                 addressPersistence, new FakeAdminDongPersistence()
             );
@@ -303,6 +361,7 @@ class MemberDeliveryAddressServiceTest {
             FakeMemberDeliveryAddressPersistence addressPersistence = new FakeMemberDeliveryAddressPersistence();
             MemberDeliveryAddress othersAddress = addressPersistence.save(newAddress(OTHER_MEMBER_ID, false));
             MemberDeliveryAddressService service = new MemberDeliveryAddressService(
+                lockingMemberLoadPort(),
                 addressPersistence,
                 addressPersistence, new FakeAdminDongPersistence()
             );
@@ -312,6 +371,118 @@ class MemberDeliveryAddressServiceTest {
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(WebErrorCode.MEMBER_DELIVERY_ADDRESS_ACCESS_DENIED);
         }
+    }
+
+    @Nested
+    @DisplayName("회원 잠금")
+    class MemberLock {
+
+        @Test
+        @DisplayName("등록은 배송지를 읽기 전에 회원을 먼저 잠근다")
+        void create_locksMemberFirst() {
+            FakeMemberDeliveryAddressPersistence addressPersistence = new FakeMemberDeliveryAddressPersistence();
+            addressPersistence.save(newAddress(MEMBER_ID, true));
+            addressPersistence.calls.clear();
+            MemberDeliveryAddressService service = new MemberDeliveryAddressService(
+                lockingMemberLoadPort(addressPersistence.calls),
+                addressPersistence,
+                addressPersistence, new FakeAdminDongPersistence()
+            );
+
+            create(service, true);
+
+            assertThat(addressPersistence.calls).first().isEqualTo(LOCK_MEMBER);
+            assertThat(addressPersistence.calls).containsOnlyOnce(LOCK_MEMBER).hasSizeGreaterThan(1);
+        }
+
+        @Test
+        @DisplayName("수정은 배송지를 읽기 전에 회원을 먼저 잠근다")
+        void update_locksMemberFirst() {
+            FakeMemberDeliveryAddressPersistence addressPersistence = new FakeMemberDeliveryAddressPersistence();
+            MemberDeliveryAddress address = addressPersistence.save(newAddress(MEMBER_ID, false));
+            addressPersistence.calls.clear();
+            MemberDeliveryAddressService service = new MemberDeliveryAddressService(
+                lockingMemberLoadPort(addressPersistence.calls),
+                addressPersistence,
+                addressPersistence, new FakeAdminDongPersistence()
+            );
+
+            service.update(MEMBER_ID, address.getId(), "회사", ROAD_ADDRESS, null, null, LATITUDE, LONGITUDE);
+
+            assertThat(addressPersistence.calls).first().isEqualTo(LOCK_MEMBER);
+            assertThat(addressPersistence.calls).containsOnlyOnce(LOCK_MEMBER).hasSizeGreaterThan(1);
+        }
+
+        @Test
+        @DisplayName("삭제는 배송지를 읽기 전에 회원을 먼저 잠근다")
+        void delete_locksMemberFirst() {
+            FakeMemberDeliveryAddressPersistence addressPersistence = new FakeMemberDeliveryAddressPersistence();
+            MemberDeliveryAddress address = addressPersistence.save(newAddress(MEMBER_ID, false));
+            addressPersistence.calls.clear();
+            MemberDeliveryAddressService service = new MemberDeliveryAddressService(
+                lockingMemberLoadPort(addressPersistence.calls),
+                addressPersistence,
+                addressPersistence, new FakeAdminDongPersistence()
+            );
+
+            service.delete(MEMBER_ID, address.getId());
+
+            assertThat(addressPersistence.calls).first().isEqualTo(LOCK_MEMBER);
+            assertThat(addressPersistence.calls).containsOnlyOnce(LOCK_MEMBER).hasSizeGreaterThan(1);
+        }
+
+        @Test
+        @DisplayName("기본 배송지 변경은 배송지를 읽기 전에 회원을 먼저 잠근다")
+        void changeDefault_locksMemberFirst() {
+            FakeMemberDeliveryAddressPersistence addressPersistence = new FakeMemberDeliveryAddressPersistence();
+            addressPersistence.save(newAddress(MEMBER_ID, true));
+            MemberDeliveryAddress target = addressPersistence.save(newAddress(MEMBER_ID, false));
+            addressPersistence.calls.clear();
+            MemberDeliveryAddressService service = new MemberDeliveryAddressService(
+                lockingMemberLoadPort(addressPersistence.calls),
+                addressPersistence,
+                addressPersistence, new FakeAdminDongPersistence()
+            );
+
+            service.changeDefault(MEMBER_ID, target.getId());
+
+            assertThat(addressPersistence.calls).first().isEqualTo(LOCK_MEMBER);
+            assertThat(addressPersistence.calls).containsOnlyOnce(LOCK_MEMBER).hasSizeGreaterThan(1);
+        }
+
+        @Test
+        @DisplayName("회원이 없으면 배송지를 읽지 않고 404다")
+        void rejectsMissingMemberBeforeReadingAddresses() {
+            FakeMemberDeliveryAddressPersistence addressPersistence = new FakeMemberDeliveryAddressPersistence();
+            MemberDeliveryAddress address = addressPersistence.save(newAddress(MEMBER_ID, false));
+            addressPersistence.calls.clear();
+            MemberLoadPort memberLoadPort = mock(MemberLoadPort.class);
+            when(memberLoadPort.findByIdForUpdate(any())).thenReturn(Optional.empty());
+            MemberDeliveryAddressService service = new MemberDeliveryAddressService(
+                memberLoadPort,
+                addressPersistence,
+                addressPersistence, new FakeAdminDongPersistence()
+            );
+
+            assertThatThrownBy(() -> service.changeDefault(MEMBER_ID, address.getId()))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ApplicationErrorCode.MEMBER_NOT_FOUND);
+            assertThat(addressPersistence.calls).isEmpty();
+        }
+    }
+
+    private static MemberLoadPort lockingMemberLoadPort() {
+        return lockingMemberLoadPort(new ArrayList<>());
+    }
+
+    private static MemberLoadPort lockingMemberLoadPort(List<String> calls) {
+        MemberLoadPort memberLoadPort = mock(MemberLoadPort.class);
+        when(memberLoadPort.findByIdForUpdate(any())).thenAnswer(invocation -> {
+            calls.add(LOCK_MEMBER);
+            return Optional.of(mock(Member.class));
+        });
+        return memberLoadPort;
     }
 
     private static Long create(MemberDeliveryAddressService service, boolean isDefault) {
@@ -332,10 +503,12 @@ class MemberDeliveryAddressServiceTest {
 
         private final Map<Long, MemberDeliveryAddress> store = new LinkedHashMap<>();
         private final AtomicLong sequence = new AtomicLong();
+        private final List<String> calls = new ArrayList<>();
         private int saveCount;
 
         @Override
         public Optional<MemberDeliveryAddress> findById(Long addressId) {
+            calls.add("findById");
             return Optional.ofNullable(store.get(addressId));
         }
 
@@ -351,16 +524,19 @@ class MemberDeliveryAddressServiceTest {
 
         @Override
         public long countByMemberId(MemberId memberId) {
+            calls.add("countByMemberId");
             return findByMemberId(memberId).size();
         }
 
         @Override
-        public Optional<MemberDeliveryAddress> findDefaultByMemberId(MemberId memberId) {
-            return findByMemberId(memberId).stream().filter(MemberDeliveryAddress::isDefaultAddress).findFirst();
+        public List<MemberDeliveryAddress> findAllDefaultsByMemberId(MemberId memberId) {
+            calls.add("findAllDefaultsByMemberId");
+            return findByMemberId(memberId).stream().filter(MemberDeliveryAddress::isDefaultAddress).toList();
         }
 
         @Override
         public MemberDeliveryAddress save(MemberDeliveryAddress memberDeliveryAddress) {
+            calls.add("save");
             saveCount++;
             if (memberDeliveryAddress.getId() != null) {
                 store.put(memberDeliveryAddress.getId(), memberDeliveryAddress);
@@ -388,6 +564,7 @@ class MemberDeliveryAddressServiceTest {
 
         @Override
         public void deleteById(Long addressId) {
+            calls.add("deleteById");
             store.remove(addressId);
         }
     }

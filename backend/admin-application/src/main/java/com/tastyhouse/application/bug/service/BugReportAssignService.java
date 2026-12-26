@@ -28,15 +28,15 @@ class BugReportAssignService implements BugReportAssignUseCase {
     @Override
     public void assign(BugReportAssignCommand command) {
         BugReportId bugReportId = BugReportId.of(command.bugReportId());
-        BugReport bugReport = findBugReportOrThrow(bugReportId);
+        BugReport bugReport = findBugReportForUpdateOrThrow(bugReportId);
 
         AdminId adminId = AdminId.of(command.assigneeAdminId());
         bugReport.assignTo(adminId);
         bugReportSavePort.save(bugReport);
     }
 
-    private BugReport findBugReportOrThrow(BugReportId bugReportId) {
-        return bugReportLoadPort.findById(bugReportId)
+    private BugReport findBugReportForUpdateOrThrow(BugReportId bugReportId) {
+        return bugReportLoadPort.findByIdForUpdate(bugReportId)
             .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.BUG_REPORT_NOT_FOUND));
     }
 }

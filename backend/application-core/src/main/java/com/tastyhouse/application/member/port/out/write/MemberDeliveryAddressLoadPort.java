@@ -1,5 +1,6 @@
 package com.tastyhouse.application.member.port.out.write;
 
+import java.util.List;
 import java.util.Optional;
 
 import com.tastyhouse.domain.member.model.MemberDeliveryAddress;
@@ -11,5 +12,5 @@ public interface MemberDeliveryAddressLoadPort {
 
     long countByMemberId(MemberId memberId);
 
-    Optional<MemberDeliveryAddress> findDefaultByMemberId(MemberId memberId);
+    List<MemberDeliveryAddress> findAllDefaultsByMemberId(MemberId memberId);
 }

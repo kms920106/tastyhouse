@@ -4,9 +4,11 @@ import java.util.List;
 import java.util.Optional;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.shop.model.ShopPhoneNumber;
+import com.tastyhouse.domain.shop.vo.ShopId;
 import com.tastyhouse.application.shop.port.out.write.ShopPhoneNumberLoadPort;
 import com.tastyhouse.application.shop.port.out.write.ShopPhoneNumberSavePort;
 
@@ -48,8 +50,26 @@ class ShopPhoneNumberPersistenceAdapter implements ShopPhoneNumberLoadPort, Shop
     }
 
     @Override
-    public Optional<ShopPhoneNumber> findById(Long id) {
-        return shopPhoneNumberJpaRepository.findById(id).map(ShopPhoneNumberMapper::toDomain);
+    public Optional<ShopId> findShopIdById(Long id) {
+        Long shopId = queryFactory
+            .select(shopPhoneNumberJpaEntity.shopId)
+            .from(shopPhoneNumberJpaEntity)
+            .where(shopPhoneNumberJpaEntity.id.eq(id))
+            .fetchOne();
+        return Optional.ofNullable(shopId).map(ShopId::of);
+    }
+
+    @Override
+    public List<ShopPhoneNumber> findAllByShopIdForUpdate(ShopId shopId) {
+        return queryFactory
+            .selectFrom(shopPhoneNumberJpaEntity)
+            .where(shopPhoneNumberJpaEntity.shopId.eq(shopId.value()))
+            .orderBy(shopPhoneNumberJpaEntity.id.asc())
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .fetch()
+            .stream()
+            .map(ShopPhoneNumberMapper::toDomain)
+            .toList();
     }
 
     @Override
