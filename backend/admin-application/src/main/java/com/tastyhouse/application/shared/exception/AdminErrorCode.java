@@ -33,8 +33,6 @@ public enum AdminErrorCode implements ApplicationErrorCodeSpec {
     FAQ_CATEGORY_NOT_FOUND(404, "FAQ_CATEGORY_NOT_FOUND", "FAQ 카테고리를 찾을 수 없습니다."),
     FAQ_CATEGORY_HAS_ITEMS(400, "FAQ_CATEGORY_HAS_ITEMS", "소속된 FAQ가 있어 카테고리를 삭제할 수 없습니다."),
 
-    BUG_REPORT_NOT_FOUND(404, "BUG_REPORT_NOT_FOUND", "버그 제보를 찾을 수 없습니다."),
-
     BANNER_NOT_FOUND(404, "BANNER_NOT_FOUND", "배너를 찾을 수 없습니다."),
 
     RANK_PERIOD_NOT_FOUND(404, "RANK_PERIOD_NOT_FOUND", "랭킹 기간을 찾을 수 없습니다."),

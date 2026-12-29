@@ -200,7 +200,7 @@ domain → 의존 없음 (production 의존 0개)
 ```
 - **`domain`은 프레임워크를 모른다**: 다른 모듈에 의존하지 않으며, Spring(Web/tx/orm)·JPA·QueryDSL 전부 의존이 없다. HTTP 상태는 에러코드 enum의 `httpStatusCode`(int — `DomainErrorCode` 등)로, 낙관적 락 충돌은 프레임워크-프리 `OptimisticLockConflictException`(`application/shared/port/out/`)으로 표현한다(스프링 예외 번역은 `infrastructure:jpa`의 `PersistenceAdapter` 담당). 이벤트 발행·도메인 서비스 빈 등록은 `application-core`가 한다. 저장은 `application/<ctx>/port/out/write/XxxLoadPort`·`XxxSavePort` ← persistence `XxxPersistenceAdapter`(낙관적 락 번역은 `ReservationSlotPersistenceAdapter`)로 흐른다.
 - **읽기 계약은 전부 `application-core`가 소유한다**: 패키지 `com.tastyhouse.application.<ctx>.port.out`의 읽기 계약을 코어 한 모듈이 갖는다. 소비 앱 수로 소유 모듈을 가르지 않는다([결정 0015](application-core/AGENTS.md#decision-0015)).
-  - **프레임워크-프리는 ArchUnit이 강제한다**: `application-core`는 spring 의존을 받아 컴파일 게이트가 없으므로, `LayerRulesTest#readContractsShouldBeFrameworkFree`가 계약 전체를 검사한다. 단 write 포트 `port.out.write`(도메인 타입 `XxxLoadPort`·`XxxSavePort`)는 이 대상에서 빠지고 `#writePortsShouldOnlyDependOnDomainAndPortOut`(`java..`·`com.tastyhouse.domain..`·`application..port.out..`만 허용)이 따로 검사한다. 같은 모듈 안의 FQCN 중복은 컴파일 에러라 별도 가드가 필요 없다.
+  - **프레임워크-프리는 ArchUnit이 강제한다**: `application-core`는 spring 의존을 받아 컴파일 게이트가 없으므로, `LayerRulesTest#readContractsShouldBeFrameworkFree`가 계약 전체를 검사한다. 단 write 포트 `port.out.write`(도메인 타입 `XxxLoadPort`·`XxxSavePort`)는 이 대상에서 빠지고 `#writePortsShouldOnlyDependOnDomainAndPortOut`(`java..`·`com.tastyhouse.domain..`·`application..port.out..`와 필수 조회의 404 번역용 `ResourceNotFoundException`·`ApplicationErrorCode` 2개 클래스만 허용)이 따로 검사한다. 같은 모듈 안의 FQCN 중복은 컴파일 에러라 별도 가드가 필요 없다.
 - **application 계층이 읽기 계약을 보는 경로**: 조회 유스케이스 서비스는 infra DAO 구현체가 아니라 `com.tastyhouse.application..port.out`의 `{Ctx}QueryPort` 인터페이스를 주입한다. 계약이 전부 코어에 있으므로 이를 위한 추가 의존 선언은 없다. api 모듈은 `com.tastyhouse.infrastructure..`를 **전혀 import하지 않는다** — 각 모듈 `LayerRulesTest`가 이를 강제한다. `infrastructure:jpa`(앱은 조립 모듈 `infrastructure:persistence`를 거쳐 전이로 받는다)는 각 앱 부트스트랩의 중첩 `ModuleScanConfig`가 `com.tastyhouse.infrastructure`를 문자열로 스캔하는 대상이라 실행 모듈의 **런타임** 의존 그래프에는 있지만, `runtimeOnly`라 **컴파일 클래스패스에도, 소스 코드 레벨의 import 대상에도 없다.**
 - **`Projections.constructor` 투영**: Result record가 QueryDSL을 모르는 `application-core`에 있어 `@QueryProjection`을 달 수 없다. `infrastructure:jpa`의 QueryAdapter는 `Projections.constructor(XxxResult.class, ...)`로 리플렉션 기반 조립을 한다 — Result record가 `public`이 아니거나 생성자 시그니처가 select 절과 불일치하면 컴파일은 통과하고 **호출 시점에 500**이 나므로, 새 쿼리는 반드시 한 번 호출해 확인한다. 이 리플렉션 대상 일치는 `infrastructure:jpa`의 `ProjectionConstructorMatchingTest`가 소스 스캔으로 검증한다.
 - `querydsl-jpa`는 `infrastructure:jpa`에서 `implementation`으로 강등되어 소비 모듈 클래스패스로 전이되지 않는다. 전 프로젝트에서 QueryDSL을 컴파일하는 모듈은 `infrastructure:jpa` 하나뿐이다.
@@ -2610,3 +2610,57 @@ backend 고유 컨벤션의 상세판은 전부 `backend/CLAUDE.md` 한 파일�
 - "X를 Y로 병합"과 "Y를 Z로 병합"이 겹치면, 뒤 요청이 방금 Y로 옮겨진 상품 연결을 보지 못해 X의 상품이 숨은 Y에 남을 수 있다. 상품 연결(`ProductOptionGroupLink`)을 일반 조회로 읽기 때문이다.
 - 마지막 전화번호를 지워도 `SHOP.phone_number`에 지운 번호가 남는다. 동시 요청과 무관하게 항상 생기며 `docs/domain/shop.md`의 "남은 번호가 없으면 대표번호도 사라진다"와 어긋난다. 고칠지는 정하지 않았다.
 - 이유 분류 가드는 다른 클래스가 먼저 읽는 래퍼, `save`·`saveImmediately`가 아닌 이름의 저장, 이유를 잘못 고른 분류를 보지 못한다. `LAST_WRITE_WINS`가 습관적인 통과 수단이 되지 않게 이유별 조건과 항목별 근거를 `backend/application-core/AGENTS.md`에 둔다.
+
+<a id="decision-0118"></a>
+
+### 0118. 필수 조회의 404 번역은 `*LoadPort`의 default 메서드 `load…`가 소유한다
+
+- 상태: 채택
+- 결정 커밋: 미정
+- 대체한 결정: —
+
+#### 맥락
+
+서비스는 포트로 `Optional`을 조회하고 없으면 404를 던지는 두 줄을 저마다 private 헬퍼로 감쌌다. 포트 조회 뒤 `orElseThrow`로 번역하는 호출처가 256곳(`*LoadPort` 197 · `*QueryPort` 59)이고, 헬퍼 이름은 `load…ForUpdate`·`find…ForUpdateOrThrow`·`find…OrThrow`로 갈라졌다. 15곳은 같은 "없음"을 `ResourceNotFoundException`이 아니라 상위 타입 `ApplicationException`으로 던졌다. 번역을 둘 자리가 정해지지 않은 것이 원인이고 이름 불일치는 그 증상이다.
+
+이름 불일치는 가드 오판으로 이어진다. `ContendedStateLockRulesTest`는 다른 클래스의 메서드를 이름 끝의 `ForUpdate`로만 판정한다. `find…ForUpdateOrThrow`를 공용 클래스로 옮기면 잠갔는데도 빌드가 실패하고, 반대로 이름이 `ForUpdate`로 끝나는 헬퍼의 본문을 일반 조회로 바꾸면 통과한다.
+
+#### 이전 규칙
+
+정해진 위치가 없었다. 서비스별 private 헬퍼가 번역했다.
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| 404 번역 위치 | 서비스마다 private 헬퍼 | 포트의 `default T load{Y}` 한 곳. 짝 `find{Y}`에 위임하고 `ResourceNotFoundException`을 던진다 |
+| 이름 | 파일마다 다름 | `find`를 `load`로 바꾼 것. `ForUpdate`는 맨 끝 |
+| 서비스의 호출 | `find…` + `orElseThrow` | 반드시 있어야 하면 `load…`. 없음을 다르게 처리할 때만 `find…` |
+| 에러코드 소유 | 앱 하나만 쓰면 앱 카탈로그 | `load…`가 던지면 `ApplicationErrorCode` |
+| 쓰기 포트의 의존 | domain·`port.out`만 | `ResourceNotFoundException`·`ApplicationErrorCode` 2개 추가 |
+
+판정 기준(전체·부분 이관, 제외, 대상 아님)과 가드 목록은 `backend/docs/conventions/ports-cqrs.md`의 [필수 조회 규칙](docs/conventions/ports-cqrs.md#필수-조회-규칙-loadport의-default-load가-404-번역을-소유한다)이 소유한다. 기존 호출처 173곳(포트 메서드 82개)은 컨텍스트별로 나눠 옮기며, 아직 옮기지 않은 헬퍼는 `LookupHelperNamingRulesTest`의 봉인 목록에 있다.
+
+#### 근거
+
+| 기준 | 현행 유지 | A. 이름 가드만 | B. 애그리거트별 Reader 빈 | **포트 default `load…` (채택)** | D. 어댑터가 예외를 던짐 | E. 헬퍼 금지 + 인라인 |
+|---|---|---|---|---|---|---|
+| 정합성 | 낮음 | 이름만 맞고 번역 중복은 그대로 | 높음 | 높음 — 번역이 포트 메서드당 1곳 | 높음 | 번역 중복은 그대로 |
+| 장애 시 동작 | 헬퍼를 옮기는 순간 잠금 가드 오판 | 번역 불일치를 막지 못함 | 이름만 믿는 구간이 늘어남 | 위임과 404를 빌드가 검사 | 앱 전용 코드를 jpa 모듈이 볼 수 없어 컴파일 불가 | 번역 불일치를 막지 못함 |
+| 구현 비용 | 0 | 낮음 | 높음 | 중간 | 높음 | 낮음 |
+| 테스트 가능성 | 서비스마다 단언 | 이름만 | Reader마다 테스트 | 계약 테스트 1개가 전부 단언 | 어댑터 통합 테스트 | 서비스마다 단언 |
+| 되돌리기 | — | 쉬움 | 어려움 | 중간(기계적) | 어려움 | 쉬움 |
+
+- 현행 유지 기각: 이름과 번역이 계속 갈라지고, 이름에 기대는 잠금 가드의 오판 위험이 남는다.
+- A·E 기각: 이름만 정리하고 번역 중복 256곳과 예외 타입 혼용은 그대로다.
+- B 기각: 클래스가 포트 수만큼 늘고 서비스 테스트의 mock 대상이 모두 바뀐다. 잠금 가드가 이름만 믿는 "다른 클래스의 헬퍼"도 늘어난다.
+- D 기각: "어댑터는 기술 예외만 포트 예외로 번역한다"(영속 포트 기술 중립 규칙)와 어긋나고, MyBatis 구현까지 번역을 복제해야 한다.
+- 쓰기 포트의 의존을 패키지가 아니라 클래스 2개로 연 이유: 패키지로 열면 `ApplicationException`을 던지는 다른 default가 가드에 걸리지 않는다.
+
+#### 결과·감수한 손실
+
+- 응답은 바뀌지 않는다. 에러코드의 이름·상태·메시지를 그대로 옮긴다(`ErrorCatalogSnapshotTest`).
+- 앱 전용 코드 28개가 이관이 끝나면 core로 옮겨 간다. 다른 앱의 사용을 컴파일러가 아니라 `MovedErrorCodeOwnershipRulesTest`가 막는다. api 모듈과 `batch-module`의 참조, 다른 앱이 `load…`를 불러 간접으로 던지는 경우는 막지 못한다. 28개 모두 "그 애그리거트가 없음"이라는 중립적 의미라 감수한다.
+- 쓰기 포트가 예외 클래스 2개를 안다.
+- Mockito로 mock한 포트는 default 메서드도 `null`을 돌려준다. 호출처를 옮길 때 스텁과 `never()` 단언도 `load…`로 옮긴다.
+- 소유권 Reader·Validator처럼 다른 클래스에 있는 `…ForUpdate` 헬퍼의 본문은 여전히 이름만 믿는다.

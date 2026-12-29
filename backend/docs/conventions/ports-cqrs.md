@@ -29,10 +29,10 @@
 
   | 포트 | 허용 메서드 접두어 | 의미 |
   |---|---|---|
-  | `{Ctx}LoadPort` | `find`·`exists`·`count`·`filter` | 상태를 바꾸지 않는 조회 |
+  | `{Ctx}LoadPort` | `find`·`exists`·`count`·`filter`·`load` | 상태를 바꾸지 않는 조회. `load`는 짝 `find`에 위임하는 default 메서드만(아래 [필수 조회 규칙](#필수-조회-규칙-loadport의-default-load가-404-번역을-소유한다)) |
   | `{Ctx}SavePort` | `save`·`delete`·`sync`·`bulk`·`expire` | 상태를 바꾸는 모든 것 |
 
-  (실제로 쓰는 접두어만 허용한다 — `load`·`get`·`update` 같은 것을 미리 열어 두면 `getOrCreate…`처럼 상태를 바꾸는 메서드가 LoadPort에 들어와도 통과한다. 새 접두어가 필요해지면 그때 상수와 이 표를 함께 늘린다)
+  (실제로 쓰는 접두어만 허용한다 — `get`·`update` 같은 것을 미리 열어 두면 `getOrCreate…`처럼 상태를 바꾸는 메서드가 LoadPort에 들어와도 통과한다. 새 접두어가 필요해지면 그때 상수와 이 표를 함께 늘린다)
 
 - **`Save`는 삭제를 포함합니다(사용자 결정).** 이름이 Save여도 `delete`·`remove`는 `SavePort`에 둡니다 — "저장소 상태를 바꾸는 쪽"이라는 뜻이지 insert/update만이라는 뜻이 아닙니다. `DeletePort`를 따로 만들지 않습니다. 새 메서드가 위 두 접두어 목록에 없으면 가드가 실패하므로, 접두어를 맞춰 짓거나 의도적으로 목록을 넓힙니다(`LOAD_PREFIXES`·`SAVE_PREFIXES`).
 - **LoadPort 조회 이름에는 숨은 필터를 드러냅니다.** 메서드 이름만 보고 필터 여부를 알 수 있어야 합니다. 같은 `findById`가 어떤 포트에서는 PK 조회이고 어떤 포트에서는 `deleted = false` 조회이면, 호출부가 이름만 보고 잘못 고를 수 있기 때문입니다.
@@ -85,6 +85,44 @@
   - `application-core`의 `LayerRulesTest#loadPortsShouldOnlyQuery`: `*LoadPort`의 메서드는 `LOAD_PREFIXES` 접두어만
   - `application-core`의 `LayerRulesTest#savePortsShouldOnlyMutate`: `*SavePort`의 메서드는 `SAVE_PREFIXES` 접두어만
   - 컨트롤러 가드 `controllersShouldNotDependOnPersistencePorts`(api 3모듈, 규칙 이름 유지)는 `port.out.write` 패키지의 `LoadPort`·`SavePort`를 막는다. 패키지 기반 규칙(`queryServicesShouldNotDependOnWritePorts` 등)도 함께 있다.
+
+## 필수 조회 규칙 (`*LoadPort`의 default `load…`가 404 번역을 소유한다)
+
+**반드시 있어야 하는 조회의 "없으면 404" 번역은 서비스가 아니라 `*LoadPort`의 default 메서드 `load…`가 소유합니다.** 번역을 서비스마다 private 헬퍼로 만들면 같은 일을 하는 헬퍼의 이름과 에러코드·예외 타입이 파일마다 갈라집니다. 이름이 갈라지는 것은 취향 문제가 아닙니다 — `ContendedStateLockRulesTest`가 이름 끝의 `ForUpdate`로 잠금을 인식하기 때문입니다.
+
+```java
+Optional<BugReport> findByIdForUpdate(BugReportId bugReportId);
+
+default BugReport loadByIdForUpdate(BugReportId bugReportId) {
+    return findByIdForUpdate(bugReportId)
+        .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.BUG_REPORT_NOT_FOUND));
+}
+```
+
+1. **`find{Y}`가 `Optional<T>`를 돌려주고 아래 판정 기준을 만족하면, 같은 포트에 같은 파라미터의 `default T load{Y}`를 둡니다.** 본문은 `find{Y}(...).orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.{T}_NOT_FOUND))` 한 문장뿐입니다. 어댑터는 이 메서드를 구현하지 않습니다.
+2. **이름은 `find`를 `load`로 바꾼 것입니다.** `ForUpdate`는 맨 끝에 남습니다(`findByIdForUpdate` → `loadByIdForUpdate`).
+3. **서비스는 반드시 있어야 하는 조회에 `load…`를 부릅니다.** `find…`는 없음을 업무적으로 다르게 처리할 때(없으면 새로 만들기, 유스케이스 고유 코드, 인증·인가 판정)만 씁니다. 예: `backend/application-core/src/main/java/com/tastyhouse/application/shop/service/ShopOrderNoticeService.java`의 `hide`·`unhide`는 `loadByShopIdForUpdate`를, 없으면 만드는 `upsert`는 `findByShopIdForUpdate`를 부릅니다.
+4. **서비스에 "포트 조회를 감싸 404를 던지는" private 헬퍼를 두지 않습니다.** 소유권 검사처럼 다른 로직이 있는 헬퍼는 `load…`로 이름 짓고, 잠그면 맨 끝에 `ForUpdate`를 둡니다.
+
+**판정 기준 — 어떤 포트 메서드에 `load…`를 만드는가.** 그 메서드를 부르고 `orElseThrow`로 번역하는 모든 호출처를 모아 판정합니다.
+
+| 판정 | 조건 | 처리 |
+|---|---|---|
+| 전체 이관 | 모든 호출처가 같은 코드로 번역하고, 그 코드가 ① 상태 404 ② 이름이 `*_NOT_FOUND` ③ 다른 유스케이스의 접두가 아니며(`ProductLoadPort` 호출처의 `ORDER_PRODUCT_NOT_FOUND`는 "주문 대상 상품"이라 해당) ④ 조회 키가 로그인 식별자(username)가 아니다 | `load{Y}`를 만들고 모든 호출처를 교체 |
+| 부분 이관 | 호출처마다 코드가 다르지만 그중 ①~④를 만족하는 애그리거트 고유 코드가 있다 | 그 코드로 `load{Y}`를 만들고 그 코드를 쓰는 호출처만 교체. 유스케이스 고유 코드를 쓰는 호출처는 `find…`를 유지 |
+| 제외 | ①~④를 모두 만족하는 코드가 없다(인증 실패·인가 거부·불일치·미승인, 로그인 식별자 조회) | `load…`를 만들지 않는다. 아이디 조회를 404로 만들면 계정 존재 여부가 드러난다 |
+| 대상 아님 | `*QueryPort` 조회, Spring Security의 `UsernameNotFoundException`, 포트가 아닌 `Optional` | 손대지 않는다 |
+
+- **`*QueryPort`에는 `load…`를 두지 않습니다.** `ResourceNotFoundException`이 받는 `ApplicationErrorCodeSpec`은 domain의 `ErrorCodeSpec`을 상속하므로, 읽기 계약에 두면 조회 DAO가 domain을 알게 됩니다(`LayerRulesTest#readContractsShouldBeFrameworkFree`). 조회 서비스는 호출처에서 `orElseThrow`를 씁니다.
+- **`load…`가 던지는 코드는 앱 하나만 쓰더라도 `ApplicationErrorCode`가 소유합니다** → [예외·에러코드 소유 규칙](errors.md#예외에러코드-소유-규칙-errorcodespec-공통-계약--businessexception-단일-계층)
+- **서비스 테스트에서 포트를 Mockito로 mock하면 default 메서드도 가로채져 `null`을 돌려줍니다.** 스텁과 `never()` 단언을 서비스가 실제로 부르는 `load…`에 겁니다. `find…`에 남은 `never()` 단언은 무엇을 해도 통과합니다.
+- **가드** (모두 `application-core` 테스트. 상세는 `backend/application-core/AGENTS.md`의 "봉인·가드 목록"):
+  - `LoadPortRequiredLookupRulesTest`: `load…`는 짝 `find…`에 위임하고 `ResourceNotFoundException`을 던지는 default 메서드다. `*LoadPort`의 default 메서드는 `load…`뿐이다
+  - `LookupHelperNamingRulesTest`: `ForUpdate`는 이름의 맨 끝, 도메인 객체를 바로 돌려주는 비공개 `find…` 헬퍼 금지. 아직 옮기지 않은 헬퍼는 봉인 목록에 있고 새로 추가하지 않는다
+  - `MovedErrorCodeOwnershipRulesTest`: 앱 카탈로그에서 core로 옮긴 코드는 포트 default와 원래 앱 모듈만 쓴다
+  - `LayerRulesTest#writePortsShouldOnlyDependOnDomainAndPortOut`: 쓰기 포트가 아는 예외는 `ResourceNotFoundException`·`ApplicationErrorCode` 2개뿐이다
+  - 계약 테스트 `LoadPortRequiredLookupContractTest`: `load…`마다 번역 코드를 표 한 줄로 고정한다. 새 `load…`를 만들면 한 줄을 추가한다
+- 결정 근거와 기각한 안은 [결정 0118](../../AGENTS.md#decision-0118)에 있습니다.
 
 ## 영속 포트 기술 중립 규칙 (포트는 JPA·MyBatis 어느 쪽으로도 구현될 수 있어야 한다)
 

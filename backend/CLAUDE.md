@@ -36,6 +36,7 @@
 - **`JpaRepository`에 메서드를 선언하지 않습니다.** 조건 있는 조회는 QueryDSL 어댑터가 소유합니다 → [JpaRepository 메서드 선언 금지 규칙](docs/conventions/persistence.md#jparepository-메서드-선언-금지-규칙-조건-있는-조회는-querydsl-어댑터가-소유)
 - **엔티티의 enum 컬럼은 `String` 필드 + `@Column(columnDefinition = "VARCHAR(n)")`** 입니다 → [enum ↔ DB 컬럼 매핑 규칙](docs/conventions/persistence.md#enum--db-컬럼-매핑-규칙-엔티티-enum-컬럼은-string-필드--columncolumndefinition--varcharn)
 - **읽고 판정한 뒤 덮어쓰는 값(잔액·사용 여부·상태)과 그 행을 저장하는 경로는 `find…ForUpdate` 잠금 조회로 읽습니다**(`ContendedStateLockRulesTest`가 강제. 잠금 조회 없이 읽고 저장하는 애그리거트는 이유를 분류해야 빌드가 통과) → [경합 값 쓰기 규칙](docs/conventions/persistence.md#경합-값-쓰기-규칙-읽고-판정한-뒤-쓰는-값은-잠금조건부-updateversion-중-하나를-거친다)
+- **쓰기 경로에서 반드시 있어야 하는 조회는 `*LoadPort`의 `load…`를 부릅니다.** 서비스에 404를 던지는 조회 헬퍼를 두지 않습니다(`*QueryPort`에는 `load…`를 두지 않습니다) → [필수 조회 규칙](docs/conventions/ports-cqrs.md#필수-조회-규칙-loadport의-default-load가-404-번역을-소유한다)
 - **등록(POST) API는 생성된 `Long` id만 반환**합니다 → [등록(POST) API 응답 본문 규칙](docs/conventions/api-layer.md#등록post-api-응답-본문-규칙-생성된-long-id만-반환)
 
 ## 절 색인
@@ -59,6 +60,7 @@
 ### [ports-cqrs.md](docs/conventions/ports-cqrs.md) — 포트·CQRS·유스케이스
 
 - [아웃바운드 포트·어댑터 네이밍 규칙 (`LoadPort`·`SavePort` ↔ `PersistenceAdapter`, `QueryPort` ↔ `QueryAdapter`)](docs/conventions/ports-cqrs.md#아웃바운드-포트어댑터-네이밍-규칙-loadportsaveport--persistenceadapter-queryport--queryadapter)
+- [필수 조회 규칙 (`*LoadPort`의 default `load…`가 404 번역을 소유한다)](docs/conventions/ports-cqrs.md#필수-조회-규칙-loadport의-default-load가-404-번역을-소유한다)
 - [영속 포트 기술 중립 규칙 (포트는 JPA·MyBatis 어느 쪽으로도 구현될 수 있어야 한다)](docs/conventions/ports-cqrs.md#영속-포트-기술-중립-규칙-포트는-jpamybatis-어느-쪽으로도-구현될-수-있어야-한다)
 - [소셜 로그인 SPI 규칙 (`application`의 `auth.port.out`)](docs/conventions/ports-cqrs.md#소셜-로그인-spi-규칙-application의-authportout)
 - [query DAO·QueryPort·Result DTO·SearchCondition 소유 규칙 (읽기 계약은 전부 `application-core`가 소유, 구현은 `infrastructure:jpa`)](docs/conventions/ports-cqrs.md#query-daoqueryportresult-dtosearchcondition-소유-규칙-읽기-계약은-전부-application-core가-소유-구현은-infrastructurejpa)

@@ -12,8 +12,6 @@ import com.tastyhouse.application.bug.port.in.BugReportManagementStatusChangeUse
 import com.tastyhouse.application.bug.port.in.BugReportStatusChangeCommand;
 import com.tastyhouse.application.bug.port.out.write.BugReportLoadPort;
 import com.tastyhouse.application.bug.port.out.write.BugReportSavePort;
-import com.tastyhouse.application.shared.exception.AdminErrorCode;
-import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -32,7 +30,7 @@ class BugReportManagementStatusChangeService implements BugReportManagementStatu
         String answer = command.answer();
         BugReportId bugReportId = BugReportId.of(command.bugReportId());
         BugReportStatus bugReportStatus = BugReportStatus.from(command.status());
-        BugReport bugReport = findBugReportForUpdateOrThrow(bugReportId);
+        BugReport bugReport = bugReportLoadPort.loadByIdForUpdate(bugReportId);
 
         switch (bugReportStatus) {
             case IN_PROGRESS -> bugReport.startProgress();
@@ -43,10 +41,5 @@ class BugReportManagementStatusChangeService implements BugReportManagementStatu
         }
 
         bugReportSavePort.save(bugReport);
-    }
-
-    private BugReport findBugReportForUpdateOrThrow(BugReportId bugReportId) {
-        return bugReportLoadPort.findByIdForUpdate(bugReportId)
-            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.BUG_REPORT_NOT_FOUND));
     }
 }

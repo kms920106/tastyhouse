@@ -1,0 +1,96 @@
+package com.tastyhouse.application.shared.port.out;
+
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
+
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import com.tastyhouse.application.bug.port.out.write.BugReportLoadPort;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
+import com.tastyhouse.application.shop.port.out.write.ShopOrderNoticeLoadPort;
+
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
+
+class LoadPortRequiredLookupContractTest {
+
+    private static final List<Row> ROWS = List.of(
+        new Row(BugReportLoadPort.class, "loadByIdForUpdate", ApplicationErrorCode.BUG_REPORT_NOT_FOUND),
+        new Row(ShopOrderNoticeLoadPort.class, "loadByShopIdForUpdate", ApplicationErrorCode.SHOP_ORDER_NOTICE_NOT_FOUND)
+    );
+
+    @Test
+    void rowsShouldCoverEveryLoadMethod() {
+        List<String> loadMethods = new ClassFileImporter()
+            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            .importPackages("com.tastyhouse.application")
+            .stream()
+            .filter(JavaClass::isInterface)
+            .filter(resideInAPackage("com.tastyhouse.application..port.out.write.."))
+            .filter(port -> port.getSimpleName().endsWith("LoadPort"))
+            .flatMap(port -> port.getMethods().stream())
+            .filter(method -> method.getName().startsWith("load"))
+            .map(method -> method.getOwner().getSimpleName() + "#" + method.getName())
+            .toList();
+
+        assertThat(ROWS.stream().map(Row::toString).toList())
+            .as("LoadPort의 load…마다 번역 코드를 ROWS에 한 줄씩 적는다")
+            .containsExactlyInAnyOrderElementsOf(loadMethods);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("rows")
+    void loadShouldThrowNotFoundWhenFindIsEmpty(Row row) {
+        Method load = Arrays.stream(row.port().getMethods())
+            .filter(method -> method.getName().equals(row.loadMethod()))
+            .findFirst()
+            .orElseThrow();
+        Object port = Proxy.newProxyInstance(row.port().getClassLoader(), new Class<?>[]{row.port()}, emptyFinder());
+
+        Throwable thrown = catchThrowable(() -> load.invoke(port, new Object[load.getParameterCount()]));
+
+        assertThat(thrown).isInstanceOf(InvocationTargetException.class);
+        assertThat(thrown.getCause())
+            .isInstanceOfSatisfying(
+                ResourceNotFoundException.class,
+                exception -> assertThat(exception.getErrorCode()).isEqualTo(row.code())
+            );
+    }
+
+    private static Stream<Row> rows() {
+        return ROWS.stream();
+    }
+
+    private static InvocationHandler emptyFinder() {
+        return (proxy, method, args) -> {
+            if (method.isDefault()) {
+                return InvocationHandler.invokeDefault(proxy, method, args);
+            }
+            if (method.getReturnType().equals(Optional.class)) {
+                return Optional.empty();
+            }
+            throw new UnsupportedOperationException(method.toString());
+        };
+    }
+
+    private record Row(Class<?> port, String loadMethod, ApplicationErrorCode code) {
+
+        @Override
+        public String toString() {
+            return port.getSimpleName() + "#" + loadMethod;
+        }
+    }
+}

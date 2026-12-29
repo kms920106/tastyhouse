@@ -23,10 +23,13 @@ import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.ComponentScans;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.architecture.ModuleOrigin;
 import com.tastyhouse.architecture.UseCaseServices;
 
 import static com.tngtech.archunit.base.DescribedPredicate.not;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.belongToAnyOf;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
@@ -86,7 +89,7 @@ class LayerRulesTest {
         "com.tastyhouse.application.shop.service.ShopRequestIndexRecorder"
     );
 
-    private static final List<String> LOAD_PREFIXES = List.of("find", "exists", "count", "filter");
+    private static final List<String> LOAD_PREFIXES = List.of("find", "exists", "count", "filter", "load");
 
     private static final List<String> SAVE_PREFIXES = List.of("save", "delete", "sync", "bulk", "expire");
 
@@ -420,13 +423,18 @@ class LayerRulesTest {
     void writePortsShouldOnlyDependOnDomainAndPortOut() {
         ArchRule rule = classes()
             .that().resideInAPackage("com.tastyhouse.application..port.out.write..")
-            .should().onlyDependOnClassesThat()
-            .resideInAnyPackage(
-                "java..",
-                "com.tastyhouse.domain..",
-                "com.tastyhouse.application..port.out.."
+            .should().onlyDependOnClassesThat(
+                resideInAnyPackage(
+                    "java..",
+                    "com.tastyhouse.domain..",
+                    "com.tastyhouse.application..port.out.."
+                ).or(belongToAnyOf(
+                    ResourceNotFoundException.class,
+                    ApplicationErrorCode.class
+                ))
             )
-            .because("write 포트는 도메인 모델을 주고받는 리포지토리 계약이다 — persistence가 도메인 타입으로 직접 구현한다");
+            .because("write 포트는 도메인 모델을 주고받는 리포지토리 계약이다 — persistence가 도메인 타입으로 직접 구현한다. "
+                + "필수 조회의 404 번역(default load…)만 예외 클래스 2개를 쓴다(backend/docs/conventions/ports-cqrs.md의 필수 조회 규칙)");
 
         rule.check(classes);
     }

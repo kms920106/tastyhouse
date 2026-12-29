@@ -6,7 +6,6 @@ import com.tastyhouse.domain.shop.model.ShopOrderNotice;
 import com.tastyhouse.domain.shop.vo.ShopId;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
-import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.out.write.ShopOrderNoticeLoadPort;
 import com.tastyhouse.application.shop.port.out.write.ShopOrderNoticeSavePort;
 
@@ -35,13 +34,13 @@ class ShopOrderNoticeService {
     }
 
     public void hide(ShopId shopId, String reason) {
-        ShopOrderNotice notice = loadByShopIdForUpdate(shopId);
+        ShopOrderNotice notice = shopOrderNoticeLoadPort.loadByShopIdForUpdate(shopId);
         notice.hide(reason);
         shopOrderNoticeSavePort.save(notice);
     }
 
     public void unhide(ShopId shopId) {
-        ShopOrderNotice notice = loadByShopIdForUpdate(shopId);
+        ShopOrderNotice notice = shopOrderNoticeLoadPort.loadByShopIdForUpdate(shopId);
         notice.unhide();
         shopOrderNoticeSavePort.save(notice);
     }
@@ -56,10 +55,5 @@ class ShopOrderNoticeService {
             throw new ApplicationException(ApplicationErrorCode.SHOP_ORDER_NOTICE_CONTENT_TOO_LONG);
         }
         return trimmed;
-    }
-
-    private ShopOrderNotice loadByShopIdForUpdate(ShopId shopId) {
-        return shopOrderNoticeLoadPort.findByShopIdForUpdate(shopId)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_ORDER_NOTICE_NOT_FOUND));
     }
 }

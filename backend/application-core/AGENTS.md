@@ -169,7 +169,7 @@ Service → XxxLoadPort·XxxSavePort(도메인 타입) ← persistence XxxPersis
 ### write 어댑터 작성 규칙
 
 - **`XxxLoadPort`(조회)·`XxxSavePort`(변경)는 `<ctx>/port/out/write/`에 둔다**(분리 전에는 `XxxPersistencePort` 하나, 2026-10-09 Load/Save 분리). 시그니처는 도메인 타입(`Optional<Notice> findById(NoticeId)`)이고, 구현은 persistence `<ctx>/persistence/XxxPersistenceAdapter`가 두 포트를 함께 구현한다(`@Repository`, 4앱 부트스트랩 `ModuleScanConfig`의 `com.tastyhouse.infrastructure` 스캔으로 4앱 전부에 뜬다)이다. 이 모듈에는 구현을 두지 않는다.
-- **write 포트는 `java..`·`com.tastyhouse.domain..`·`com.tastyhouse.application..port.out..`만 의존한다** — `LayerRulesTest#writePortsShouldOnlyDependOnDomainAndPortOut`. 서비스·UseCase·설정을 참조하면 persistence가 그 타입까지 봐야 해 `shouldNotDependOnApiModules`에 걸린다.
+- **write 포트는 `java..`·`com.tastyhouse.domain..`·`com.tastyhouse.application..port.out..`와 필수 조회의 404 번역용 `ResourceNotFoundException`·`ApplicationErrorCode` 2개 클래스에만 의존한다** — `LayerRulesTest#writePortsShouldOnlyDependOnDomainAndPortOut`. 서비스·UseCase·설정을 참조하면 persistence가 그 타입까지 봐야 해 `shouldNotDependOnApiModules`에 걸린다.
 - **변환은 persistence `XxxMapper`가 한다** — `toDomain(entity)`(`reconstitute` 호출)·`toEntity(domain)`·`applyChanges(entity, domain)`. enum은 `valueOf`/`name()`, ID·단일값 VO는 `Xxx.of(...)`/`.value()`, 복합 VO는 persistence 소유 `*Embeddable` 또는 평탄 컬럼으로 바꾼다. nullable enum·VO·FK는 `x == null ? null : ...` 삼항 가드를 **모든 FK에 예외 없이** 둔다(`backend/docs/conventions/domain-model.md` "ID VO 경계 규칙").
 - **도메인 정책을 원시값으로 푸는 일은 PersistenceAdapter가 한다** — 빈 컬렉션 조기 반환, `LinkedHashSet` 수집, 도메인 정책 상수 호출(예: `backend/infrastructure/jpa/src/main/java/com/tastyhouse/infrastructure/jpa/reservation/persistence/ReservationPersistenceAdapter.java`가 `ReservationStatus.blockingStatuses()`를 `name()` 목록으로 풀어 쿼리에 넘긴다). 인터페이스 여럿을 함께 구현할 수 있다(`ShopDeliveryTipPersistenceAdapter`가 배달팁 Load·Save 포트와 `ShopDeliveryTipRegionLoadPort`를 구현).
 - **write 어댑터 빈 등록 설정은 없다** — persistence `@Repository` 스캔으로 4앱 전부에 뜬다. 그래서 web 전용인 `MailVerificationPersistencePort`·`SmsVerificationPersistencePort` 구현(분리 후 Load·Save 포트)도 전 앱에 뜨고, admin·ceo·batch에는 주입처가 없다.
@@ -190,7 +190,7 @@ Service → XxxLoadPort·XxxSavePort(도메인 타입) ← persistence XxxPersis
 |---|---|
 | persistence `LayerRulesTest#queryShouldNotDependOnDomain` | `..query..` + 봉인 조회 어댑터 3개(`SEALED_PERSISTENCE_TO_QUERY`)는 domain을 모른다 — persistence 모듈 자체는 domain을 의존하므로 빌드 그래프가 막아 주지 않는다(`../infrastructure/jpa/AGENTS.md`) |
 | `LayerRulesTest#readContractsShouldBeFrameworkFree` | 읽기 계약(`port.out`에서 `..port.out.write..` 제외)은 `java..`·`port.out..`만 의존 |
-| `LayerRulesTest#writePortsShouldOnlyDependOnDomainAndPortOut` | `port.out.write`는 `java..`·`com.tastyhouse.domain..`·`application..port.out..`만 |
+| `LayerRulesTest#writePortsShouldOnlyDependOnDomainAndPortOut` | `port.out.write`는 `java..`·`com.tastyhouse.domain..`·`application..port.out..`와 필수 조회의 404 번역용 `ResourceNotFoundException`·`ApplicationErrorCode` 2개 클래스만 |
 | `LayerRulesTest#queryServicesShouldNotDependOnWritePorts` | 조회 유스케이스 서비스는 `..port.out.write..`를 주입하지 않는다 |
 | `RuleAnchorTest#writePortsExist` | `port.out.write`의 `*LoadPort`·`*SavePort` ≥ 192 — 위 규칙이 대상을 잃지 않게 한다 |
 | persistence `<ctx>/persistence/XxxMapperTest` | 위 두 방향 매퍼 검증 |
@@ -411,6 +411,9 @@ batch는 CQRS 분리를 쓰지 않는다 — `*CommandService`/`*QueryService`�
 | `OutboundPortNamingRulesTest` | `port.out`의 interface는 이름이 `Port`로 끝난다(앱 모듈 포트 포함) |
 | `ExecutorCallerTransactionRulesTest` | `*InNewTx` 메서드를 호출하는 메서드는 그 메서드에도 소속 클래스에도 `@Transactional`이 없어야 한다 + anchor(호출 클래스 ≥4) — 아래 "봉인·가드 목록" |
 | `ContendedStateLockRulesTest` | 경합 애그리거트(로드 포트에 `*ForUpdate`가 있는 33개)를 저장하는 메서드는 같은 클래스 안에서 그 애그리거트의 `*ForUpdate`로 읽어야 하고 잠그지 않는 조회로 같은 애그리거트를 읽으면 안 된다 + 등록 목록 일치·봉인 낡음 검사·anchor(저장 메서드 ≥131) + 잠금 조회가 없는 애그리거트를 읽고 저장하면 이유를 분류해야 한다(분류 낡음 검사·anchor ≥62·검사에서 빠지는 저장 포트 등록 목록) — 아래 "봉인·가드 목록" |
+| `LoadPortRequiredLookupRulesTest` | `*LoadPort`의 `load…`는 같은 파라미터의 짝 `find…`(`Optional`)를 부르고 `ResourceNotFoundException`을 던지는 default 메서드다 · `*LoadPort`의 default는 `load…`뿐이다 + anchor(1건 이상) — 아래 "봉인·가드 목록" |
+| `LookupHelperNamingRulesTest` | 메서드 이름의 `ForUpdate`는 맨 끝 · 도메인 객체를 바로 돌려주는 비공개 `find…` 헬퍼 금지 + 봉인 목록 2개와 낡음 검사 — 아래 "봉인·가드 목록" |
+| `MovedErrorCodeOwnershipRulesTest` | 앱 카탈로그에서 `ApplicationErrorCode`로 옮긴 코드는 쓰기 포트의 default와 원래 앱 모듈만 쓴다 + 표의 코드가 실제로 쓰이는지 — 아래 "봉인·가드 목록" |
 | `AsyncRulesTest` | `@Async` 메서드가 있으면 `@EnableAsync`가 코어 `shared/config`에 있어야 한다 |
 | `ResultWitherComponentOrderTest` | `port/out` Result wither의 컴포넌트 순서 — 아래 "봉인·가드 목록" |
 | `SplitPackageUniquenessTest` | 5모듈 사이 FQCN 중복 금지 |
@@ -565,7 +568,42 @@ reference 구현: `PaymentEventListenerTest`(협력자 mock + 조건 분기 3종
   - 잠금 조회가 없는 애그리거트를 저장하는 방식의 옳고 그름 — 아래 "잠금 조회가 없는 애그리거트는 이유를 분류한다"가 분류를 요구할 뿐이다
   - `save`·`saveImmediately`가 아닌 쓰기(`bulkUpdateGrade`, `savePgAttemptToken` 등)
   - 잠금과 저장의 순서, 잠근 행과 저장한 행이 같은지
-  - 이름이 `ForUpdate`인 조회가 실제로 잠그는지 — 영속 어댑터 구현은 `backend/infrastructure/jpa/AGENTS.md`의 `forUpdateLoadsShouldAcquirePessimisticLock`이 맡는다. 그러나 **application 서비스의 `*ForUpdate` 헬퍼**(`OrderTransitionService#loadForUpdate`·`#loadOwnedByForUpdate` 등)는 이 가드가 소유 클래스와 상관없이 잠금으로 인정하고, 가드 B는 어댑터만 보므로 어느 가드도 본문을 검증하지 않는다. 이런 헬퍼의 본문은 반드시 로드 포트의 `*ForUpdate`를 부르게 두고, 이름이 `ForUpdate`인 헬퍼에서 일반 조회로 바꾸지 않는다
+  - 이름이 `ForUpdate`인 조회가 실제로 잠그는지 — 영속 어댑터 구현은 `backend/infrastructure/jpa/AGENTS.md`의 `forUpdateLoadsShouldAcquirePessimisticLock`이 맡는다. 그러나 **application 서비스의 `*ForUpdate` 헬퍼**(`OrderTransitionService#loadForUpdate`·`#loadOwnedByForUpdate` 등)는 이 가드가 소유 클래스와 상관없이 잠금으로 인정하고, 가드 B는 어댑터만 보므로 어느 가드도 본문을 검증하지 않는다. 이런 헬퍼의 본문은 반드시 로드 포트의 `*ForUpdate`를 부르게 두고, 이름이 `ForUpdate`인 헬퍼에서 일반 조회로 바꾸지 않는다. 포트의 default `load…ForUpdate`는 다르다 — `LoadPortRequiredLookupRulesTest`가 본문(짝 `find…ForUpdate` 호출)을 검증한다
+
+### 필수 조회의 404 번역은 포트의 default `load…`가 소유한다 — `LoadPortRequiredLookupRulesTest` · `LoadPortRequiredLookupContractTest`
+
+**대상**: `backend/application-core/src/test/java/com/tastyhouse/application/architecture/LoadPortRequiredLookupRulesTest.java` → `loadMethodsShouldBeDefaultDelegatesOfFind` · `defaultMethodsShouldBeNamedLoad` · `loadMethodsExist`
+**대상**: `backend/application-core/src/test/java/com/tastyhouse/application/shared/port/out/LoadPortRequiredLookupContractTest.java` → `rowsShouldCoverEveryLoadMethod` · `loadShouldThrowNotFoundWhenFindIsEmpty`, 표 `ROWS`
+
+원문 취지: 규칙 본문은 `backend/docs/conventions/ports-cqrs.md`의 [필수 조회 규칙](../docs/conventions/ports-cqrs.md#필수-조회-규칙-loadport의-default-load가-404-번역을-소유한다)이다.
+
+- **막는 것**: `load…ForUpdate`라는 이름의 default가 실제로는 잠그지 않는 조회를 부르는데 `ContendedStateLockRulesTest`가 이름만 믿고 통과시키는 일. `load…`가 404가 아닌 예외나 `null`을 돌려 500이 되는 일.
+- **판정 5가지**: ① default 메서드다 ② 같은 포트에 `load`를 `find`로 바꾼 이름과 같은 파라미터의 메서드가 있다 ③ 그 메서드가 `Optional`을 돌려준다 ④ 본문이 부르는 같은 포트의 메서드가 그것 하나뿐이다(잠금 조회를 부르고 결과는 일반 조회로 돌려주는 본문을 막는다) ⑤ 본문이 `ResourceNotFoundException`을 만든다.
+- **`*LoadPort`의 default 메서드는 `load…`뿐이다**(`defaultMethodsShouldBeNamedLoad`). `findByIdOrThrow` 같은 이름의 default를 허용하면 위 판정과 계약 테스트를 모두 비켜 간다.
+- **람다 본문의 호출은 람다를 감싼 메서드에 잡힌다**(ArchUnit 1.2.1 실측). 그래서 ④·⑤는 `load…` 자신의 호출만 보고 합성 메서드를 따로 찾지 않는다. ArchUnit 버전을 올리면 아래 반증을 다시 한다.
+- **반증 probe로 확인했다**: `BugReportLoadPort#loadByIdForUpdate`가 짝이 아닌 다른 조회를 부르게 하면 ④가, `ShopOrderNoticeLoadPort#loadByShopIdForUpdate`가 `ApplicationException`을 던지게 하면 ⑤가 실패한다. 짝과 다른 조회를 함께 부르는 본문은 ④가, `load…`가 아닌 default는 `defaultMethodsShouldBeNamedLoad`가 실패시킨다.
+- **계약 테스트가 필요한 이유**: 서비스 테스트가 `load…`를 mock하면 어떤 에러코드가 나가는지 더는 단언하지 못한다. `ROWS`가 `load…`마다 번역 코드를 한 줄로 고정하고, 표에 없는 `load…`가 생기면 실패한다. Mockito가 아니라 `java.lang.reflect.Proxy`를 쓰는 이유는 Mockito mock이 default 본문까지 가로채기 때문이다.
+
+### 조회 헬퍼 이름은 `ForUpdate`로 끝나고 `find…`는 필수 조회에 쓰지 않는다 — `LookupHelperNamingRulesTest`
+
+**대상**: `backend/application-core/src/test/java/com/tastyhouse/application/architecture/LookupHelperNamingRulesTest.java` → `forUpdateShouldBeTheLastWord` · `findShouldNotReturnRequiredDomainObject` · `sealedEntriesShouldNotBeStale` · `checkedMethodsExist`, 봉인 목록 `FOR_UPDATE_NOT_LAST_SEALED` · `FIND_RETURNING_DOMAIN_SEALED`
+
+원문 취지: `ContendedStateLockRulesTest`는 이름 끝의 `ForUpdate`로 잠금을 인식한다. `find…ForUpdateOrThrow` 같은 헬퍼를 다른 클래스로 옮기면 잠갔는데도 빌드가 실패한다. `find…`가 `Optional`이 아니라 도메인 객체를 바로 돌려주면 "없을 수 있는 조회"와 "반드시 있어야 하는 조회"를 이름으로 구분할 수 없다.
+
+- **대상 범위**: 두 번째 규칙은 인터페이스가 아닌 클래스의 public이 아닌 메서드만 본다. `Result`를 돌려주는 조회 서비스의 공개 연산은 대상이 아니다.
+- **봉인 목록에 새 항목을 추가하지 않는다.** 규칙을 만들 때 있던 헬퍼만 담는다(`FOR_UPDATE_NOT_LAST_SEALED` 2개 · `FIND_RETURNING_DOMAIN_SEALED` 25개). 헬퍼를 포트의 `load…`로 옮기거나 `load…`로 이름을 바꾸면 항목을 지운다 — 남기면 `sealedEntriesShouldNotBeStale`이 실패한다. 배너·이벤트·FAQ·공지·제휴·약관·랭킹, 가게, 쿠폰·포인트 순서로 줄인다.
+- **키는 `JavaMethod#getFullName()`이다** — 다른 패키지의 같은 이름 클래스나 오버로드와 섞이지 않는다.
+
+### core로 옮긴 앱 에러코드는 포트 default와 원래 앱만 쓴다 — `MovedErrorCodeOwnershipRulesTest`
+
+**대상**: `backend/application-core/src/test/java/com/tastyhouse/application/architecture/MovedErrorCodeOwnershipRulesTest.java` → `movedCodesShouldOnlyBeUsedByPortDefaultsOrOriginApp` · `movedCodesShouldBeReferenced`, 표 `MOVED_APP_CODES`
+
+원문 취지: 포트의 `load…`가 던지는 코드는 `ApplicationErrorCode`에 있어야 해서, 앱 하나만 쓰던 코드도 core로 옮긴다. 옮기면 "다른 앱의 코드를 쓰면 컴파일 에러"가 사라지므로 같은 검사를 테스트로 한다.
+
+- **허용하는 곳**: `ApplicationErrorCode` 자신, `..port.out.write..`(포트 default), 원래 앱 모듈(`ModuleOrigin`으로 판정). 원래 앱을 허용하는 이유는 `BugReportManagementDetailQueryService`처럼 `*QueryPort` 조회 뒤에 같은 코드를 직접 던지는 조회 서비스가 있기 때문이다.
+- **앱 카탈로그에서 코드를 옮기면 `MOVED_APP_CODES`에 원래 앱과 함께 한 줄을 넣는다.** 넣지 않으면 검사 대상에서 빠진다.
+- **반증 probe로 확인했다**: web-application의 서비스가 `BUG_REPORT_NOT_FOUND`를 쓰게 하면 실패한다.
+- **보지 못하는 것**: api 모듈과 `batch-module`의 참조(검사 범위가 `com.tastyhouse.application..`다) · 다른 앱 서비스가 포트의 `load…`를 불러 간접으로 던지는 경우 · `values()`·`valueOf`·pattern switch 라벨처럼 필드 접근이 생기지 않는 사용.
 
 ### 잠금 조회가 없는 애그리거트는 이유를 분류한다 — `ContendedStateLockRulesTest`
 
@@ -627,7 +665,7 @@ reference 구현: `PaymentEventListenerTest`(협력자 mock + 조건 분기 3종
 
 원문 취지:
 - **`port.out.write`의 인터페이스는 `*LoadPort` 또는 `*SavePort`로 끝난다**(`writePortsShouldBeLoadOrSavePort`). 분리 전 `XxxPersistencePort`(106개)가 조회와 변경을 한 인터페이스에 섞어, 서비스가 쓰지 않는 메서드까지 의존하고 "이 서비스는 읽기만 한다"를 가드가 표현할 수 없었다. 옛 `PersistencePort` 이름을 되살리면 이 규칙이 실패한다.
-- **`*LoadPort`의 메서드는 `LOAD_PREFIXES`(`find`·`exists`·`count`·`filter`)로만 시작한다**(`loadPortsShouldOnlyQuery`). 상태를 바꾸는 메서드가 LoadPort에 들어오면 조회 서비스가 변경을 호출할 수 있게 된다.
+- **`*LoadPort`의 메서드는 `LOAD_PREFIXES`(`find`·`exists`·`count`·`filter`·`load`)로만 시작한다**(`loadPortsShouldOnlyQuery`). `load`는 조회이므로 허용하되, 짝 `find…`에 위임하는 default 메서드인지는 `LoadPortRequiredLookupRulesTest`가 따로 검사한다. 상태를 바꾸는 메서드가 LoadPort에 들어오면 조회 서비스가 변경을 호출할 수 있게 된다.
 - **`*SavePort`의 메서드는 `SAVE_PREFIXES`(`save`·`delete`·`sync`·`bulk`·`expire`)로만 시작한다**(`savePortsShouldOnlyMutate`). 두 목록 모두 지금 포트가 실제로 쓰는 접두어만 담는다 — 미리 넓혀 두면 `getOrCreate…` 같은 변경 메서드가 LoadPort에 들어와도 통과하므로, 새 접두어는 필요해질 때 추가한다. **이름이 Save여도 삭제를 포함한다**(사용자 결정) — `DeletePort`를 따로 만들지 않는다. 조회 메서드가 SavePort에 들어오면 분리가 무의미해진다.
 - **`writePortsExist` 하한을 낮추지 않는다**(192 = 읽기+쓰기 85쌍 170 + 쓰기만 18 + 읽기만 4). 규칙이 대상을 잃고 공허하게 통과하는 것을 막는 앵커이며, 접미어를 바꾸면 대상이 0이 된다.
 - 어댑터 이름은 불변이다 — `{Ctx}PersistenceAdapter implements {Ctx}LoadPort, {Ctx}SavePort`(어댑터 1 : 포트 N). 규칙·네이밍 표는 `backend/docs/conventions/ports-cqrs.md`의 "아웃바운드 포트·어댑터 네이밍 규칙" 절.

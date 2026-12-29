@@ -108,6 +108,8 @@ public enum ApplicationErrorCode implements ApplicationErrorCodeSpec {
 
     EVENT_NOT_FOUND(404, "EVENT_NOT_FOUND", "이벤트를 찾을 수 없습니다."),
 
+    BUG_REPORT_NOT_FOUND(404, "BUG_REPORT_NOT_FOUND", "버그 제보를 찾을 수 없습니다."),
+
     REFERRAL_NOT_FOUND(404, "REFERRAL_NOT_FOUND", "추천 이력을 찾을 수 없습니다.");
 
     private final int httpStatusCode;
