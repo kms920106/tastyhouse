@@ -412,7 +412,8 @@ batch는 CQRS 분리를 쓰지 않는다 — `*CommandService`/`*QueryService`�
 | `ExecutorCallerTransactionRulesTest` | `*InNewTx` 메서드를 호출하는 메서드는 그 메서드에도 소속 클래스에도 `@Transactional`이 없어야 한다 + anchor(호출 클래스 ≥4) — 아래 "봉인·가드 목록" |
 | `ContendedStateLockRulesTest` | 경합 애그리거트(로드 포트에 `*ForUpdate`가 있는 33개)를 저장하는 메서드는 같은 클래스 안에서 그 애그리거트의 `*ForUpdate`로 읽어야 하고 잠그지 않는 조회로 같은 애그리거트를 읽으면 안 된다 + 등록 목록 일치·봉인 낡음 검사·anchor(저장 메서드 ≥131) + 잠금 조회가 없는 애그리거트를 읽고 저장하면 이유를 분류해야 한다(분류 낡음 검사·anchor ≥62·검사에서 빠지는 저장 포트 등록 목록) — 아래 "봉인·가드 목록" |
 | `LoadPortRequiredLookupRulesTest` | `*LoadPort`의 `load…`는 같은 파라미터의 짝 `find…`(`Optional`)를 부르고 `ResourceNotFoundException`을 던지는 default 메서드다 · `*LoadPort`의 default는 `load…`뿐이다 + anchor(1건 이상) — 아래 "봉인·가드 목록" |
-| `LookupHelperNamingRulesTest` | 메서드 이름의 `ForUpdate`는 맨 끝 · 도메인 객체를 바로 돌려주는 비공개 `find…` 헬퍼 금지 + 봉인 목록 2개와 낡음 검사 — 아래 "봉인·가드 목록" |
+| `LookupHelperNamingRulesTest` | 메서드 이름의 `ForUpdate`는 맨 끝 · 도메인 객체를 바로 돌려주는 비공개 `find…` 헬퍼 금지(예외 목록 없음) — 아래 "봉인·가드 목록" |
+| `RequiredLookupTranslationConventionTest` | 5모듈 소스에서 `LoadPort`의 `find…(…).orElseThrow(…)`를 읽어 404 번역의 코드·예외 타입을 표 `TRANSLATIONS`·`USE_CASE_CODES`와 대조한다 + 쓰지 않는 행 검사·anchor(1건 이상) — 아래 "봉인·가드 목록" |
 | `MovedErrorCodeOwnershipRulesTest` | 앱 카탈로그에서 `ApplicationErrorCode`로 옮긴 코드는 쓰기 포트의 default와 원래 앱 모듈만 쓴다 + 표의 코드가 실제로 쓰이는지 — 아래 "봉인·가드 목록" |
 | `AsyncRulesTest` | `@Async` 메서드가 있으면 `@EnableAsync`가 코어 `shared/config`에 있어야 한다 |
 | `ResultWitherComponentOrderTest` | `port/out` Result wither의 컴포넌트 순서 — 아래 "봉인·가드 목록" |
@@ -575,7 +576,7 @@ reference 구현: `PaymentEventListenerTest`(협력자 mock + 조건 분기 3종
 **대상**: `backend/application-core/src/test/java/com/tastyhouse/application/architecture/LoadPortRequiredLookupRulesTest.java` → `loadMethodsShouldBeDefaultDelegatesOfFind` · `defaultMethodsShouldBeNamedLoad` · `loadMethodsExist`
 **대상**: `backend/application-core/src/test/java/com/tastyhouse/application/shared/port/out/LoadPortRequiredLookupContractTest.java` → `rowsShouldCoverEveryLoadMethod` · `loadShouldThrowNotFoundWhenFindIsEmpty`, 표 `ROWS`
 
-원문 취지: 규칙 본문은 `backend/docs/conventions/ports-cqrs.md`의 [필수 조회 규칙](../docs/conventions/ports-cqrs.md#필수-조회-규칙-loadport의-default-load가-404-번역을-소유한다)이다.
+원문 취지: 규칙 본문은 `backend/docs/conventions/ports-cqrs.md`의 [필수 조회 규칙](../docs/conventions/ports-cqrs.md#필수-조회-규칙-서비스가-포트-find의-빈-optional을-404로-번역한다)이다.
 
 - **막는 것**: `load…ForUpdate`라는 이름의 default가 실제로는 잠그지 않는 조회를 부르는데 `ContendedStateLockRulesTest`가 이름만 믿고 통과시키는 일. `load…`가 404가 아닌 예외나 `null`을 돌려 500이 되는 일.
 - **판정 5가지**: ① default 메서드다 ② 같은 포트에 `load`를 `find`로 바꾼 이름과 같은 파라미터의 메서드가 있다 ③ 그 메서드가 `Optional`을 돌려준다 ④ 본문이 부르는 같은 포트의 메서드가 그것 하나뿐이다(잠금 조회를 부르고 결과는 일반 조회로 돌려주는 본문을 막는다) ⑤ 본문이 `ResourceNotFoundException`을 만든다.
@@ -586,13 +587,18 @@ reference 구현: `PaymentEventListenerTest`(협력자 mock + 조건 분기 3종
 
 ### 조회 헬퍼 이름은 `ForUpdate`로 끝나고 `find…`는 필수 조회에 쓰지 않는다 — `LookupHelperNamingRulesTest`
 
-**대상**: `backend/application-core/src/test/java/com/tastyhouse/application/architecture/LookupHelperNamingRulesTest.java` → `forUpdateShouldBeTheLastWord` · `findShouldNotReturnRequiredDomainObject` · `sealedEntriesShouldNotBeStale` · `checkedMethodsExist`, 봉인 목록 `FOR_UPDATE_NOT_LAST_SEALED` · `FIND_RETURNING_DOMAIN_SEALED`
+**대상**: `backend/application-core/src/test/java/com/tastyhouse/application/architecture/LookupHelperNamingRulesTest.java` → `forUpdateShouldBeTheLastWord` · `findShouldNotReturnRequiredDomainObject` · `checkedMethodsExist`
 
 원문 취지: `ContendedStateLockRulesTest`는 이름 끝의 `ForUpdate`로 잠금을 인식한다. `find…ForUpdateOrThrow` 같은 헬퍼를 다른 클래스로 옮기면 잠갔는데도 빌드가 실패한다. `find…`가 `Optional`이 아니라 도메인 객체를 바로 돌려주면 "없을 수 있는 조회"와 "반드시 있어야 하는 조회"를 이름으로 구분할 수 없다.
 
 - **대상 범위**: 두 번째 규칙은 인터페이스가 아닌 클래스의 public이 아닌 메서드만 본다. `Result`를 돌려주는 조회 서비스의 공개 연산은 대상이 아니다.
-- **봉인 목록에 새 항목을 추가하지 않는다.** 규칙을 만들 때 있던 헬퍼만 담는다(`FOR_UPDATE_NOT_LAST_SEALED` 2개 · `FIND_RETURNING_DOMAIN_SEALED` 25개). 헬퍼를 포트의 `load…`로 옮기거나 `load…`로 이름을 바꾸면 항목을 지운다 — 남기면 `sealedEntriesShouldNotBeStale`이 실패한다. 배너·이벤트·FAQ·공지·제휴·약관·랭킹, 가게, 쿠폰·포인트 순서로 줄인다.
-- **키는 `JavaMethod#getFullName()`이다** — 다른 패키지의 같은 이름 클래스나 오버로드와 섞이지 않는다.
+- **예외 목록은 없다. 새로 만들지 않는다.** 걸린 헬퍼는 서비스 본문의 `find…` + `orElseThrow`로 풀거나, 소유권 검사처럼 다른 로직이 있으면 `load…`로 이름을 바꾼다.
+
+### 필수 조회 번역 표는 소스와 정확히 맞는다 — `RequiredLookupTranslationConventionTest`
+
+**대상**: `backend/application-core/src/test/java/com/tastyhouse/application/architecture/RequiredLookupTranslationConventionTest.java` → `notFoundTranslationsShouldMatchTable` · `aggregateNotFoundShouldUseResourceNotFoundException` · `tableEntriesShouldBeUsed` · `scanFindsTranslations`, 표 `TRANSLATIONS` · `USE_CASE_CODES`
+
+원문 취지: 실패를 없애려고 표의 코드를 소스에 맞춰 바꾸지 않는다. 먼저 같은 조회를 쓰는 다른 서비스와 코드가 왜 다른지 확인한다. 막는 것·표 운용법·보지 못하는 것은 아래 "코드 주석에서 이관된 설계 근거"의 [필수 조회의 404 번역은 서비스가 소유하고 가드가 일관성을 검사한다](#필수-조회의-404-번역은-서비스가-소유하고-가드가-일관성을-검사한다--requiredlookuptranslationconventiontest) 절에 있다.
 
 ### core로 옮긴 앱 에러코드는 포트 default와 원래 앱만 쓴다 — `MovedErrorCodeOwnershipRulesTest`
 
@@ -2112,6 +2118,22 @@ application 모듈의 어떤 클래스도 `@ComponentScan`(직접·메타)이나
 **대상**: `backend/application-core/src/main/java/com/tastyhouse/application/shared/event/SpringDomainEventPublisher.java`
 
 `DomainEventPublisher` 포트(03a로 domain에서 이동, 같은 패키지)를 Spring `ApplicationEventPublisher`에 위임한다. `@TransactionalEventListener`/`@EventListener` 기반 리스너가 그대로 수신한다. **03a 이전에는 persistence의 마커 없는 `@Component`였고**, 지금은 `@Component`를 떼고 `shared/config/SharedBeanConfig`(`@SharedApp`, 구 `SharedEventConfig`)가 `@Bean domainEventPublisher`로 등록한다 — 포트가 `port.out` 밖(`shared/event`)에 있어 persistence가 볼 수 없게 됐기 때문이다. 리스너도 같은 모듈의 `<ctx>/listener/`에 있다.
+
+### 필수 조회의 404 번역은 서비스가 소유하고 가드가 일관성을 검사한다 — `RequiredLookupTranslationConventionTest`
+
+**대상**: `backend/application-core/src/test/java/com/tastyhouse/application/architecture/RequiredLookupTranslationConventionTest.java` → `TRANSLATIONS` · `USE_CASE_CODES` · `translationsIn` · `endOfArguments`
+
+원문 취지: 404 번역을 서비스가 소유하면 같은 조회를 서비스마다 다른 코드나 예외 타입으로 번역할 수 있다. 그러면 같은 "없음"이 앱마다 다른 `code`로 나가 프론트의 코드 분기가 엇갈린다. 규칙 본문은 `backend/docs/conventions/ports-cqrs.md`의 [필수 조회 규칙](../docs/conventions/ports-cqrs.md#필수-조회-규칙-서비스가-포트-find의-빈-optional을-404로-번역한다)이다.
+
+- **왜 소스 스캔인가**: ArchUnit은 "어느 `find…` 호출에 어느 코드가 붙었는가"를 짝지을 수 없다. 바이트코드에서는 람다 본문의 상수 접근이 감싼 메서드 단위로만 보인다.
+- **포트는 필드 타입으로 찾는다**: `private final XxxLoadPort 이름;`을 읽어 이름을 타입으로 바꾼다. `requestLoadPort`처럼 필드 이름이 포트 이름과 다른 곳이 있어 이름으로 찾으면 빠진다. 코드는 예외 생성자의 첫 인자만 읽고 메시지 인자는 무시한다.
+- **표 운용법**:
+  - `TRANSLATIONS`: 그 포트 애그리거트의 `*_NOT_FOUND`. 키(`포트#메서드`)마다 코드 하나다.
+  - `USE_CASE_CODES`: 다른 유스케이스 의미의 코드("주문 대상 상품", "가게 요청"). `키=코드` 쌍이며 한 키에 여럿일 수 있다.
+  - 값은 소스에 적힌 `카탈로그.코드` 문자열 그대로다. 이 모듈은 앱 카탈로그 enum을 컴파일 시점에 쓰지 않는다.
+  - `ApplicationException`으로 던지는 인증 실패·인가 거부·미승인·로그인 식별자 조회는 넣지 않는다.
+- **반증 probe로 확인했다**: `CouponIssueService`의 `COUPON_NOT_FOUND`를 다른 코드로, 메시지 인자가 있는 `PointLedgerService`의 `POINT_NOT_FOUND`를 다른 코드로, 표에 없는 조회에 404 번역을 추가하면 `notFoundTranslationsShouldMatchTable`이 실패한다. `PaymentCancellationService`의 `PaymentLoadPort#findById` 번역을 `ApplicationException`으로 바꾸면 `aggregateNotFoundShouldUseResourceNotFoundException`이, 호출처 없는 행을 넣으면 `tableEntriesShouldBeUsed`가 실패한다.
+- **보지 못하는 것**: 변수에 담은 `Optional`의 `orElseThrow`, `isEmpty()` 분기, `filter`·`map`을 거친 `orElseThrow`, find 체인이 아닌 소유권 불일치 throw, `private final` 필드가 아닌 포트, 블록 람다·메서드 참조·static import한 코드, `*QueryPort` 조회. `ApplicationException`으로 던지면서 코드가 그 키의 `TRANSLATIONS` 값과 다른 번역(`USE_CASE_CODES`의 코드 포함)도 잡지 않는다 — 인증·인가 판정과 구분할 수 없기 때문이다.
 
 ## 결정 경위
 

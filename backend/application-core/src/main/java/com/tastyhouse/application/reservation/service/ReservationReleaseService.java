@@ -11,7 +11,7 @@ import com.tastyhouse.application.reservation.port.out.write.ReservationSavePort
 import com.tastyhouse.application.reservation.port.out.write.ReservationSlotLoadPort;
 import com.tastyhouse.application.reservation.port.out.write.ReservationSlotSavePort;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
-import com.tastyhouse.application.shared.exception.ApplicationException;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 class ReservationReleaseService {
@@ -44,7 +44,7 @@ class ReservationReleaseService {
     public void rejectByShop(ReservationId reservationId, ShopId shopId) {
         Reservation reservation = getReservation(reservationId);
         if (!reservation.belongsTo(shopId)) {
-            throw new ApplicationException(ApplicationErrorCode.RESERVATION_NOT_FOUND);
+            throw new ResourceNotFoundException(ApplicationErrorCode.RESERVATION_NOT_FOUND);
         }
         reservation.reject();
         reservationSavePort.save(reservation);
@@ -53,7 +53,7 @@ class ReservationReleaseService {
 
     private Reservation getReservation(ReservationId reservationId) {
         return reservationLoadPort.findByIdForUpdate(reservationId)
-            .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.RESERVATION_NOT_FOUND));
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.RESERVATION_NOT_FOUND));
     }
 
     private void releaseSlot(Reservation reservation) {

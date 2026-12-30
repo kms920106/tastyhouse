@@ -28,7 +28,8 @@ class CouponUpdateService implements CouponUpdateUseCase {
     @Override
     public void updateCoupon(CouponUpdateCommand command) {
         CouponId couponId = CouponId.of(command.couponId());
-        Coupon coupon = findCouponForUpdateOrThrow(couponId);
+        Coupon coupon = couponLoadPort.findActiveByIdForUpdate(couponId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.COUPON_NOT_FOUND));
 
         coupon.update(
             command.name(),
@@ -45,10 +46,5 @@ class CouponUpdateService implements CouponUpdateUseCase {
             command.visible()
         );
         couponSavePort.save(coupon);
-    }
-
-    private Coupon findCouponForUpdateOrThrow(CouponId couponId) {
-        return couponLoadPort.findActiveByIdForUpdate(couponId)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.COUPON_NOT_FOUND));
     }
 }

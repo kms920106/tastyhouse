@@ -21,18 +21,6 @@ class LookupHelperNamingRulesTest {
     private static final String FIND_PREFIX = "find";
     private static final String DOMAIN_PACKAGE = "com.tastyhouse.domain..";
 
-    private static final Set<String> FOR_UPDATE_NOT_LAST_SEALED = Set.of(
-        "com.tastyhouse.application.coupon.service.CouponDeleteService.findCouponForUpdateOrThrow(com.tastyhouse.domain.coupon.vo.CouponId)",
-        "com.tastyhouse.application.coupon.service.CouponUpdateService.findCouponForUpdateOrThrow(com.tastyhouse.domain.coupon.vo.CouponId)"
-    );
-
-    private static final Set<String> FIND_RETURNING_DOMAIN_SEALED = Set.of(
-        "com.tastyhouse.application.coupon.service.CouponDeleteService.findCouponForUpdateOrThrow(com.tastyhouse.domain.coupon.vo.CouponId)",
-        "com.tastyhouse.application.coupon.service.CouponIssueService.findCouponOrThrow(com.tastyhouse.domain.coupon.vo.CouponId)",
-        "com.tastyhouse.application.coupon.service.CouponUpdateService.findCouponForUpdateOrThrow(com.tastyhouse.domain.coupon.vo.CouponId)",
-        "com.tastyhouse.application.point.service.PointLedgerService.findPointOrThrow(com.tastyhouse.domain.member.vo.MemberId)"
-    );
-
     private final JavaClasses classes = new ClassFileImporter()
         .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
         .importPackages("com.tastyhouse.application");
@@ -40,7 +28,6 @@ class LookupHelperNamingRulesTest {
     @Test
     void forUpdateShouldBeTheLastWord() {
         Set<String> violations = namesOf(LookupHelperNamingRulesTest::hasForUpdateBeforeLast);
-        violations.removeAll(FOR_UPDATE_NOT_LAST_SEALED);
 
         assertThat(violations)
             .as("잠금 조회의 이름은 ForUpdate로 끝난다 — ContendedStateLockRulesTest가 이름 끝의 ForUpdate로 잠금을 인식한다"
@@ -51,23 +38,11 @@ class LookupHelperNamingRulesTest {
     @Test
     void findShouldNotReturnRequiredDomainObject() {
         Set<String> violations = namesOf(LookupHelperNamingRulesTest::isFindHelperReturningDomain);
-        violations.removeAll(FIND_RETURNING_DOMAIN_SEALED);
 
         assertThat(violations)
-            .as("find…는 없을 수 있는 조회(Optional)다 — 반드시 있어야 하는 조회는 포트의 load…를 부르고, "
-                + "다른 로직이 있는 헬퍼는 load…로 이름 짓는다(backend/docs/conventions/ports-cqrs.md의 필수 조회 규칙)")
+            .as("find…는 없을 수 있는 조회(Optional)다 — 반드시 있어야 하는 조회는 서비스 본문에서 포트 find…에 orElseThrow를 붙이고, "
+                + "소유권 검사처럼 다른 로직이 있는 헬퍼는 load…로 이름 짓는다(backend/docs/conventions/ports-cqrs.md의 필수 조회 규칙)")
             .isEmpty();
-    }
-
-    @Test
-    void sealedEntriesShouldNotBeStale() {
-        Set<String> staleForUpdate = new TreeSet<>(FOR_UPDATE_NOT_LAST_SEALED);
-        staleForUpdate.removeAll(namesOf(LookupHelperNamingRulesTest::hasForUpdateBeforeLast));
-        Set<String> staleFind = new TreeSet<>(FIND_RETURNING_DOMAIN_SEALED);
-        staleFind.removeAll(namesOf(LookupHelperNamingRulesTest::isFindHelperReturningDomain));
-
-        assertThat(staleForUpdate).as("FOR_UPDATE_NOT_LAST_SEALED에 없어졌거나 고쳐진 항목이 남았다").isEmpty();
-        assertThat(staleFind).as("FIND_RETURNING_DOMAIN_SEALED에 없어졌거나 고쳐진 항목이 남았다").isEmpty();
     }
 
     @Test

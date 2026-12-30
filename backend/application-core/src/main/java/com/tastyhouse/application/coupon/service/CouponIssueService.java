@@ -47,7 +47,8 @@ public class CouponIssueService {
     }
 
     public MemberCouponId issueCoupon(MemberId memberId, CouponId couponId) {
-        Coupon coupon = findCouponOrThrow(couponId);
+        Coupon coupon = couponLoadPort.findActiveById(couponId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.COUPON_NOT_FOUND));
 
         if (memberCouponLoadPort.existsByMemberIdAndCouponId(memberId, couponId)) {
             throw new ApplicationException(ApplicationErrorCode.COUPON_ALREADY_ISSUED);
@@ -116,10 +117,5 @@ public class CouponIssueService {
 
         memberCoupon.restore();
         memberCouponSavePort.save(memberCoupon);
-    }
-
-    private Coupon findCouponOrThrow(CouponId couponId) {
-        return couponLoadPort.findActiveById(couponId)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.COUPON_NOT_FOUND));
     }
 }

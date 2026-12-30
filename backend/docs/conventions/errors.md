@@ -29,7 +29,7 @@
   - domain이 던지면 `DomainErrorCode`. application이 함께 던져도 여기다(22개).
   - core `application`이 던지거나 앱 모듈 2개 이상이 던지면 `ApplicationErrorCode`.
   - 앱 하나만 던지면 그 앱의 `{Web,Admin,Ceo,Batch}ErrorCode`.
-  - `*LoadPort`의 default `load…`가 던지는 `*_NOT_FOUND`는 core가 던지므로 `ApplicationErrorCode`가 소유한다(앱 하나만 쓰더라도). 다른 앱의 사용은 컴파일러 대신 `MovedErrorCodeOwnershipRulesTest`가 막는다 → [필수 조회 규칙](ports-cqrs.md#필수-조회-규칙-loadport의-default-load가-404-번역을-소유한다)
+  - `*LoadPort`의 default `load…`가 던지는 `*_NOT_FOUND`는 core가 던지므로 `ApplicationErrorCode`가 소유한다(앱 하나만 쓰더라도). 다른 앱의 사용은 컴파일러 대신 `MovedErrorCodeOwnershipRulesTest`가 막는다 → [필수 조회 규칙](ports-cqrs.md#필수-조회-규칙-서비스가-포트-find의-빈-optional을-404로-번역한다)
   - 두 번째 앱이 필요해지면 core로 올린다. 그 상수의 한정자는 전부 바뀐다(`WebErrorCode.X` → `ApplicationErrorCode.X`).
   - 잘못 두면 대개 컴파일 에러로 드러난다(앱 모듈은 서로를, domain은 application을 볼 수 없다).
 - **throw 규칙**: domain 코드는 `new DomainException(DomainErrorCode.X)`, 나머지는 `new ApplicationException(...)` 또는 `ResourceNotFoundException`으로 던진다. application이 domain 코드를 던질 때도 `DomainException`을 쓴다. `BusinessException`은 abstract라 직접 `new` 할 수 없다.

@@ -52,7 +52,9 @@ public class PointLedgerService {
 
     public void earnPoints(MemberId memberId, int pointAmount, String reason) {
         pointSavePort.saveIfAbsent(memberId);
-        Point point = findPointOrThrow(memberId);
+        Point point = pointLoadPort.findByMemberIdForUpdate(memberId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.POINT_NOT_FOUND,
+                "포인트 정보를 찾을 수 없습니다. memberId=" + memberId.value()));
 
         point.addPoints(pointAmount);
         pointSavePort.save(point);
@@ -67,7 +69,9 @@ public class PointLedgerService {
     }
 
     public void refundPoints(MemberId memberId, int pointAmount, String reason) {
-        Point point = findPointOrThrow(memberId);
+        Point point = pointLoadPort.findByMemberIdForUpdate(memberId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.POINT_NOT_FOUND,
+                "포인트 정보를 찾을 수 없습니다. memberId=" + memberId.value()));
 
         point.addPoints(pointAmount);
         pointSavePort.save(point);
@@ -80,7 +84,9 @@ public class PointLedgerService {
     }
 
     public void reclaimEarnedPoints(MemberId memberId, int pointAmount) {
-        Point point = findPointOrThrow(memberId);
+        Point point = pointLoadPort.findByMemberIdForUpdate(memberId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.POINT_NOT_FOUND,
+                "포인트 정보를 찾을 수 없습니다. memberId=" + memberId.value()));
 
         int deductAmount = Math.min(point.getAvailablePoints(), pointAmount);
         point.deductPoints(deductAmount);
@@ -94,7 +100,9 @@ public class PointLedgerService {
     }
 
     private void deduct(MemberId memberId, int pointAmount, String reason) {
-        Point point = findPointOrThrow(memberId);
+        Point point = pointLoadPort.findByMemberIdForUpdate(memberId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.POINT_NOT_FOUND,
+                "포인트 정보를 찾을 수 없습니다. memberId=" + memberId.value()));
 
         point.deductPoints(pointAmount);
         pointSavePort.save(point);
@@ -102,11 +110,5 @@ public class PointLedgerService {
         pointHistorySavePort.save(PointHistory.of(memberId, PointType.USE, -pointAmount, reason));
 
         domainEventPublisher.publish(new PointUsedEvent(memberId, pointAmount, LocalDateTime.now()));
-    }
-
-    private Point findPointOrThrow(MemberId memberId) {
-        return pointLoadPort.findByMemberIdForUpdate(memberId)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.POINT_NOT_FOUND,
-                "포인트 정보를 찾을 수 없습니다. memberId=" + memberId.value()));
     }
 }

@@ -11,7 +11,7 @@ import com.tastyhouse.application.reservation.port.in.ReservationConfirmUseCase;
 import com.tastyhouse.application.reservation.port.out.write.ReservationLoadPort;
 import com.tastyhouse.application.reservation.port.out.write.ReservationSavePort;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
-import com.tastyhouse.application.shared.exception.ApplicationException;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.service.ShopOwnershipValidator;
 
 @Service
@@ -45,9 +45,9 @@ class ReservationConfirmService implements ReservationConfirmUseCase {
 
     private Reservation getShopReservation(ReservationId reservationId, ShopId shopId) {
         Reservation reservation = reservationLoadPort.findByIdForUpdate(reservationId)
-            .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.RESERVATION_NOT_FOUND));
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.RESERVATION_NOT_FOUND));
         if (!reservation.belongsTo(shopId)) {
-            throw new ApplicationException(ApplicationErrorCode.RESERVATION_NOT_FOUND);
+            throw new ResourceNotFoundException(ApplicationErrorCode.RESERVATION_NOT_FOUND);
         }
         return reservation;
     }
