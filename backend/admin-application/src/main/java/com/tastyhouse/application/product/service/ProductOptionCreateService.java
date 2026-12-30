@@ -10,8 +10,6 @@ import com.tastyhouse.domain.product.vo.ProductOptionGroupId;
 import com.tastyhouse.application.product.port.in.ProductOptionCreateUseCase;
 import com.tastyhouse.application.product.port.in.ProductOptionManagementCreateCommand;
 import com.tastyhouse.application.product.port.out.write.ProductOptionGroupLoadPort;
-import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
-import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -42,9 +40,7 @@ class ProductOptionCreateService implements ProductOptionCreateUseCase {
         Integer cupCount = command.cupCount();
         Integer personalCupDiscountAmount = command.personalCupDiscountAmount();
 
-        ProductOptionGroup optionGroup = productOptionGroupLoadPort
-            .findById(ProductOptionGroupId.of(groupId))
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_OPTION_GROUP_NOT_FOUND));
+        ProductOptionGroup optionGroup = productOptionGroupLoadPort.loadById(ProductOptionGroupId.of(groupId));
         CupDepositOptionRule.validateOptionValues(
             optionGroup, additionalPrice, cupCount, personalCupDiscountAmount, cupDepositPolicy
         );

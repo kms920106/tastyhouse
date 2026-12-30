@@ -51,9 +51,7 @@ class ProductOptionGroupLinkService {
     }
 
     public void unlink(ProductId productId, ProductOptionGroupId optionGroupId) {
-        ProductOptionGroupLink link = linkLoadPort
-            .findByProductIdAndOptionGroupId(productId, optionGroupId)
-            .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.PRODUCT_OPTION_GROUP_NOT_FOUND));
+        ProductOptionGroupLink link = linkLoadPort.loadByProductIdAndOptionGroupId(productId, optionGroupId);
 
         if (linkLoadPort.findAllByOptionGroupId(optionGroupId).size() <= 1) {
             throw new ApplicationException(CeoErrorCode.PRODUCT_OPTION_GROUP_LAST_LINK_CANNOT_UNLINK);
@@ -119,8 +117,7 @@ class ProductOptionGroupLinkService {
     }
 
     private void validateSameShop(ProductId productId, ProductOptionGroupId optionGroupId) {
-        Product product = productLoadPort.findActiveById(productId)
-            .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
+        Product product = productLoadPort.loadActiveById(productId);
 
         ShopId owner = findOwningShopId(optionGroupId);
         if (owner != null && !owner.equals(product.getShopId())) {

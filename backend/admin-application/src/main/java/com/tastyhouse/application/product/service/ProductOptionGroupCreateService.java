@@ -12,8 +12,6 @@ import com.tastyhouse.domain.shop.model.Shop;
 import com.tastyhouse.application.product.port.in.ProductOptionGroupCreateUseCase;
 import com.tastyhouse.application.product.port.in.ProductOptionGroupManagementCreateCommand;
 import com.tastyhouse.application.product.port.out.write.ProductLoadPort;
-import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
-import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.out.write.ShopLoadPort;
 
 @Service
@@ -72,8 +70,7 @@ class ProductOptionGroupCreateService implements ProductOptionGroupCreateUseCase
     }
 
     private Shop loadShopOf(ProductId productId) {
-        Product product = productLoadPort.findActiveById(productId)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
+        Product product = productLoadPort.loadActiveById(productId);
         return shopLoadPort.loadById(product.getShopId());
     }
 }

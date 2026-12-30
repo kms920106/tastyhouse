@@ -18,7 +18,6 @@ import com.tastyhouse.application.product.port.out.write.ProductFeedbackSavePort
 import com.tastyhouse.application.product.port.out.write.ProductLoadPort;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
-import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 class ProductFeedbackService {
@@ -52,9 +51,7 @@ class ProductFeedbackService {
         String content,
         LocalDateTime now
     ) {
-        Product product = productLoadPort.findActiveById(productId)
-            .filter(found -> !found.isDeleted())
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
+        Product product = productLoadPort.loadActiveById(productId);
 
         LocalDateTime windowStart = now.minusDays(FEEDBACK_WINDOW_DAYS);
         if (productFeedbackLoadPort.existsRecentDuplicate(memberId, productId, feedbackType, windowStart)) {

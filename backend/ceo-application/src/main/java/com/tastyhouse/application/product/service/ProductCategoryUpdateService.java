@@ -10,7 +10,7 @@ import com.tastyhouse.application.product.port.in.ProductCategoryUpdateCommand;
 import com.tastyhouse.application.product.port.in.ProductCategoryUpdateUseCase;
 import com.tastyhouse.application.product.port.out.write.ProductCategoryLoadPort;
 import com.tastyhouse.application.product.port.out.write.ProductCategorySavePort;
-import com.tastyhouse.application.shared.exception.CeoErrorCode;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.service.ProhibitedWordValidator;
 import com.tastyhouse.application.shop.service.ShopOwnershipValidator;
@@ -54,10 +54,9 @@ class ProductCategoryUpdateService implements ProductCategoryUpdateUseCase {
     }
 
     private ProductCategory loadOwnedCategory(Long shopId, Long productCategoryId) {
-        ProductCategory category = productCategoryLoadPort.findById(ProductCategoryId.of(productCategoryId))
-            .orElseThrow(() -> new ResourceNotFoundException(CeoErrorCode.PRODUCT_CATEGORY_NOT_FOUND));
+        ProductCategory category = productCategoryLoadPort.loadById(ProductCategoryId.of(productCategoryId));
         if (!category.getShopId().equals(ShopId.of(shopId))) {
-            throw new ResourceNotFoundException(CeoErrorCode.PRODUCT_CATEGORY_NOT_FOUND);
+            throw new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_CATEGORY_NOT_FOUND);
         }
         return category;
     }

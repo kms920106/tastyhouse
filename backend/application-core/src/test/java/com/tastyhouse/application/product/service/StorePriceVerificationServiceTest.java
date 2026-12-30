@@ -2,7 +2,6 @@ package com.tastyhouse.application.product.service;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -43,11 +42,11 @@ class StorePriceVerificationServiceTest {
     void approve_locksPricesInIdOrder() {
         StorePriceVerificationLoadPort verificationLoadPort = mock(StorePriceVerificationLoadPort.class);
         ProductPriceLoadPort productPriceLoadPort = mock(ProductPriceLoadPort.class);
-        when(verificationLoadPort.findByIdForUpdate(VERIFICATION_ID)).thenReturn(Optional.of(inProgressVerification()));
+        when(verificationLoadPort.loadByIdForUpdate(VERIFICATION_ID)).thenReturn(inProgressVerification());
         when(verificationLoadPort.findAllItemsByVerificationId(VERIFICATION_ID))
             .thenReturn(List.of(item(1L, 30L), item(2L, 10L), item(3L, 20L)));
-        when(productPriceLoadPort.findByIdForUpdate(any()))
-            .thenAnswer(invocation -> Optional.of(price(invocation.getArgument(0))));
+        when(productPriceLoadPort.loadByIdForUpdate(any()))
+            .thenAnswer(invocation -> price(invocation.getArgument(0)));
         StorePriceVerificationService service = new StorePriceVerificationService(
             verificationLoadPort,
             mock(StorePriceVerificationSavePort.class),
@@ -61,10 +60,11 @@ class StorePriceVerificationServiceTest {
         service.approve(VERIFICATION_ID, NOW);
 
         InOrder lockOrder = inOrder(productPriceLoadPort);
-        lockOrder.verify(productPriceLoadPort).findByIdForUpdate(ProductPriceId.of(10L));
-        lockOrder.verify(productPriceLoadPort).findByIdForUpdate(ProductPriceId.of(20L));
-        lockOrder.verify(productPriceLoadPort).findByIdForUpdate(ProductPriceId.of(30L));
+        lockOrder.verify(productPriceLoadPort).loadByIdForUpdate(ProductPriceId.of(10L));
+        lockOrder.verify(productPriceLoadPort).loadByIdForUpdate(ProductPriceId.of(20L));
+        lockOrder.verify(productPriceLoadPort).loadByIdForUpdate(ProductPriceId.of(30L));
         verify(productPriceLoadPort, never()).findById(any());
+        verify(productPriceLoadPort, never()).loadById(any());
     }
 
     @Test
@@ -74,10 +74,10 @@ class StorePriceVerificationServiceTest {
         ProductPriceLoadPort productPriceLoadPort = mock(ProductPriceLoadPort.class);
         ProductPriceSavePort productPriceSavePort = mock(ProductPriceSavePort.class);
         StorePriceVerificationPort storePriceVerificationPort = mock(StorePriceVerificationPort.class);
-        when(verificationLoadPort.findByIdForUpdate(VERIFICATION_ID)).thenReturn(Optional.of(inProgressVerification()));
+        when(verificationLoadPort.loadByIdForUpdate(VERIFICATION_ID)).thenReturn(inProgressVerification());
         when(verificationLoadPort.findAllItemsByVerificationId(VERIFICATION_ID)).thenReturn(List.of(item(1L, 10L)));
-        when(productPriceLoadPort.findByIdForUpdate(any()))
-            .thenAnswer(invocation -> Optional.of(price(invocation.getArgument(0))));
+        when(productPriceLoadPort.loadByIdForUpdate(any()))
+            .thenAnswer(invocation -> price(invocation.getArgument(0)));
         StorePriceVerificationService service = new StorePriceVerificationService(
             verificationLoadPort,
             mock(StorePriceVerificationSavePort.class),
@@ -92,9 +92,9 @@ class StorePriceVerificationServiceTest {
 
         InOrder lockOrder = inOrder(
             verificationLoadPort, storePriceVerificationPort, productPriceLoadPort, productPriceSavePort);
-        lockOrder.verify(verificationLoadPort).findByIdForUpdate(VERIFICATION_ID);
+        lockOrder.verify(verificationLoadPort).loadByIdForUpdate(VERIFICATION_ID);
         lockOrder.verify(storePriceVerificationPort).verifyStorePrice(1L);
-        lockOrder.verify(productPriceLoadPort).findByIdForUpdate(ProductPriceId.of(10L));
+        lockOrder.verify(productPriceLoadPort).loadByIdForUpdate(ProductPriceId.of(10L));
         lockOrder.verify(productPriceSavePort).save(any());
     }
 

@@ -76,8 +76,8 @@ class ProductRepresentativeApprovalService {
     }
 
     public void approve(ProductRepresentativeRequestId requestId) {
-        ProductRepresentativeRequest request = loadRequestForUpdate(requestId);
-        Product product = loadProductForUpdate(request.getProductId());
+        ProductRepresentativeRequest request = requestLoadPort.loadByIdForUpdate(requestId);
+        Product product = productLoadPort.loadActiveByIdForUpdate(request.getProductId());
 
         if (!product.isRepresentative()) {
             validateApprovableLimit(request.getShopId());
@@ -92,13 +92,13 @@ class ProductRepresentativeApprovalService {
     }
 
     public void reject(ProductRepresentativeRequestId requestId, String rejectReason) {
-        ProductRepresentativeRequest request = loadRequestForUpdate(requestId);
+        ProductRepresentativeRequest request = requestLoadPort.loadByIdForUpdate(requestId);
         request.reject(rejectReason);
         requestSavePort.save(request);
     }
 
     public void cancel(ProductRepresentativeRequestId requestId) {
-        ProductRepresentativeRequest request = loadRequestForUpdate(requestId);
+        ProductRepresentativeRequest request = requestLoadPort.loadByIdForUpdate(requestId);
         request.cancel();
         requestSavePort.save(request);
     }
@@ -138,16 +138,6 @@ class ProductRepresentativeApprovalService {
         if (productImageLoadPort.findRepresentativeImageFileId(productId) == null) {
             throw new ApplicationException(ApplicationErrorCode.PRODUCT_REPRESENTATIVE_IMAGE_REQUIRED);
         }
-    }
-
-    private ProductRepresentativeRequest loadRequestForUpdate(ProductRepresentativeRequestId requestId) {
-        return requestLoadPort.findByIdForUpdate(requestId)
-            .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.PRODUCT_REPRESENTATIVE_REQUEST_NOT_FOUND));
-    }
-
-    private Product loadProductForUpdate(ProductId productId) {
-        return productLoadPort.findActiveByIdForUpdate(productId)
-            .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
     }
 
     private Product loadOwnedProduct(ShopId shopId, ProductId productId) {

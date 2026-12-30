@@ -253,7 +253,7 @@ class ProductShopLinkServiceTest {
 
             assertThatThrownBy(() -> service.unlinkFromShop(PRODUCT_ID, OTHER_OWNED_SHOP))
                 .isInstanceOf(ResourceNotFoundException.class)
-                .hasFieldOrPropertyWithValue("errorCode", CeoErrorCode.PRODUCT_SHOP_LINK_NOT_FOUND);
+                .hasFieldOrPropertyWithValue("errorCode", ApplicationErrorCode.PRODUCT_SHOP_LINK_NOT_FOUND);
         }
     }
 

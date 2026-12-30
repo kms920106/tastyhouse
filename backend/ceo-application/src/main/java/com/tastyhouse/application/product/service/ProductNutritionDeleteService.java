@@ -44,8 +44,7 @@ class ProductNutritionDeleteService implements ProductNutritionDeleteUseCase {
     }
 
     private void validateProductOwnedByShop(Long shopId, Long productId) {
-        Product product = productLoadPort.findActiveById(ProductId.of(productId))
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
+        Product product = productLoadPort.loadActiveById(ProductId.of(productId));
         if (!product.getShopId().equals(ShopId.of(shopId))) {
             throw new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND);
         }

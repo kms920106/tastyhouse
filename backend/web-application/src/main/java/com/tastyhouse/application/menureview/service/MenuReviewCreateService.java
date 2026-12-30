@@ -53,8 +53,7 @@ class MenuReviewCreateService implements MenuReviewCreateUseCase {
             throw new ApplicationException(WebErrorCode.MENU_REVIEW_ACCESS_DENIED);
         }
 
-        Product product = productLoadPort.findByIdIncludingDeleted(orderProduct.getProductId())
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
+        Product product = productLoadPort.loadByIdIncludingDeleted(orderProduct.getProductId());
         if (product.isRatingExcluded()) {
             throw new DomainException(DomainErrorCode.MENU_REVIEW_NOT_ALLOWED);
         }

@@ -21,7 +21,6 @@ import com.tastyhouse.application.product.port.out.write.ProductExposureHourLoad
 import com.tastyhouse.application.product.port.out.write.ProductExposureHourSavePort;
 import com.tastyhouse.application.product.port.out.write.ProductLoadPort;
 import com.tastyhouse.application.product.port.out.write.ProductSavePort;
-import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
 import com.tastyhouse.application.shared.exception.CeoErrorCode;
 
@@ -54,7 +53,7 @@ class ProductExposureService {
         LocalDate endDate,
         List<ProductExposureHour> hours
     ) {
-        Product product = loadProductForUpdate(productId);
+        Product product = productLoadPort.loadActiveByIdForUpdate(productId);
         validateDayTypes(hours);
 
         product.changeExposurePeriod(startDate, endDate);
@@ -67,7 +66,7 @@ class ProductExposureService {
     }
 
     public void clearSchedule(ProductId productId) {
-        Product product = loadProductForUpdate(productId);
+        Product product = productLoadPort.loadActiveByIdForUpdate(productId);
         product.changeExposurePeriod(null, null);
         productSavePort.save(product);
         productExposureHourSavePort.deleteAllByProductId(productId);
@@ -75,7 +74,7 @@ class ProductExposureService {
 
     public ProductExposureResult evaluate(ProductId productId, LocalDateTime now, boolean publicHoliday,
         boolean previousDayPublicHoliday) {
-        Product product = loadProduct(productId);
+        Product product = productLoadPort.loadActiveById(productId);
         return productExposureCalculator.calculate(ProductExposureContext.of(
             product.isVisible(),
             product.getExposureStartDate(),
@@ -106,15 +105,5 @@ class ProductExposureService {
         if (hasGroup && hasSpecific) {
             throw new ApplicationException(CeoErrorCode.PRODUCT_EXPOSURE_DAY_TYPE_MIXED);
         }
-    }
-
-    private Product loadProduct(ProductId productId) {
-        return productLoadPort.findActiveById(productId)
-            .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
-    }
-
-    private Product loadProductForUpdate(ProductId productId) {
-        return productLoadPort.findActiveByIdForUpdate(productId)
-            .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
     }
 }

@@ -48,7 +48,7 @@ class ProductVegetarianApprovalService {
         String description,
         Set<String> shopCategoryNames
     ) {
-        loadProduct(productId);
+        productLoadPort.loadActiveById(productId);
         validateShopCategoryAllowed(shopCategoryNames);
 
         if (requestLoadPort.existsByProductIdAndStatus(productId, ApprovalStatus.PENDING)) {
@@ -61,29 +61,29 @@ class ProductVegetarianApprovalService {
     }
 
     public void approve(ProductVegetarianRequestId requestId) {
-        ProductVegetarianRequest request = loadRequestForUpdate(requestId);
+        ProductVegetarianRequest request = requestLoadPort.loadByIdForUpdate(requestId);
         request.approve();
         requestSavePort.save(request);
 
-        Product product = loadProductForUpdate(request.getProductId());
+        Product product = productLoadPort.loadActiveByIdForUpdate(request.getProductId());
         product.applyVegetarianType(request.getVegetarianType());
         productSavePort.save(product);
     }
 
     public void reject(ProductVegetarianRequestId requestId, String rejectReason) {
-        ProductVegetarianRequest request = loadRequestForUpdate(requestId);
+        ProductVegetarianRequest request = requestLoadPort.loadByIdForUpdate(requestId);
         request.reject(rejectReason);
         requestSavePort.save(request);
     }
 
     public void cancel(ProductVegetarianRequestId requestId) {
-        ProductVegetarianRequest request = loadRequestForUpdate(requestId);
+        ProductVegetarianRequest request = requestLoadPort.loadByIdForUpdate(requestId);
         request.cancel();
         requestSavePort.save(request);
     }
 
     public void clearVegetarian(ProductId productId) {
-        Product product = loadProductForUpdate(productId);
+        Product product = productLoadPort.loadActiveByIdForUpdate(productId);
         product.applyVegetarianType(null);
         productSavePort.save(product);
     }
@@ -99,20 +99,5 @@ class ProductVegetarianApprovalService {
         if (!isShopCategoryAllowed(shopCategoryNames)) {
             throw new ApplicationException(ApplicationErrorCode.PRODUCT_VEGETARIAN_CATEGORY_NOT_ALLOWED);
         }
-    }
-
-    private ProductVegetarianRequest loadRequestForUpdate(ProductVegetarianRequestId requestId) {
-        return requestLoadPort.findByIdForUpdate(requestId)
-            .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.PRODUCT_VEGETARIAN_REQUEST_NOT_FOUND));
-    }
-
-    private Product loadProduct(ProductId productId) {
-        return productLoadPort.findActiveById(productId)
-            .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
-    }
-
-    private Product loadProductForUpdate(ProductId productId) {
-        return productLoadPort.findActiveByIdForUpdate(productId)
-            .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
     }
 }

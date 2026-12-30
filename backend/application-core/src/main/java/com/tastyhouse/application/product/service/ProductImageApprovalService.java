@@ -56,7 +56,7 @@ class ProductImageApprovalService {
     }
 
     public void approve(ProductImageChangeRequestId requestId) {
-        ProductImageChangeRequest request = loadRequestForUpdate(requestId);
+        ProductImageChangeRequest request = requestLoadPort.loadByIdForUpdate(requestId);
         request.approve();
         requestSavePort.save(request);
 
@@ -66,13 +66,13 @@ class ProductImageApprovalService {
     }
 
     public void reject(ProductImageChangeRequestId requestId, String rejectReason) {
-        ProductImageChangeRequest request = loadRequestForUpdate(requestId);
+        ProductImageChangeRequest request = requestLoadPort.loadByIdForUpdate(requestId);
         request.reject(rejectReason);
         requestSavePort.save(request);
     }
 
     public void cancel(ProductImageChangeRequestId requestId) {
-        ProductImageChangeRequest request = loadRequestForUpdate(requestId);
+        ProductImageChangeRequest request = requestLoadPort.loadByIdForUpdate(requestId);
         request.cancel();
         requestSavePort.save(request);
     }
@@ -105,11 +105,6 @@ class ProductImageApprovalService {
             sort,
             image.isVisible()
         );
-    }
-
-    private ProductImageChangeRequest loadRequestForUpdate(ProductImageChangeRequestId requestId) {
-        return requestLoadPort.findByIdForUpdate(requestId)
-            .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.PRODUCT_IMAGE_CHANGE_REQUEST_NOT_FOUND));
     }
 
     private void requireProductExists(ProductId productId) {
