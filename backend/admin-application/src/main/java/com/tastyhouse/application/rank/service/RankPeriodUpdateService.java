@@ -7,6 +7,7 @@ import com.tastyhouse.domain.rank.model.RankPeriod;
 import com.tastyhouse.domain.rank.vo.RankPeriodId;
 import com.tastyhouse.application.rank.port.in.RankPeriodUpdateCommand;
 import com.tastyhouse.application.rank.port.in.RankPeriodUpdateUseCase;
+import com.tastyhouse.application.rank.port.out.write.RankPeriodLoadPort;
 import com.tastyhouse.application.rank.port.out.write.RankPeriodSavePort;
 
 @Service
@@ -14,20 +15,20 @@ import com.tastyhouse.application.rank.port.out.write.RankPeriodSavePort;
 class RankPeriodUpdateService implements RankPeriodUpdateUseCase {
 
     private final RankPeriodSavePort rankPeriodSavePort;
-    private final RankPeriodManagementReader rankPeriodManagementReader;
+    private final RankPeriodLoadPort rankPeriodLoadPort;
 
     public RankPeriodUpdateService(
         RankPeriodSavePort rankPeriodSavePort,
-        RankPeriodManagementReader rankPeriodManagementReader
+        RankPeriodLoadPort rankPeriodLoadPort
     ) {
         this.rankPeriodSavePort = rankPeriodSavePort;
-        this.rankPeriodManagementReader = rankPeriodManagementReader;
+        this.rankPeriodLoadPort = rankPeriodLoadPort;
     }
 
     @Override
     public void updatePeriod(RankPeriodUpdateCommand command) {
         RankPeriodId periodId = RankPeriodId.of(command.rankPeriodId());
-        RankPeriod period = rankPeriodManagementReader.findPeriodOrThrow(periodId);
+        RankPeriod period = rankPeriodLoadPort.loadActiveById(periodId);
 
         period.update(command.startAt(), command.endAt(), command.visible());
         rankPeriodSavePort.save(period);

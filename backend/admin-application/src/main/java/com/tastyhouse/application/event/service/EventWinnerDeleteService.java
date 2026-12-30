@@ -8,8 +8,6 @@ import com.tastyhouse.application.event.port.in.EventWinnerDeleteCommand;
 import com.tastyhouse.application.event.port.in.EventWinnerDeleteUseCase;
 import com.tastyhouse.application.event.port.out.write.EventWinnerLoadPort;
 import com.tastyhouse.application.event.port.out.write.EventWinnerSavePort;
-import com.tastyhouse.application.shared.exception.AdminErrorCode;
-import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -25,8 +23,7 @@ class EventWinnerDeleteService implements EventWinnerDeleteUseCase {
 
     @Override
     public void deleteWinner(EventWinnerDeleteCommand command) {
-        EventWinner winner = eventWinnerLoadPort.findActiveById(command.winnerId())
-            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.EVENT_WINNER_NOT_FOUND));
+        EventWinner winner = eventWinnerLoadPort.loadActiveById(command.winnerId());
 
         winner.delete();
         eventWinnerSavePort.save(winner);

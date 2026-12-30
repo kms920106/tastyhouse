@@ -6,7 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.tastyhouse.application.partnership.port.in.PartnershipManagementDetailQueryUseCase;
 import com.tastyhouse.application.partnership.port.out.PartnershipQueryPort;
 import com.tastyhouse.application.partnership.port.out.PartnershipRequestDetailResult;
-import com.tastyhouse.application.shared.exception.AdminErrorCode;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
@@ -22,6 +22,6 @@ class PartnershipManagementDetailQueryService implements PartnershipManagementDe
     @Override
     public PartnershipRequestDetailResult getPartnershipRequest(Long id) {
         return partnershipQueryPort.findDetailById(id)
-            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.PARTNERSHIP_REQUEST_NOT_FOUND));
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PARTNERSHIP_REQUEST_NOT_FOUND));
     }
 }

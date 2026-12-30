@@ -7,6 +7,7 @@ import com.tastyhouse.domain.rank.model.RankPrize;
 import com.tastyhouse.domain.rank.vo.RankPrizeId;
 import com.tastyhouse.application.rank.port.in.RankPrizeDeleteCommand;
 import com.tastyhouse.application.rank.port.in.RankPrizeDeleteUseCase;
+import com.tastyhouse.application.rank.port.out.write.RankPrizeLoadPort;
 import com.tastyhouse.application.rank.port.out.write.RankPrizeSavePort;
 
 @Service
@@ -14,20 +15,20 @@ import com.tastyhouse.application.rank.port.out.write.RankPrizeSavePort;
 class RankPrizeDeleteService implements RankPrizeDeleteUseCase {
 
     private final RankPrizeSavePort rankPrizeSavePort;
-    private final RankPrizeManagementReader rankPrizeManagementReader;
+    private final RankPrizeLoadPort rankPrizeLoadPort;
 
     public RankPrizeDeleteService(
         RankPrizeSavePort rankPrizeSavePort,
-        RankPrizeManagementReader rankPrizeManagementReader
+        RankPrizeLoadPort rankPrizeLoadPort
     ) {
         this.rankPrizeSavePort = rankPrizeSavePort;
-        this.rankPrizeManagementReader = rankPrizeManagementReader;
+        this.rankPrizeLoadPort = rankPrizeLoadPort;
     }
 
     @Override
     public void deletePrize(RankPrizeDeleteCommand command) {
         RankPrizeId prizeId = RankPrizeId.of(command.rankPrizeId());
-        RankPrize prize = rankPrizeManagementReader.findPrizeOrThrow(prizeId);
+        RankPrize prize = rankPrizeLoadPort.loadActiveById(prizeId);
 
         rankPrizeSavePort.delete(prize);
     }

@@ -9,8 +9,6 @@ import com.tastyhouse.application.faq.port.in.FaqCategoryDeleteCommand;
 import com.tastyhouse.application.faq.port.in.FaqCategoryDeleteUseCase;
 import com.tastyhouse.application.faq.port.out.write.FaqCategoryLoadPort;
 import com.tastyhouse.application.faq.port.out.write.FaqCategorySavePort;
-import com.tastyhouse.application.shared.exception.AdminErrorCode;
-import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -29,14 +27,9 @@ class FaqCategoryDeleteService implements FaqCategoryDeleteUseCase {
     @Override
     public void deleteCategory(FaqCategoryDeleteCommand command) {
         FaqCategoryId faqCategoryId = FaqCategoryId.of(command.faqCategoryId());
-        FaqCategory faqCategory = findCategoryOrThrow(faqCategoryId);
+        FaqCategory faqCategory = faqCategoryLoadPort.loadActiveById(faqCategoryId);
 
         faqCategoryDeletionPolicy.delete(faqCategory);
         faqCategorySavePort.save(faqCategory);
-    }
-
-    private FaqCategory findCategoryOrThrow(FaqCategoryId faqCategoryId) {
-        return faqCategoryLoadPort.findActiveById(faqCategoryId)
-            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.FAQ_CATEGORY_NOT_FOUND));
     }
 }

@@ -9,7 +9,6 @@ public enum CeoErrorCode implements ApplicationErrorCodeSpec {
     CEO_LOGIN_HISTORY_DATE_OUT_OF_RANGE(400, "CEO_LOGIN_HISTORY_DATE_OUT_OF_RANGE", "조회 가능한 기간은 최근 90일입니다."),
     CEO_SHOP_ACCESS_HISTORY_DATE_OUT_OF_RANGE(400, "CEO_SHOP_ACCESS_HISTORY_DATE_OUT_OF_RANGE", "조회 가능한 기간은 최근 5년입니다."),
 
-    CEO_REPLY_PHRASE_NOT_FOUND(404, "CEO_REPLY_PHRASE_NOT_FOUND", "자주 쓰는 문구를 찾을 수 없습니다."),
     CEO_REPLY_PHRASE_LIMIT_EXCEEDED(409, "CEO_REPLY_PHRASE_LIMIT_EXCEEDED", "자주 쓰는 문구는 최대 5개까지 등록할 수 있습니다."),
     CEO_REPLY_PHRASE_ACCESS_DENIED(403, "CEO_REPLY_PHRASE_ACCESS_DENIED", "다른 점주의 문구입니다."),
 

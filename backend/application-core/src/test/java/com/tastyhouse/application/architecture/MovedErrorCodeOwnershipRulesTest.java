@@ -25,7 +25,18 @@ class MovedErrorCodeOwnershipRulesTest {
     private static final String WRITE_PORT_PACKAGE = "com.tastyhouse.application..port.out.write..";
 
     private static final Map<ApplicationErrorCode, String> MOVED_APP_CODES = Map.ofEntries(
-        Map.entry(ApplicationErrorCode.BUG_REPORT_NOT_FOUND, ModuleOrigin.ADMIN)
+        Map.entry(ApplicationErrorCode.BANNER_NOT_FOUND, ModuleOrigin.ADMIN),
+        Map.entry(ApplicationErrorCode.BUG_REPORT_NOT_FOUND, ModuleOrigin.ADMIN),
+        Map.entry(ApplicationErrorCode.CEO_REPLY_PHRASE_NOT_FOUND, ModuleOrigin.CEO),
+        Map.entry(ApplicationErrorCode.EVENT_ANNOUNCEMENT_NOT_FOUND, ModuleOrigin.ADMIN),
+        Map.entry(ApplicationErrorCode.EVENT_WINNER_NOT_FOUND, ModuleOrigin.ADMIN),
+        Map.entry(ApplicationErrorCode.FAQ_CATEGORY_NOT_FOUND, ModuleOrigin.ADMIN),
+        Map.entry(ApplicationErrorCode.FAQ_NOT_FOUND, ModuleOrigin.ADMIN),
+        Map.entry(ApplicationErrorCode.NOTICE_NOT_FOUND, ModuleOrigin.ADMIN),
+        Map.entry(ApplicationErrorCode.PARTNERSHIP_REQUEST_NOT_FOUND, ModuleOrigin.ADMIN),
+        Map.entry(ApplicationErrorCode.POLICY_NOT_FOUND, ModuleOrigin.ADMIN),
+        Map.entry(ApplicationErrorCode.RANK_PERIOD_NOT_FOUND, ModuleOrigin.ADMIN),
+        Map.entry(ApplicationErrorCode.RANK_PRIZE_NOT_FOUND, ModuleOrigin.ADMIN)
     );
 
     private final JavaClasses classes = new ClassFileImporter()

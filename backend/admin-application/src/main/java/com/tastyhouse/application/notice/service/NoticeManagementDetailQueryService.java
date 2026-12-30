@@ -6,7 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.tastyhouse.application.notice.port.in.NoticeManagementDetailQueryUseCase;
 import com.tastyhouse.application.notice.port.out.NoticeDetailResult;
 import com.tastyhouse.application.notice.port.out.NoticeManagementQueryPort;
-import com.tastyhouse.application.shared.exception.AdminErrorCode;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
@@ -22,6 +22,6 @@ class NoticeManagementDetailQueryService implements NoticeManagementDetailQueryU
     @Override
     public NoticeDetailResult getNotice(Long id) {
         return noticeManagementQueryPort.findDetailById(id)
-            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.NOTICE_NOT_FOUND));
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.NOTICE_NOT_FOUND));
     }
 }

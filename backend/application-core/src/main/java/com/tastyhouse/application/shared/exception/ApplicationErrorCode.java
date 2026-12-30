@@ -107,8 +107,21 @@ public enum ApplicationErrorCode implements ApplicationErrorCodeSpec {
     RESERVATION_NOT_FOUND(404, "RESERVATION_NOT_FOUND", "예약을 찾을 수 없습니다."),
 
     EVENT_NOT_FOUND(404, "EVENT_NOT_FOUND", "이벤트를 찾을 수 없습니다."),
+    EVENT_ANNOUNCEMENT_NOT_FOUND(404, "EVENT_ANNOUNCEMENT_NOT_FOUND", "당첨자 발표 공지를 찾을 수 없습니다."),
+    EVENT_WINNER_NOT_FOUND(404, "EVENT_WINNER_NOT_FOUND", "당첨자를 찾을 수 없습니다."),
 
     BUG_REPORT_NOT_FOUND(404, "BUG_REPORT_NOT_FOUND", "버그 제보를 찾을 수 없습니다."),
+
+    BANNER_NOT_FOUND(404, "BANNER_NOT_FOUND", "배너를 찾을 수 없습니다."),
+    FAQ_NOT_FOUND(404, "FAQ_NOT_FOUND", "FAQ를 찾을 수 없습니다."),
+    FAQ_CATEGORY_NOT_FOUND(404, "FAQ_CATEGORY_NOT_FOUND", "FAQ 카테고리를 찾을 수 없습니다."),
+    NOTICE_NOT_FOUND(404, "NOTICE_NOT_FOUND", "공지사항을 찾을 수 없습니다."),
+    PARTNERSHIP_REQUEST_NOT_FOUND(404, "PARTNERSHIP_REQUEST_NOT_FOUND", "제휴 신청을 찾을 수 없습니다."),
+    POLICY_NOT_FOUND(404, "POLICY_NOT_FOUND", "정책 문서를 찾을 수 없습니다."),
+    RANK_PERIOD_NOT_FOUND(404, "RANK_PERIOD_NOT_FOUND", "랭킹 기간을 찾을 수 없습니다."),
+    RANK_PRIZE_NOT_FOUND(404, "RANK_PRIZE_NOT_FOUND", "랭킹 경품을 찾을 수 없습니다."),
+
+    CEO_REPLY_PHRASE_NOT_FOUND(404, "CEO_REPLY_PHRASE_NOT_FOUND", "자주 쓰는 문구를 찾을 수 없습니다."),
 
     REFERRAL_NOT_FOUND(404, "REFERRAL_NOT_FOUND", "추천 이력을 찾을 수 없습니다.");
 

@@ -177,7 +177,7 @@ class CeoReplyPhraseServiceTest {
         assertThatThrownBy(() -> ceoReplyPhraseService.modify(OWNER_CEO_ID, 999L, "이름", "내용"))
             .isInstanceOf(BusinessException.class)
             .extracting(exception -> ((BusinessException) exception).getErrorCode())
-            .isEqualTo(CeoErrorCode.CEO_REPLY_PHRASE_NOT_FOUND);
+            .isEqualTo(ApplicationErrorCode.CEO_REPLY_PHRASE_NOT_FOUND);
     }
 
     @Test

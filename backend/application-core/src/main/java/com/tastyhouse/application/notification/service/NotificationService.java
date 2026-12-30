@@ -15,7 +15,6 @@ import com.tastyhouse.application.notification.port.out.write.NotificationLoadPo
 import com.tastyhouse.application.notification.port.out.write.NotificationSavePort;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
-import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 public class NotificationService {
@@ -65,8 +64,7 @@ public class NotificationService {
     }
 
     public void markAsRead(NotificationId notificationId, MemberId memberId, LocalDateTime readAt) {
-        Notification notification = notificationLoadPort.findById(notificationId)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.NOTIFICATION_NOT_FOUND));
+        Notification notification = notificationLoadPort.loadById(notificationId);
 
         if (!notification.getMemberId().equals(memberId)) {
             throw new ApplicationException(ApplicationErrorCode.NOTIFICATION_NOT_FOUND);

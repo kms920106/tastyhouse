@@ -9,8 +9,6 @@ import com.tastyhouse.application.faq.port.in.FaqDeleteCommand;
 import com.tastyhouse.application.faq.port.in.FaqDeleteUseCase;
 import com.tastyhouse.application.faq.port.out.write.FaqLoadPort;
 import com.tastyhouse.application.faq.port.out.write.FaqSavePort;
-import com.tastyhouse.application.shared.exception.AdminErrorCode;
-import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -27,14 +25,9 @@ class FaqDeleteService implements FaqDeleteUseCase {
     @Override
     public void deleteFaq(FaqDeleteCommand command) {
         FaqId faqId = FaqId.of(command.faqId());
-        Faq faq = findFaqOrThrow(faqId);
+        Faq faq = faqLoadPort.loadActiveById(faqId);
 
         faq.delete();
         faqSavePort.save(faq);
-    }
-
-    private Faq findFaqOrThrow(FaqId faqId) {
-        return faqLoadPort.findActiveById(faqId)
-            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.FAQ_NOT_FOUND));
     }
 }

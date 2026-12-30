@@ -6,7 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.tastyhouse.application.faq.port.in.FaqManagementCategoryDetailQueryUseCase;
 import com.tastyhouse.application.faq.port.out.FaqCategoryManagementResult;
 import com.tastyhouse.application.faq.port.out.FaqManagementQueryPort;
-import com.tastyhouse.application.shared.exception.AdminErrorCode;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
@@ -22,6 +22,6 @@ class FaqManagementCategoryDetailQueryService implements FaqManagementCategoryDe
     @Override
     public FaqCategoryManagementResult getCategory(Long categoryId) {
         return faqManagementQueryPort.findCategoryDetailById(categoryId)
-            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.FAQ_CATEGORY_NOT_FOUND));
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.FAQ_CATEGORY_NOT_FOUND));
     }
 }

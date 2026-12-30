@@ -11,8 +11,6 @@ import com.tastyhouse.application.faq.port.in.FaqUpdateUseCase;
 import com.tastyhouse.application.faq.port.out.write.FaqCategoryLoadPort;
 import com.tastyhouse.application.faq.port.out.write.FaqLoadPort;
 import com.tastyhouse.application.faq.port.out.write.FaqSavePort;
-import com.tastyhouse.application.shared.exception.AdminErrorCode;
-import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -34,19 +32,13 @@ class FaqUpdateService implements FaqUpdateUseCase {
         validateCategoryExists(faqCategoryId);
 
         FaqId faqId = FaqId.of(command.faqId());
-        Faq faq = findFaqOrThrow(faqId);
+        Faq faq = faqLoadPort.loadActiveById(faqId);
 
         faq.update(faqCategoryId, command.question(), command.answer(), command.sort(), command.visible());
         faqSavePort.save(faq);
     }
 
-    private Faq findFaqOrThrow(FaqId faqId) {
-        return faqLoadPort.findActiveById(faqId)
-            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.FAQ_NOT_FOUND));
-    }
-
     private void validateCategoryExists(FaqCategoryId faqCategoryId) {
-        faqCategoryLoadPort.findActiveById(faqCategoryId)
-            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.FAQ_CATEGORY_NOT_FOUND));
+        faqCategoryLoadPort.loadActiveById(faqCategoryId);
     }
 }

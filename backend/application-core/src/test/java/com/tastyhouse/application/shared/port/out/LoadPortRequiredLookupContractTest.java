@@ -16,7 +16,20 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import com.tastyhouse.application.banner.port.out.write.BannerLoadPort;
 import com.tastyhouse.application.bug.port.out.write.BugReportLoadPort;
+import com.tastyhouse.application.ceo.port.out.write.CeoReplyPhraseLoadPort;
+import com.tastyhouse.application.event.port.out.write.EventAnnouncementLoadPort;
+import com.tastyhouse.application.event.port.out.write.EventLoadPort;
+import com.tastyhouse.application.event.port.out.write.EventWinnerLoadPort;
+import com.tastyhouse.application.faq.port.out.write.FaqCategoryLoadPort;
+import com.tastyhouse.application.faq.port.out.write.FaqLoadPort;
+import com.tastyhouse.application.notice.port.out.write.NoticeLoadPort;
+import com.tastyhouse.application.notification.port.out.write.NotificationLoadPort;
+import com.tastyhouse.application.partnership.port.out.write.PartnershipLoadPort;
+import com.tastyhouse.application.policy.port.out.write.PolicyDocumentLoadPort;
+import com.tastyhouse.application.rank.port.out.write.RankPeriodLoadPort;
+import com.tastyhouse.application.rank.port.out.write.RankPrizeLoadPort;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.out.write.ShopOrderNoticeLoadPort;
@@ -28,7 +41,21 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 class LoadPortRequiredLookupContractTest {
 
     private static final List<Row> ROWS = List.of(
+        new Row(BannerLoadPort.class, "loadActiveById", ApplicationErrorCode.BANNER_NOT_FOUND),
         new Row(BugReportLoadPort.class, "loadByIdForUpdate", ApplicationErrorCode.BUG_REPORT_NOT_FOUND),
+        new Row(CeoReplyPhraseLoadPort.class, "loadById", ApplicationErrorCode.CEO_REPLY_PHRASE_NOT_FOUND),
+        new Row(EventAnnouncementLoadPort.class, "loadByEventId", ApplicationErrorCode.EVENT_ANNOUNCEMENT_NOT_FOUND),
+        new Row(EventLoadPort.class, "loadActiveById", ApplicationErrorCode.EVENT_NOT_FOUND),
+        new Row(EventWinnerLoadPort.class, "loadActiveById", ApplicationErrorCode.EVENT_WINNER_NOT_FOUND),
+        new Row(FaqCategoryLoadPort.class, "loadActiveById", ApplicationErrorCode.FAQ_CATEGORY_NOT_FOUND),
+        new Row(FaqLoadPort.class, "loadActiveById", ApplicationErrorCode.FAQ_NOT_FOUND),
+        new Row(NoticeLoadPort.class, "loadActiveById", ApplicationErrorCode.NOTICE_NOT_FOUND),
+        new Row(NotificationLoadPort.class, "loadById", ApplicationErrorCode.NOTIFICATION_NOT_FOUND),
+        new Row(PartnershipLoadPort.class, "loadActiveById", ApplicationErrorCode.PARTNERSHIP_REQUEST_NOT_FOUND),
+        new Row(PolicyDocumentLoadPort.class, "loadByIdForUpdate", ApplicationErrorCode.POLICY_NOT_FOUND),
+        new Row(PolicyDocumentLoadPort.class, "loadTypeById", ApplicationErrorCode.POLICY_NOT_FOUND),
+        new Row(RankPeriodLoadPort.class, "loadActiveById", ApplicationErrorCode.RANK_PERIOD_NOT_FOUND),
+        new Row(RankPrizeLoadPort.class, "loadActiveById", ApplicationErrorCode.RANK_PRIZE_NOT_FOUND),
         new Row(ShopOrderNoticeLoadPort.class, "loadByShopIdForUpdate", ApplicationErrorCode.SHOP_ORDER_NOTICE_NOT_FOUND)
     );
 

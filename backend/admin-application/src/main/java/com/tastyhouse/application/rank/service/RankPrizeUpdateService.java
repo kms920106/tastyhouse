@@ -8,6 +8,7 @@ import com.tastyhouse.domain.rank.model.RankPrize;
 import com.tastyhouse.domain.rank.vo.RankPrizeId;
 import com.tastyhouse.application.rank.port.in.RankPrizeUpdateCommand;
 import com.tastyhouse.application.rank.port.in.RankPrizeUpdateUseCase;
+import com.tastyhouse.application.rank.port.out.write.RankPrizeLoadPort;
 import com.tastyhouse.application.rank.port.out.write.RankPrizeSavePort;
 
 @Service
@@ -15,21 +16,21 @@ import com.tastyhouse.application.rank.port.out.write.RankPrizeSavePort;
 class RankPrizeUpdateService implements RankPrizeUpdateUseCase {
 
     private final RankPrizeSavePort rankPrizeSavePort;
-    private final RankPrizeManagementReader rankPrizeManagementReader;
+    private final RankPrizeLoadPort rankPrizeLoadPort;
 
     public RankPrizeUpdateService(
         RankPrizeSavePort rankPrizeSavePort,
-        RankPrizeManagementReader rankPrizeManagementReader
+        RankPrizeLoadPort rankPrizeLoadPort
     ) {
         this.rankPrizeSavePort = rankPrizeSavePort;
-        this.rankPrizeManagementReader = rankPrizeManagementReader;
+        this.rankPrizeLoadPort = rankPrizeLoadPort;
     }
 
     @Override
     public void updatePrize(RankPrizeUpdateCommand command) {
         Long imageFileId = command.imageFileId();
         RankPrizeId prizeId = RankPrizeId.of(command.rankPrizeId());
-        RankPrize prize = rankPrizeManagementReader.findPrizeOrThrow(prizeId);
+        RankPrize prize = rankPrizeLoadPort.loadActiveById(prizeId);
         UploadedFileId uploadedFileId = imageFileId == null ? null : UploadedFileId.of(imageFileId);
 
         prize.update(command.prizeRank(), command.name(), command.brand(), uploadedFileId);
