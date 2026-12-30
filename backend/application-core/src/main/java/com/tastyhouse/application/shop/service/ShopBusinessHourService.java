@@ -16,7 +16,6 @@ import com.tastyhouse.domain.shop.model.ShopClosedDay;
 import com.tastyhouse.domain.shop.vo.ShopId;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
-import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.out.write.ShopBusinessHourLoadPort;
 import com.tastyhouse.application.shop.port.out.write.ShopBusinessHourSavePort;
 
@@ -73,8 +72,7 @@ class ShopBusinessHourService {
         Boolean is24Hours,
         ShopChangeActor actor
     ) {
-        ShopBusinessHour businessHour = shopBusinessHourLoadPort.findBusinessHourById(id)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_BUSINESS_HOUR_NOT_FOUND));
+        ShopBusinessHour businessHour = shopBusinessHourLoadPort.loadBusinessHourById(id);
         String previousValue = describeBusinessHour(businessHour);
 
         businessHour.update(dayType, openTime, closeTime, isClosed, is24Hours);
@@ -138,8 +136,7 @@ class ShopBusinessHourService {
         LocalTime endTime,
         ShopChangeActor actor
     ) {
-        ShopBreakTime breakTime = shopBusinessHourLoadPort.findBreakTimeById(id)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_BREAK_TIME_NOT_FOUND));
+        ShopBreakTime breakTime = shopBusinessHourLoadPort.loadBreakTimeById(id);
         validateBreakTimeWithinBusinessHours(breakTime.getShopId().value(), dayType, startTime, endTime);
         String previousValue = describeBreakTime(breakTime);
 

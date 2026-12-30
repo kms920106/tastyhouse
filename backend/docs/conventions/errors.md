@@ -14,8 +14,8 @@
 | 항목 | 현재 |
 |---|---|
 | domain 에러코드 | `domain.exception.DomainErrorCode` 160개 |
-| core 에러코드 | `application.shared.exception.ApplicationErrorCode` 100개 |
-| 앱 에러코드 | 같은 패키지(split package) `WebErrorCode` 89 · `AdminErrorCode` 20 · `CeoErrorCode` 64 · `BatchErrorCode` 1 — 각 `{앱}-application` 모듈 |
+| core 에러코드 | `application.shared.exception.ApplicationErrorCode` 109개 |
+| 앱 에러코드 | 같은 패키지(split package) `WebErrorCode` 89 · `AdminErrorCode` 15 · `CeoErrorCode` 60 · `BatchErrorCode` 1 — 각 `{앱}-application` 모듈 |
 | api 에러코드 | `apicommon.exception.ApiErrorCode`(`RATE_LIMIT_EXCEEDED`·`ACCESS_DENIED`·`AUTH_REQUIRED`·`INVALID_INPUT`) |
 | infrastructure 에러코드 | 없음 — 벤더 어댑터는 실패를 결과 record로 돌려주고 application이 번역한다 |
 | application 코드 계약 | `application.shared.exception.ApplicationErrorCodeSpec extends ErrorCodeSpec` — application 계층 enum 5개가 구현 |

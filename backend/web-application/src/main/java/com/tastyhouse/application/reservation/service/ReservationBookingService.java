@@ -80,8 +80,7 @@ class ReservationBookingService {
             throw new ApplicationException(WebErrorCode.RESERVATION_PAST_NOT_ALLOWED);
         }
 
-        Shop shop = shopLoadPort.findVisibleById(shopId)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
+        Shop shop = shopLoadPort.loadVisibleById(shopId);
         if (memberLoadPort.findById(memberId).isEmpty()) {
             throw new ResourceNotFoundException(ApplicationErrorCode.MEMBER_NOT_FOUND);
         }

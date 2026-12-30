@@ -14,7 +14,6 @@ import com.tastyhouse.domain.shop.model.ShopRequestType;
 import com.tastyhouse.domain.shop.vo.ShopId;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
-import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.out.write.ShopImageChangeRequestLoadPort;
 import com.tastyhouse.application.shop.port.out.write.ShopImageChangeRequestSavePort;
 import com.tastyhouse.application.shop.port.out.write.ShopLoadPort;
@@ -92,14 +91,12 @@ class ShopImageApprovalService {
     }
 
     public void approveImageChange(Long id) {
-        ShopImageChangeRequest shopImageChangeRequest = shopImageChangeRequestLoadPort.findByIdForUpdate(id)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_IMAGE_CHANGE_REQUEST_NOT_FOUND));
+        ShopImageChangeRequest shopImageChangeRequest = shopImageChangeRequestLoadPort.loadByIdForUpdate(id);
         shopImageChangeRequest.approve();
         shopImageChangeRequestSavePort.save(shopImageChangeRequest);
 
         ShopId shopId = shopImageChangeRequest.getShopId();
-        Shop shop = shopLoadPort.findByIdForUpdate(shopId)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
+        Shop shop = shopLoadPort.loadByIdForUpdate(shopId);
         if (shopImageChangeRequest.getImageType() == ShopImageType.TRADEMARK) {
             shop.changeTrademarkImage(shopImageChangeRequest.getImageFileId());
         } else {
@@ -116,8 +113,7 @@ class ShopImageApprovalService {
     }
 
     public void rejectImageChange(Long id, String reason) {
-        ShopImageChangeRequest shopImageChangeRequest = shopImageChangeRequestLoadPort.findByIdForUpdate(id)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_IMAGE_CHANGE_REQUEST_NOT_FOUND));
+        ShopImageChangeRequest shopImageChangeRequest = shopImageChangeRequestLoadPort.loadByIdForUpdate(id);
         shopImageChangeRequest.reject(reason);
         shopImageChangeRequestSavePort.save(shopImageChangeRequest);
         shopRequestIndexRecorder.syncImageChangeStatus(

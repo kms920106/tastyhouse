@@ -14,7 +14,6 @@ import com.tastyhouse.domain.shop.model.ShopRequestType;
 import com.tastyhouse.domain.shop.vo.ShopId;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
-import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.out.write.ShopDeliveryAreaAdjustmentRequestLoadPort;
 import com.tastyhouse.application.shop.port.out.write.ShopDeliveryAreaAdjustmentRequestSavePort;
 
@@ -88,28 +87,23 @@ class ShopDeliveryAreaAdjustmentService {
     }
 
     public void startProgress(Long requestId) {
-        ShopDeliveryAreaAdjustmentRequest request = findRequestForUpdate(requestId);
+        ShopDeliveryAreaAdjustmentRequest request = shopDeliveryAreaAdjustmentRequestLoadPort.loadByIdForUpdate(requestId);
         request.startProgress();
         shopDeliveryAreaAdjustmentRequestSavePort.save(request);
         shopRequestIndexRecorder.syncAdjustmentStatus(requestId, request.getStatus(), null);
     }
 
     public void complete(Long requestId) {
-        ShopDeliveryAreaAdjustmentRequest request = findRequestForUpdate(requestId);
+        ShopDeliveryAreaAdjustmentRequest request = shopDeliveryAreaAdjustmentRequestLoadPort.loadByIdForUpdate(requestId);
         request.complete();
         shopDeliveryAreaAdjustmentRequestSavePort.save(request);
         shopRequestIndexRecorder.syncAdjustmentStatus(requestId, request.getStatus(), null);
     }
 
     public void reject(Long requestId, String reason) {
-        ShopDeliveryAreaAdjustmentRequest request = findRequestForUpdate(requestId);
+        ShopDeliveryAreaAdjustmentRequest request = shopDeliveryAreaAdjustmentRequestLoadPort.loadByIdForUpdate(requestId);
         request.reject(reason);
         shopDeliveryAreaAdjustmentRequestSavePort.save(request);
         shopRequestIndexRecorder.syncAdjustmentStatus(requestId, request.getStatus(), reason);
-    }
-
-    private ShopDeliveryAreaAdjustmentRequest findRequestForUpdate(Long requestId) {
-        return shopDeliveryAreaAdjustmentRequestLoadPort.findByIdForUpdate(requestId)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_DELIVERY_AREA_ADJUSTMENT_REQUEST_NOT_FOUND));
     }
 }

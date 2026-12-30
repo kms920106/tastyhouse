@@ -11,7 +11,7 @@ import com.tastyhouse.domain.shop.model.ShopChangeType;
 import com.tastyhouse.domain.shop.model.ShopChangeValueFormatter;
 import com.tastyhouse.domain.shop.model.ShopSuspension;
 import com.tastyhouse.domain.shop.vo.ShopId;
-import com.tastyhouse.application.shared.exception.CeoErrorCode;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.in.ShopSuspensionReleaseCommand;
 import com.tastyhouse.application.shop.port.in.ShopSuspensionReleaseUseCase;
@@ -47,10 +47,9 @@ class ShopSuspensionReleaseService implements ShopSuspensionReleaseUseCase {
 
         shopOwnershipValidator.validateOwnership(ceoId, shopId);
 
-        ShopSuspension shopSuspension = shopSuspensionLoadPort.findById(suspensionId)
-            .orElseThrow(() -> new ResourceNotFoundException(CeoErrorCode.SHOP_SUSPENSION_NOT_FOUND));
+        ShopSuspension shopSuspension = shopSuspensionLoadPort.loadById(suspensionId);
         if (!shopSuspension.getShopId().equals(ShopId.of(shopId))) {
-            throw new ResourceNotFoundException(CeoErrorCode.SHOP_SUSPENSION_NOT_FOUND);
+            throw new ResourceNotFoundException(ApplicationErrorCode.SHOP_SUSPENSION_NOT_FOUND);
         }
 
         String previousValue = describeSuspension(shopSuspension);

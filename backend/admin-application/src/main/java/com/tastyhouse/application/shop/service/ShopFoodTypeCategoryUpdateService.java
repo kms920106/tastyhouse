@@ -5,8 +5,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.tastyhouse.domain.file.vo.UploadedFileId;
 import com.tastyhouse.domain.shop.model.ShopFoodTypeCategory;
-import com.tastyhouse.application.shared.exception.AdminErrorCode;
-import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.in.ShopFoodTypeCategoryUpdateCommand;
 import com.tastyhouse.application.shop.port.in.ShopFoodTypeCategoryUpdateUseCase;
 import com.tastyhouse.application.shop.port.out.write.ShopFoodTypeLoadPort;
@@ -33,8 +31,7 @@ class ShopFoodTypeCategoryUpdateService implements ShopFoodTypeCategoryUpdateUse
         Integer sort = command.sort();
         Boolean visible = command.visible();
 
-        ShopFoodTypeCategory foodTypeCategory = shopFoodTypeLoadPort.findFoodTypeCategoryById(categoryId)
-            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.SHOP_FOOD_TYPE_CATEGORY_NOT_FOUND));
+        ShopFoodTypeCategory foodTypeCategory = shopFoodTypeLoadPort.loadFoodTypeCategoryById(categoryId);
         foodTypeCategory.update(
             displayName,
             UploadedFileId.of(activeImageFileId),

@@ -7,7 +7,6 @@ import com.tastyhouse.domain.shop.model.Shop;
 import com.tastyhouse.domain.shop.vo.ShopId;
 import com.tastyhouse.application.ceo.port.out.write.CeoLoadPort;
 import com.tastyhouse.application.shared.exception.AdminErrorCode;
-import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.out.write.ShopLoadPort;
@@ -34,7 +33,7 @@ class ShopCeoAssignmentService {
     }
 
     public void assign(ShopId shopId, CeoId ceoId, Long actorAdminId) {
-        Shop shop = loadShopForUpdate(shopId);
+        Shop shop = shopLoadPort.loadByIdForUpdate(shopId);
         validateCeoExists(ceoId);
 
         CeoId currentCeoId = shop.getCeoId();
@@ -52,7 +51,7 @@ class ShopCeoAssignmentService {
     }
 
     public void revoke(ShopId shopId, Long actorAdminId) {
-        Shop shop = loadShopForUpdate(shopId);
+        Shop shop = shopLoadPort.loadByIdForUpdate(shopId);
 
         CeoId currentCeoId = shop.getCeoId();
         if (currentCeoId == null) {
@@ -63,11 +62,6 @@ class ShopCeoAssignmentService {
         shopSavePort.save(shop);
 
         shopCeoAssignmentRecorder.recordRevoke(shopId, currentCeoId, actorAdminId);
-    }
-
-    private Shop loadShopForUpdate(ShopId shopId) {
-        return shopLoadPort.findByIdForUpdate(shopId)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
     }
 
     private void validateCeoExists(CeoId ceoId) {

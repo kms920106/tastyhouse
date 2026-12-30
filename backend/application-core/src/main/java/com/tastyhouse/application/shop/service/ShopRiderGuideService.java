@@ -46,10 +46,10 @@ class ShopRiderGuideService {
     }
 
     public void updateVisitGuide(Long shopId, String visitGuide, RiderGuideActorType actorType, Long actorId) {
-        Shop shop = findActiveShop(shopId);
+        Shop shop = loadActiveShop(shopId);
         shopRiderGuideValidator.validate(shop, visitGuide);
 
-        ShopRiderGuide riderGuide = findOrCreateForUpdate(shopId);
+        ShopRiderGuide riderGuide = loadOrCreateForUpdate(shopId);
         String previousVisitGuide = riderGuide.getVisitGuide();
 
         riderGuide.changeVisitGuide(visitGuide);
@@ -78,10 +78,9 @@ class ShopRiderGuideService {
     }
 
     public void deleteVisitGuide(Long shopId, Long adminId, String reason) {
-        findShop(shopId);
+        shopLoadPort.loadById(ShopId.of(shopId));
 
-        ShopRiderGuide riderGuide = shopRiderGuideLoadPort.findByShopIdForUpdate(ShopId.of(shopId))
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_RIDER_VISIT_GUIDE_NOT_FOUND));
+        ShopRiderGuide riderGuide = shopRiderGuideLoadPort.loadByShopIdForUpdate(ShopId.of(shopId));
 
         String previousVisitGuide = riderGuide.getVisitGuide();
         if (previousVisitGuide == null) {
@@ -103,10 +102,9 @@ class ShopRiderGuideService {
     }
 
     public Long requestRevision(Long shopId, Long adminId, String reason) {
-        findShop(shopId);
+        shopLoadPort.loadById(ShopId.of(shopId));
 
-        ShopRiderGuide riderGuide = shopRiderGuideLoadPort.findByShopId(ShopId.of(shopId))
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_RIDER_VISIT_GUIDE_NOT_FOUND));
+        ShopRiderGuide riderGuide = shopRiderGuideLoadPort.loadByShopId(ShopId.of(shopId));
 
         String currentVisitGuide = riderGuide.getVisitGuide();
         if (currentVisitGuide == null) {
@@ -135,9 +133,9 @@ class ShopRiderGuideService {
         RiderGuideActorType actorType,
         Long actorId
     ) {
-        findActiveShop(shopId);
+        loadActiveShop(shopId);
 
-        ShopRiderGuide riderGuide = findOrCreateForUpdate(shopId);
+        ShopRiderGuide riderGuide = loadOrCreateForUpdate(shopId);
 
         String previousValue = describePickupLocation(riderGuide);
 
@@ -157,7 +155,7 @@ class ShopRiderGuideService {
     }
 
     public void clearPickupLocation(Long shopId, RiderGuideActorType actorType, Long actorId) {
-        findActiveShop(shopId);
+        loadActiveShop(shopId);
 
         shopRiderGuideLoadPort.findByShopIdForUpdate(ShopId.of(shopId)).ifPresent(riderGuide -> {
             String previousValue = describePickupLocation(riderGuide);
@@ -199,18 +197,13 @@ class ShopRiderGuideService {
             : roadAddress + " (" + detailAddress + ")";
     }
 
-    private ShopRiderGuide findOrCreateForUpdate(Long shopId) {
+    private ShopRiderGuide loadOrCreateForUpdate(Long shopId) {
         return shopRiderGuideLoadPort.findByShopIdForUpdate(ShopId.of(shopId))
             .orElseGet(() -> ShopRiderGuide.of(ShopId.of(shopId)));
     }
 
-    private Shop findShop(Long shopId) {
-        return shopLoadPort.findById(ShopId.of(shopId))
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
-    }
-
-    private Shop findActiveShop(Long shopId) {
-        Shop shop = findShop(shopId);
+    private Shop loadActiveShop(Long shopId) {
+        Shop shop = shopLoadPort.loadById(ShopId.of(shopId));
         if (shop.isPermanentlyClosed()) {
             throw new DomainException(DomainErrorCode.SHOP_ALREADY_PERMANENTLY_CLOSED);
         }

@@ -1,7 +1,6 @@
 package com.tastyhouse.application.shop.service;
 
 import java.math.BigDecimal;
-import java.util.Optional;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,7 +46,7 @@ class ShopOwnershipLockUsageTest {
         phoneNumberRegistryService = mock(ShopPhoneNumberRegistryService.class);
         phoneNumberLoadPort = mock(ShopPhoneNumberLoadPort.class);
         when(validator.validateOwnershipForUpdate(CEO_ID, SHOP_ID)).thenReturn(shop());
-        when(phoneNumberLoadPort.findShopIdById(PHONE_NUMBER_ID)).thenReturn(Optional.of(ShopId.of(SHOP_ID)));
+        when(phoneNumberLoadPort.loadShopIdById(PHONE_NUMBER_ID)).thenReturn(ShopId.of(SHOP_ID));
     }
 
     @AfterEach

@@ -82,7 +82,7 @@ class ShopPhoneNumberRegistryService {
 
     public void deletePhoneNumber(ShopId shopId, Long id, ShopChangeActor actor) {
         List<ShopPhoneNumber> phoneNumbers = shopPhoneNumberLoadPort.findAllByShopIdForUpdate(shopId);
-        ShopPhoneNumber phoneNumber = findInShop(phoneNumbers, id);
+        ShopPhoneNumber phoneNumber = requireInShop(phoneNumbers, id);
         shopPhoneNumberSavePort.deleteById(id);
 
         shopChangeHistoryRecorder.record(
@@ -122,7 +122,7 @@ class ShopPhoneNumberRegistryService {
 
     public void designatePrimary(ShopId shopId, Long id, ShopChangeActor actor) {
         List<ShopPhoneNumber> phoneNumbers = shopPhoneNumberLoadPort.findAllByShopIdForUpdate(shopId);
-        ShopPhoneNumber target = findInShop(phoneNumbers, id);
+        ShopPhoneNumber target = requireInShop(phoneNumbers, id);
 
         String previousPrimaryPhoneNumber = null;
         for (ShopPhoneNumber phoneNumber : phoneNumbers) {
@@ -147,11 +147,11 @@ class ShopPhoneNumberRegistryService {
         );
     }
 
-    private ShopPhoneNumber findInShop(List<ShopPhoneNumber> phoneNumbers, Long id) {
+    private ShopPhoneNumber requireInShop(List<ShopPhoneNumber> phoneNumbers, Long id) {
         return phoneNumbers.stream()
             .filter(phoneNumber -> phoneNumber.getId().equals(id))
             .findFirst()
-            .orElseThrow(() -> new ResourceNotFoundException(CeoErrorCode.SHOP_PHONE_NUMBER_NOT_FOUND));
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_PHONE_NUMBER_NOT_FOUND));
     }
 
     private String describePhoneNumber(ShopPhoneNumber phoneNumber) {
@@ -167,8 +167,7 @@ class ShopPhoneNumberRegistryService {
 
     private void syncShopPhoneNumber(Long shopId, String phoneNumber) {
         ShopId targetShopId = ShopId.of(shopId);
-        Shop shop = shopLoadPort.findByIdForUpdate(targetShopId)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
+        Shop shop = shopLoadPort.loadByIdForUpdate(targetShopId);
         shop.changePhoneNumber(phoneNumber);
         shopSavePort.save(shop);
     }

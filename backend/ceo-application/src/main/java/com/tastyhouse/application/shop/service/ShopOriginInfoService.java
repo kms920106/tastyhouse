@@ -13,8 +13,6 @@ import com.tastyhouse.domain.shop.model.ShopChangeType;
 import com.tastyhouse.domain.shop.model.ShopChangeValueFormatter;
 import com.tastyhouse.domain.shop.model.ShopOriginInfo;
 import com.tastyhouse.domain.shop.vo.ShopId;
-import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
-import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.out.write.ShopLoadPort;
 import com.tastyhouse.application.shop.port.out.write.ShopOriginInfoLoadPort;
 import com.tastyhouse.application.shop.port.out.write.ShopOriginInfoSavePort;
@@ -76,8 +74,7 @@ class ShopOriginInfoService {
     }
 
     private void validateShopExists(Long shopId) {
-        shopLoadPort.findById(ShopId.of(shopId))
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
+        shopLoadPort.loadById(ShopId.of(shopId));
     }
 
     private String describeOriginInfo(ShopOriginInfo originInfo) {

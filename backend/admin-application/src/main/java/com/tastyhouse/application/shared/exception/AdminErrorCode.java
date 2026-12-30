@@ -12,15 +12,8 @@ public enum AdminErrorCode implements ApplicationErrorCodeSpec {
 
     REVIEW_REPLY_NOT_FOUND(404, "REVIEW_REPLY_NOT_FOUND", "답글을 찾을 수 없습니다."),
 
-    SHOP_FOOD_TYPE_CATEGORY_NOT_FOUND(404, "SHOP_FOOD_TYPE_CATEGORY_NOT_FOUND", "존재하지 않는 음식 종류 카테고리입니다."),
-    SHOP_PHOTO_CATEGORY_NOT_FOUND(404, "SHOP_PHOTO_CATEGORY_NOT_FOUND", "존재하지 않는 포토 카테고리입니다."),
-    SHOP_PHOTO_CATEGORY_IMAGE_NOT_FOUND(404, "SHOP_PHOTO_CATEGORY_IMAGE_NOT_FOUND", "존재하지 않는 포토 이미지입니다."),
-    SHOP_CHOICE_NOT_FOUND(404, "SHOP_CHOICE_NOT_FOUND", "존재하지 않는 테하 초이스입니다."),
-
     SHOP_NOTICE_ALREADY_HIDDEN(409, "SHOP_NOTICE_ALREADY_HIDDEN", "이미 게시중단된 공지입니다."),
     SHOP_NOTICE_NOT_HIDDEN(409, "SHOP_NOTICE_NOT_HIDDEN", "게시중단 상태가 아닌 공지입니다."),
-
-    SHOP_HYGIENE_BADGE_NOT_FOUND(404, "SHOP_HYGIENE_BADGE_NOT_FOUND", "존재하지 않는 위생 인증 뱃지입니다."),
 
     SHOP_CEO_ALREADY_ASSIGNED(409, "SHOP_CEO_ALREADY_ASSIGNED", "이미 해당 점주가 배정된 가게입니다."),
     SHOP_CEO_NOT_ASSIGNED(409, "SHOP_CEO_NOT_ASSIGNED", "담당 점주가 배정되지 않은 가게입니다."),

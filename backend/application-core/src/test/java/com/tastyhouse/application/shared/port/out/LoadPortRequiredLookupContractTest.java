@@ -32,7 +32,25 @@ import com.tastyhouse.application.rank.port.out.write.RankPeriodLoadPort;
 import com.tastyhouse.application.rank.port.out.write.RankPrizeLoadPort;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
+import com.tastyhouse.application.shop.port.out.write.ShopAmenityLoadPort;
+import com.tastyhouse.application.shop.port.out.write.ShopBusinessHourLoadPort;
+import com.tastyhouse.application.shop.port.out.write.ShopChoiceLoadPort;
+import com.tastyhouse.application.shop.port.out.write.ShopContentBoardLoadPort;
+import com.tastyhouse.application.shop.port.out.write.ShopDeliveryAreaAdjustmentRequestLoadPort;
+import com.tastyhouse.application.shop.port.out.write.ShopDeliveryAreaLoadPort;
+import com.tastyhouse.application.shop.port.out.write.ShopFoodTypeLoadPort;
+import com.tastyhouse.application.shop.port.out.write.ShopHygieneBadgeLoadPort;
+import com.tastyhouse.application.shop.port.out.write.ShopImageChangeRequestLoadPort;
+import com.tastyhouse.application.shop.port.out.write.ShopLoadPort;
+import com.tastyhouse.application.shop.port.out.write.ShopMenuCollectionImageLoadPort;
+import com.tastyhouse.application.shop.port.out.write.ShopNoticeLoadPort;
 import com.tastyhouse.application.shop.port.out.write.ShopOrderNoticeLoadPort;
+import com.tastyhouse.application.shop.port.out.write.ShopPhoneNumberLoadPort;
+import com.tastyhouse.application.shop.port.out.write.ShopPhotoCategoryLoadPort;
+import com.tastyhouse.application.shop.port.out.write.ShopRequestIndexLoadPort;
+import com.tastyhouse.application.shop.port.out.write.ShopRiderGuideLoadPort;
+import com.tastyhouse.application.shop.port.out.write.ShopSuspensionLoadPort;
+import com.tastyhouse.application.shop.port.out.write.ShopTemporaryClosureLoadPort;
 
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -56,7 +74,32 @@ class LoadPortRequiredLookupContractTest {
         new Row(PolicyDocumentLoadPort.class, "loadTypeById", ApplicationErrorCode.POLICY_NOT_FOUND),
         new Row(RankPeriodLoadPort.class, "loadActiveById", ApplicationErrorCode.RANK_PERIOD_NOT_FOUND),
         new Row(RankPrizeLoadPort.class, "loadActiveById", ApplicationErrorCode.RANK_PRIZE_NOT_FOUND),
-        new Row(ShopOrderNoticeLoadPort.class, "loadByShopIdForUpdate", ApplicationErrorCode.SHOP_ORDER_NOTICE_NOT_FOUND)
+        new Row(ShopAmenityLoadPort.class, "loadAmenityCategoryById", ApplicationErrorCode.SHOP_AMENITY_CATEGORY_NOT_FOUND),
+        new Row(ShopBusinessHourLoadPort.class, "loadBreakTimeById", ApplicationErrorCode.SHOP_BREAK_TIME_NOT_FOUND),
+        new Row(ShopBusinessHourLoadPort.class, "loadBusinessHourById", ApplicationErrorCode.SHOP_BUSINESS_HOUR_NOT_FOUND),
+        new Row(ShopChoiceLoadPort.class, "loadById", ApplicationErrorCode.SHOP_CHOICE_NOT_FOUND),
+        new Row(ShopContentBoardLoadPort.class, "loadById", ApplicationErrorCode.SHOP_CONTENT_BOARD_NOT_FOUND),
+        new Row(ShopContentBoardLoadPort.class, "loadByIdForUpdate", ApplicationErrorCode.SHOP_CONTENT_BOARD_NOT_FOUND),
+        new Row(ShopDeliveryAreaAdjustmentRequestLoadPort.class, "loadByIdForUpdate", ApplicationErrorCode.SHOP_DELIVERY_AREA_ADJUSTMENT_REQUEST_NOT_FOUND),
+        new Row(ShopDeliveryAreaLoadPort.class, "loadById", ApplicationErrorCode.SHOP_DELIVERY_AREA_NOT_FOUND),
+        new Row(ShopFoodTypeLoadPort.class, "loadFoodTypeCategoryById", ApplicationErrorCode.SHOP_FOOD_TYPE_CATEGORY_NOT_FOUND),
+        new Row(ShopHygieneBadgeLoadPort.class, "loadById", ApplicationErrorCode.SHOP_HYGIENE_BADGE_NOT_FOUND),
+        new Row(ShopImageChangeRequestLoadPort.class, "loadByIdForUpdate", ApplicationErrorCode.SHOP_IMAGE_CHANGE_REQUEST_NOT_FOUND),
+        new Row(ShopLoadPort.class, "loadById", ApplicationErrorCode.SHOP_NOT_FOUND),
+        new Row(ShopLoadPort.class, "loadByIdForUpdate", ApplicationErrorCode.SHOP_NOT_FOUND),
+        new Row(ShopLoadPort.class, "loadVisibleById", ApplicationErrorCode.SHOP_NOT_FOUND),
+        new Row(ShopMenuCollectionImageLoadPort.class, "loadByIdForUpdate", ApplicationErrorCode.SHOP_MENU_COLLECTION_IMAGE_NOT_FOUND),
+        new Row(ShopNoticeLoadPort.class, "loadByIdForUpdate", ApplicationErrorCode.SHOP_NOTICE_NOT_FOUND),
+        new Row(ShopOrderNoticeLoadPort.class, "loadByShopIdForUpdate", ApplicationErrorCode.SHOP_ORDER_NOTICE_NOT_FOUND),
+        new Row(ShopPhoneNumberLoadPort.class, "loadShopIdById", ApplicationErrorCode.SHOP_PHONE_NUMBER_NOT_FOUND),
+        new Row(ShopPhotoCategoryLoadPort.class, "loadPhotoCategoryById", ApplicationErrorCode.SHOP_PHOTO_CATEGORY_NOT_FOUND),
+        new Row(ShopPhotoCategoryLoadPort.class, "loadPhotoCategoryImageById", ApplicationErrorCode.SHOP_PHOTO_CATEGORY_IMAGE_NOT_FOUND),
+        new Row(ShopRequestIndexLoadPort.class, "loadById", ApplicationErrorCode.SHOP_REQUEST_NOT_FOUND),
+        new Row(ShopRequestIndexLoadPort.class, "loadByRequestTypeAndSourceRequestId", ApplicationErrorCode.SHOP_REQUEST_NOT_FOUND),
+        new Row(ShopRiderGuideLoadPort.class, "loadByShopId", ApplicationErrorCode.SHOP_RIDER_VISIT_GUIDE_NOT_FOUND),
+        new Row(ShopRiderGuideLoadPort.class, "loadByShopIdForUpdate", ApplicationErrorCode.SHOP_RIDER_VISIT_GUIDE_NOT_FOUND),
+        new Row(ShopSuspensionLoadPort.class, "loadById", ApplicationErrorCode.SHOP_SUSPENSION_NOT_FOUND),
+        new Row(ShopTemporaryClosureLoadPort.class, "loadById", ApplicationErrorCode.SHOP_TEMPORARY_CLOSURE_NOT_FOUND)
     );
 
     @Test

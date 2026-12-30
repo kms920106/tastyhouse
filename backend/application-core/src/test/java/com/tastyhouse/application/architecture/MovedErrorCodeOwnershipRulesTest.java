@@ -36,7 +36,16 @@ class MovedErrorCodeOwnershipRulesTest {
         Map.entry(ApplicationErrorCode.PARTNERSHIP_REQUEST_NOT_FOUND, ModuleOrigin.ADMIN),
         Map.entry(ApplicationErrorCode.POLICY_NOT_FOUND, ModuleOrigin.ADMIN),
         Map.entry(ApplicationErrorCode.RANK_PERIOD_NOT_FOUND, ModuleOrigin.ADMIN),
-        Map.entry(ApplicationErrorCode.RANK_PRIZE_NOT_FOUND, ModuleOrigin.ADMIN)
+        Map.entry(ApplicationErrorCode.RANK_PRIZE_NOT_FOUND, ModuleOrigin.ADMIN),
+        Map.entry(ApplicationErrorCode.SHOP_CHOICE_NOT_FOUND, ModuleOrigin.ADMIN),
+        Map.entry(ApplicationErrorCode.SHOP_DELIVERY_AREA_NOT_FOUND, ModuleOrigin.CEO),
+        Map.entry(ApplicationErrorCode.SHOP_FOOD_TYPE_CATEGORY_NOT_FOUND, ModuleOrigin.ADMIN),
+        Map.entry(ApplicationErrorCode.SHOP_HYGIENE_BADGE_NOT_FOUND, ModuleOrigin.ADMIN),
+        Map.entry(ApplicationErrorCode.SHOP_PHONE_NUMBER_NOT_FOUND, ModuleOrigin.CEO),
+        Map.entry(ApplicationErrorCode.SHOP_PHOTO_CATEGORY_IMAGE_NOT_FOUND, ModuleOrigin.ADMIN),
+        Map.entry(ApplicationErrorCode.SHOP_PHOTO_CATEGORY_NOT_FOUND, ModuleOrigin.ADMIN),
+        Map.entry(ApplicationErrorCode.SHOP_SUSPENSION_NOT_FOUND, ModuleOrigin.CEO),
+        Map.entry(ApplicationErrorCode.SHOP_TEMPORARY_CLOSURE_NOT_FOUND, ModuleOrigin.CEO)
     );
 
     private final JavaClasses classes = new ClassFileImporter()

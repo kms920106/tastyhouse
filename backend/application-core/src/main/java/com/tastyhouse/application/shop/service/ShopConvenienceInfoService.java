@@ -19,7 +19,6 @@ import com.tastyhouse.domain.shop.vo.ShopAmenityCategoryId;
 import com.tastyhouse.domain.shop.vo.ShopId;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
-import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.out.write.ShopAmenityLoadPort;
 import com.tastyhouse.application.shop.port.out.write.ShopAmenitySavePort;
 import com.tastyhouse.application.shop.port.out.write.ShopConvenienceInfoLoadPort;
@@ -117,8 +116,7 @@ class ShopConvenienceInfoService {
     }
 
     public Long assignAmenity(Long shopId, Long amenityCategoryId, ShopChangeActor actor) {
-        ShopAmenityCategory amenityCategory = shopAmenityLoadPort.findAmenityCategoryById(amenityCategoryId)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_AMENITY_CATEGORY_NOT_FOUND));
+        ShopAmenityCategory amenityCategory = shopAmenityLoadPort.loadAmenityCategoryById(amenityCategoryId);
 
         ShopAmenity amenity = shopAmenitySavePort.saveAmenity(
             ShopAmenity.of(ShopId.of(shopId), ShopAmenityCategoryId.of(amenityCategoryId))
@@ -136,8 +134,7 @@ class ShopConvenienceInfoService {
     }
 
     public void unassignAmenity(Long shopId, Long amenityCategoryId, ShopChangeActor actor) {
-        ShopAmenityCategory amenityCategory = shopAmenityLoadPort.findAmenityCategoryById(amenityCategoryId)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_AMENITY_CATEGORY_NOT_FOUND));
+        ShopAmenityCategory amenityCategory = shopAmenityLoadPort.loadAmenityCategoryById(amenityCategoryId);
 
         shopAmenitySavePort.deleteAmenityByShopIdAndCategoryId(shopId, amenityCategoryId);
 
@@ -187,8 +184,7 @@ class ShopConvenienceInfoService {
     }
 
     private void validateDisplayLocation(Long shopId, BigDecimal displayLatitude, BigDecimal displayLongitude) {
-        Shop shop = shopLoadPort.findById(ShopId.of(shopId))
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
+        Shop shop = shopLoadPort.loadById(ShopId.of(shopId));
 
         double distanceMeters = GeoDistance.distanceMeters(
             displayLatitude, displayLongitude, shop.getLatitude(), shop.getLongitude()

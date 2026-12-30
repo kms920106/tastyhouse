@@ -5,8 +5,6 @@ import org.springframework.stereotype.Service;
 import com.tastyhouse.domain.shop.model.Shop;
 import com.tastyhouse.domain.shop.vo.ShopId;
 import com.tastyhouse.application.product.port.out.StorePriceVerificationPort;
-import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
-import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.out.write.ShopLoadPort;
 import com.tastyhouse.application.shop.port.out.write.ShopSavePort;
 
@@ -23,30 +21,20 @@ class StorePriceVerificationAdapter implements StorePriceVerificationPort {
 
     @Override
     public boolean isStorePriceVerified(Long shopId) {
-        return loadShop(shopId).isStorePriceVerified();
+        return shopLoadPort.loadById(ShopId.of(shopId)).isStorePriceVerified();
     }
 
     @Override
     public void verifyStorePrice(Long shopId) {
-        Shop shop = loadShopForUpdate(shopId);
+        Shop shop = shopLoadPort.loadByIdForUpdate(ShopId.of(shopId));
         shop.verifyStorePrice();
         shopSavePort.save(shop);
     }
 
     @Override
     public void clearStorePriceVerification(Long shopId) {
-        Shop shop = loadShopForUpdate(shopId);
+        Shop shop = shopLoadPort.loadByIdForUpdate(ShopId.of(shopId));
         shop.clearStorePriceVerification();
         shopSavePort.save(shop);
-    }
-
-    private Shop loadShop(Long shopId) {
-        return shopLoadPort.findById(ShopId.of(shopId))
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
-    }
-
-    private Shop loadShopForUpdate(Long shopId) {
-        return shopLoadPort.findByIdForUpdate(ShopId.of(shopId))
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
     }
 }

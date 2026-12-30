@@ -18,14 +18,12 @@ class ShopContentBoardOwnerReader {
     }
 
     public ShopContentBoard loadOwnedContentBoard(Long shopId, Long contentBoardId) {
-        ShopContentBoard shopContentBoard = shopContentBoardLoadPort.findById(contentBoardId)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_CONTENT_BOARD_NOT_FOUND));
+        ShopContentBoard shopContentBoard = shopContentBoardLoadPort.loadById(contentBoardId);
         return requireOwnedBy(shopId, shopContentBoard);
     }
 
     public ShopContentBoard loadOwnedContentBoardForUpdate(Long shopId, Long contentBoardId) {
-        ShopContentBoard shopContentBoard = shopContentBoardLoadPort.findByIdForUpdate(contentBoardId)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_CONTENT_BOARD_NOT_FOUND));
+        ShopContentBoard shopContentBoard = shopContentBoardLoadPort.loadByIdForUpdate(contentBoardId);
         return requireOwnedBy(shopId, shopContentBoard);
     }
 

@@ -1115,7 +1115,7 @@ wither 3개가 빠져 **현재 13개**다 — `MenuReviewWritableItemResult#with
 
 메뉴 가격 저장은 product 컨텍스트의 규칙이지만, "매장가·픽업가를 설정할 수 있는가"와 "배달가가 매장가를 넘어 인증을 내려야 하는가"는 **가게 단위 상태**다. 컨텍스트 경계 규칙(`ServiceContextBoundaryTest`)이 타 컨텍스트의 `model`·write 포트(`port.out.write`, 03a 이전 `repository`, 03b 동안 `store` — **persistence domain 재허용으로 다시 `port.out.write`**)·`service` 직접 참조를 금지하므로, product는 이 포트로만 그 상태를 다룬다 — **`ShopLoadPort`·`ShopSavePort`를 직접 주입하면 신규 위반이 되고 봉인 목록은 늘릴 수 없다.**
 
-구현은 `StorePriceVerificationAdapter`(`backend/application-core/src/main/java/com/tastyhouse/application/shop/service/StorePriceVerificationAdapter.java`, `@Service`)가 `ShopLoadPort`·`ShopSavePort`에 위임한다. 도메인 모델 `Shop`을 로드해 `verifyStorePrice()`/`clearStorePriceVerification()`을 호출하고 `ResourceNotFoundException(SHOP_NOT_FOUND)`를 던지므로 application 계층에 둔다(persistence 조회 DAO는 domain을 모른다). 저장하는 두 메서드만 `findByIdForUpdate`로 읽고, 손님 화면도 쓰는 `isStorePriceVerified`는 잠그지 않는다. **shop에 둔 이유는 `ShopRequestIndexSyncAdapter`와 같다** — product 쪽에 두면 어댑터가 shop의 write 포트를 참조해 `ServiceContextBoundaryTest` 위반이 되고, shop에 두면 "shop이 product의 포트(`port.out`)를 구현"하는 허용된 방향만 남는다.
+구현은 `StorePriceVerificationAdapter`(`backend/application-core/src/main/java/com/tastyhouse/application/shop/service/StorePriceVerificationAdapter.java`, `@Service`)가 `ShopLoadPort`·`ShopSavePort`에 위임한다. 도메인 모델 `Shop`을 로드해 `verifyStorePrice()`/`clearStorePriceVerification()`을 호출하고 `ResourceNotFoundException(SHOP_NOT_FOUND)`를 던지므로 application 계층에 둔다(persistence 조회 DAO는 domain을 모른다). 저장하는 두 메서드만 `loadByIdForUpdate`로 잠가 읽고, 손님 화면도 쓰는 `isStorePriceVerified`는 잠그지 않는 `loadById`로 읽는다. **shop에 둔 이유는 `ShopRequestIndexSyncAdapter`와 같다** — product 쪽에 두면 어댑터가 shop의 write 포트를 참조해 `ServiceContextBoundaryTest` 위반이 되고, shop에 두면 "shop이 product의 포트(`port.out`)를 구현"하는 허용된 방향만 남는다.
 
 #### `StorePriceVerificationService` — 애그리거트를 product가 소유하는 배치 (위 포트와 짝)
 
@@ -1482,7 +1482,7 @@ domain의 write 포트를 주입하지 않는다. 그 결과 아래가 **구조�
 
 ### 도메인 계산 입력은 표현용 투영으로 대체하지 않는다
 
-**대상**: `backend/web-application/src/main/java/com/tastyhouse/application/shop/service/ShopDeliveryTipViewQueryService.java` → `findVisibleShopAggregate`
+**대상**: `backend/web-application/src/main/java/com/tastyhouse/application/shop/service/ShopDeliveryTipViewQueryService.java` → `getShopDeliveryTip`
 
 표현용 단건 조회와 달리 **도메인 서비스에 넘길 도메인 모델이 필요한 조회는 write 포트를 쓴다.**
 계산기가 도메인 모델을 받으므로 표현용 Result를 도메인으로 되돌리는 역변환을 두지 않기 위함이며,

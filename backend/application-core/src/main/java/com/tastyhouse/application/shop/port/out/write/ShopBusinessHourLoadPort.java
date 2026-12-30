@@ -6,6 +6,8 @@ import java.util.Optional;
 import com.tastyhouse.domain.shop.model.ShopBreakTime;
 import com.tastyhouse.domain.shop.model.ShopBusinessHour;
 import com.tastyhouse.domain.shop.model.ShopClosedDay;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 public interface ShopBusinessHourLoadPort {
 
@@ -13,9 +15,19 @@ public interface ShopBusinessHourLoadPort {
 
     Optional<ShopBusinessHour> findBusinessHourById(Long id);
 
+    default ShopBusinessHour loadBusinessHourById(Long id) {
+        return findBusinessHourById(id)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_BUSINESS_HOUR_NOT_FOUND));
+    }
+
     List<ShopBreakTime> findBreakTimesByShopId(Long shopId);
 
     Optional<ShopBreakTime> findBreakTimeById(Long id);
+
+    default ShopBreakTime loadBreakTimeById(Long id) {
+        return findBreakTimeById(id)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_BREAK_TIME_NOT_FOUND));
+    }
 
     List<ShopClosedDay> findClosedDaysByShopId(Long shopId);
 

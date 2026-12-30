@@ -23,7 +23,6 @@ import com.tastyhouse.domain.shop.model.ShopDeliveryTipContext;
 import com.tastyhouse.domain.shop.vo.ShopId;
 import com.tastyhouse.application.holiday.service.PublicHolidayCalendar;
 import com.tastyhouse.application.member.port.out.write.MemberDeliveryAddressLoadPort;
-import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shared.exception.WebErrorCode;
@@ -75,7 +74,7 @@ class ShopDeliveryTipViewQueryService implements ShopDeliveryTipViewQueryUseCase
         Integer orderAmount,
         String orderMethod
     ) {
-        Shop shop = findVisibleShopAggregate(shopId);
+        Shop shop = shopLoadPort.loadVisibleById(ShopId.of(shopId));
 
         ShopDeliveryTipRangeResult tipRange = shopDeliveryTipQueryPort.findTipRange(shopId);
         ShopDeliveryTipSettingResult setting = shopDeliveryTipQueryPort.findSetting(shopId).orElse(null);
@@ -229,10 +228,5 @@ class ShopDeliveryTipViewQueryService implements ShopDeliveryTipViewQueryUseCase
             return null;
         }
         return dto;
-    }
-
-    private Shop findVisibleShopAggregate(Long shopId) {
-        return shopLoadPort.findVisibleById(ShopId.of(shopId))
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
     }
 }

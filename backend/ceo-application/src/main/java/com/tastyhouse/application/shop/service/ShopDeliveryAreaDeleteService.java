@@ -5,8 +5,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.tastyhouse.domain.shop.model.ShopChangeActor;
 import com.tastyhouse.domain.shop.model.ShopDeliveryArea;
-import com.tastyhouse.application.shared.exception.CeoErrorCode;
-import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.in.ShopDeliveryAreaDeleteCommand;
 import com.tastyhouse.application.shop.port.in.ShopDeliveryAreaDeleteUseCase;
 import com.tastyhouse.application.shop.port.out.write.ShopDeliveryAreaLoadPort;
@@ -34,8 +32,7 @@ class ShopDeliveryAreaDeleteService implements ShopDeliveryAreaDeleteUseCase {
         Long ceoId = command.ceoId();
         Long deliveryAreaId = command.deliveryAreaId();
 
-        ShopDeliveryArea deliveryArea = shopDeliveryAreaLoadPort.findById(deliveryAreaId)
-            .orElseThrow(() -> new ResourceNotFoundException(CeoErrorCode.SHOP_DELIVERY_AREA_NOT_FOUND));
+        ShopDeliveryArea deliveryArea = shopDeliveryAreaLoadPort.loadById(deliveryAreaId);
         shopOwnershipValidator.validateOwnership(ceoId, deliveryArea.getShopId().value());
 
         ShopChangeActor actor = ShopChangeActor.ceo(ceoId);

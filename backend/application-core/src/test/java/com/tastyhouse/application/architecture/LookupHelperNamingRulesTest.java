@@ -30,13 +30,7 @@ class LookupHelperNamingRulesTest {
         "com.tastyhouse.application.coupon.service.CouponDeleteService.findCouponForUpdateOrThrow(com.tastyhouse.domain.coupon.vo.CouponId)",
         "com.tastyhouse.application.coupon.service.CouponIssueService.findCouponOrThrow(com.tastyhouse.domain.coupon.vo.CouponId)",
         "com.tastyhouse.application.coupon.service.CouponUpdateService.findCouponForUpdateOrThrow(com.tastyhouse.domain.coupon.vo.CouponId)",
-        "com.tastyhouse.application.point.service.PointLedgerService.findPointOrThrow(com.tastyhouse.domain.member.vo.MemberId)",
-        "com.tastyhouse.application.shop.service.ShopDeliveryAreaAdjustmentService.findRequestForUpdate(java.lang.Long)",
-        "com.tastyhouse.application.shop.service.ShopDeliveryTipViewQueryService.findVisibleShopAggregate(java.lang.Long)",
-        "com.tastyhouse.application.shop.service.ShopPhoneNumberRegistryService.findInShop(java.util.List, java.lang.Long)",
-        "com.tastyhouse.application.shop.service.ShopRiderGuideService.findActiveShop(java.lang.Long)",
-        "com.tastyhouse.application.shop.service.ShopRiderGuideService.findOrCreateForUpdate(java.lang.Long)",
-        "com.tastyhouse.application.shop.service.ShopRiderGuideService.findShop(java.lang.Long)"
+        "com.tastyhouse.application.point.service.PointLedgerService.findPointOrThrow(com.tastyhouse.domain.member.vo.MemberId)"
     );
 
     private final JavaClasses classes = new ClassFileImporter()

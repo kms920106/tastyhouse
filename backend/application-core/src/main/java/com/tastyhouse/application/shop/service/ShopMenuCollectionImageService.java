@@ -51,13 +51,13 @@ class ShopMenuCollectionImageService {
     }
 
     public void approve(ShopMenuCollectionImageId imageId) {
-        ShopMenuCollectionImage image = loadImageForUpdate(imageId);
+        ShopMenuCollectionImage image = imageLoadPort.loadByIdForUpdate(imageId);
         image.approve();
         imageSavePort.save(image);
     }
 
     public void reject(ShopMenuCollectionImageId imageId, String rejectReason) {
-        ShopMenuCollectionImage image = loadImageForUpdate(imageId);
+        ShopMenuCollectionImage image = imageLoadPort.loadByIdForUpdate(imageId);
         image.reject(rejectReason);
         imageSavePort.save(image);
     }
@@ -112,11 +112,6 @@ class ShopMenuCollectionImageService {
                 imageSavePort.save(image);
             }
         }
-    }
-
-    private ShopMenuCollectionImage loadImageForUpdate(ShopMenuCollectionImageId imageId) {
-        return imageLoadPort.findByIdForUpdate(imageId)
-            .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.SHOP_MENU_COLLECTION_IMAGE_NOT_FOUND));
     }
 
     private void requireShopExists(ShopId shopId) {

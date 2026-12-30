@@ -114,7 +114,7 @@ class ShopLifecycleService {
         Long thumbnailImageFileId
     ) {
         validateStationExists(stationId);
-        Shop shop = loadShopForUpdate(shopId);
+        Shop shop = shopLoadPort.loadByIdForUpdate(shopId);
         shop.update(
             StationId.of(stationId),
             name,
@@ -129,19 +129,19 @@ class ShopLifecycleService {
     }
 
     public void closeShop(ShopId shopId) {
-        Shop shop = loadShopForUpdate(shopId);
+        Shop shop = shopLoadPort.loadByIdForUpdate(shopId);
         shop.close();
         shopSavePort.save(shop);
     }
 
     public void changeCupDepositEnabled(ShopId shopId, boolean cupDepositEnabled) {
-        Shop shop = loadShopForUpdate(shopId);
+        Shop shop = shopLoadPort.loadByIdForUpdate(shopId);
         shop.changeCupDepositEnabled(cupDepositEnabled);
         shopSavePort.save(shop);
     }
 
     public void updateHolidayClosure(ShopId shopId, boolean closedOnPublicHolidays, ShopChangeActor actor) {
-        Shop shop = loadShopForUpdate(shopId);
+        Shop shop = shopLoadPort.loadByIdForUpdate(shopId);
         String previousValue = describeHolidayClosure(shop.isClosedOnPublicHolidays());
 
         shop.updateHolidayClosure(closedOnPublicHolidays);
@@ -161,7 +161,7 @@ class ShopLifecycleService {
         if (shopImageApprovalService.existsPendingByShopId(shopId.value())) {
             throw new ApplicationException(ApplicationErrorCode.SHOP_STATUS_CHANGE_BLOCKED_BY_PENDING_REQUEST);
         }
-        Shop shop = loadShopForUpdate(shopId);
+        Shop shop = shopLoadPort.loadByIdForUpdate(shopId);
         String previousValue = describeVisibility(shop.isHidden());
 
         if (hidden) {
@@ -223,19 +223,9 @@ class ShopLifecycleService {
             shopBookmarkSavePort.deleteByShopIdAndMemberId(shopId, memberId);
             return false;
         }
-        loadShop(ShopId.of(shopId));
+        shopLoadPort.loadById(ShopId.of(shopId));
         shopBookmarkSavePort.save(ShopBookmark.of(ShopId.of(shopId), memberId));
         return true;
-    }
-
-    private Shop loadShop(ShopId shopId) {
-        return shopLoadPort.findById(shopId)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
-    }
-
-    private Shop loadShopForUpdate(ShopId shopId) {
-        return shopLoadPort.findByIdForUpdate(shopId)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
     }
 
     private void validateStationExists(Long stationId) {

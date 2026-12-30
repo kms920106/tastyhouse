@@ -8,7 +8,6 @@ import com.tastyhouse.domain.product.model.Product;
 import com.tastyhouse.domain.product.model.ProductOptionGroup;
 import com.tastyhouse.domain.product.model.ProductOptionGroupType;
 import com.tastyhouse.domain.product.vo.ProductId;
-import com.tastyhouse.domain.shop.model.Shop;
 import com.tastyhouse.domain.shop.vo.ShopId;
 import com.tastyhouse.application.product.port.in.ProductOptionGroupOwnerCreateCommand;
 import com.tastyhouse.application.product.port.in.ProductOptionGroupOwnerCreateUseCase;
@@ -70,7 +69,7 @@ class ProductOptionGroupOwnerCreateService implements ProductOptionGroupOwnerCre
         ProductOptionGroupType resolvedGroupType = ProductOptionGroupType.from(groupType);
 
         if (resolvedGroupType.isCupDeposit()) {
-            loadShop(shopId).validateCupDepositEnabled();
+            shopLoadPort.loadById(ShopId.of(shopId)).validateCupDepositEnabled();
         }
         CupDepositOptionRule.validateDepositGroupSelectRange(
             resolvedGroupType, required, multipleSelect, minSelect, maxSelect
@@ -90,11 +89,6 @@ class ProductOptionGroupOwnerCreateService implements ProductOptionGroupOwnerCre
             resolvedGroupType
         );
         return created.getId();
-    }
-
-    private Shop loadShop(Long shopId) {
-        return shopLoadPort.findById(ShopId.of(shopId))
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
     }
 
     private Product loadOwnedProduct(Long shopId, Long productId) {

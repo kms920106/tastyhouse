@@ -18,12 +18,9 @@ public enum CeoErrorCode implements ApplicationErrorCodeSpec {
         "리뷰 작성일로부터 30일이 지나 답변을 등록할 수 없습니다."),
     REVIEW_DATE_RANGE_INVALID(400, "REVIEW_DATE_RANGE_INVALID", "조회 시작일이 종료일보다 늦을 수 없습니다."),
 
-    SHOP_TEMPORARY_CLOSURE_NOT_FOUND(404, "SHOP_TEMPORARY_CLOSURE_NOT_FOUND", "존재하지 않는 임시 휴무입니다."),
     SHOP_TEMPORARY_CLOSURE_LIMIT_EXCEEDED(400, "SHOP_TEMPORARY_CLOSURE_LIMIT_EXCEEDED", "임시 휴무는 누적 30일을 초과할 수 없습니다."),
-    SHOP_PHONE_NUMBER_NOT_FOUND(404, "SHOP_PHONE_NUMBER_NOT_FOUND", "존재하지 않는 가게 전화번호입니다."),
     SHOP_PHONE_NUMBER_LIMIT_EXCEEDED(400, "SHOP_PHONE_NUMBER_LIMIT_EXCEEDED", "가게 전화번호는 최대 10개까지 등록할 수 있습니다."),
 
-    SHOP_SUSPENSION_NOT_FOUND(404, "SHOP_SUSPENSION_NOT_FOUND", "존재하지 않는 영업 임시중지입니다."),
     SHOP_CONTENT_BOARD_LIMIT_EXCEEDED(400, "SHOP_CONTENT_BOARD_LIMIT_EXCEEDED", "콘텐츠보드는 최대 4개까지 등록할 수 있습니다."),
     SHOP_NOTICE_IMAGE_LIMIT_EXCEEDED(400, "SHOP_NOTICE_IMAGE_LIMIT_EXCEEDED", "공지 이미지는 최대 3장까지 등록할 수 있습니다."),
 
@@ -35,7 +32,6 @@ public enum CeoErrorCode implements ApplicationErrorCodeSpec {
     SHOP_DELIVERY_TIP_REGION_NOT_IN_DELIVERY_AREA(400, "SHOP_DELIVERY_TIP_REGION_NOT_IN_DELIVERY_AREA", "배달가능지역으로 설정된 행정동만 선택할 수 있습니다."),
     SHOP_DELIVERY_TIP_REGION_DUPLICATED(409, "SHOP_DELIVERY_TIP_REGION_DUPLICATED", "이미 등록된 지역입니다."),
 
-    SHOP_DELIVERY_AREA_NOT_FOUND(404, "SHOP_DELIVERY_AREA_NOT_FOUND", "배달가능지역을 찾을 수 없습니다."),
     SHOP_DELIVERY_AREA_DUPLICATED(409, "SHOP_DELIVERY_AREA_DUPLICATED", "이미 등록된 배달가능지역입니다."),
     SHOP_DELIVERY_AREA_IN_USE(409, "SHOP_DELIVERY_AREA_IN_USE", "지역별 배달팁이 설정된 지역은 삭제할 수 없습니다."),
     ADMIN_DONG_NOT_FOUND(404, "ADMIN_DONG_NOT_FOUND", "행정동을 찾을 수 없습니다."),
