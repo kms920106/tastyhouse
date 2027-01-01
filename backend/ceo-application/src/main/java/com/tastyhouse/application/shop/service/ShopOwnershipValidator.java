@@ -7,6 +7,7 @@ import com.tastyhouse.domain.shop.model.Shop;
 import com.tastyhouse.domain.shop.vo.ShopId;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.out.write.ShopLoadPort;
 
 @Component
@@ -19,13 +20,15 @@ public class ShopOwnershipValidator {
     }
 
     public Shop validateOwnership(Long ceoId, Long shopId) {
-        Shop shop = shopLoadPort.loadById(ShopId.of(shopId));
+        Shop shop = shopLoadPort.findById(ShopId.of(shopId))
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
         requireOwner(shop, ceoId);
         return shop;
     }
 
     public Shop validateOwnershipForUpdate(Long ceoId, Long shopId) {
-        Shop shop = shopLoadPort.loadByIdForUpdate(ShopId.of(shopId));
+        Shop shop = shopLoadPort.findByIdForUpdate(ShopId.of(shopId))
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
         requireOwner(shop, ceoId);
         return shop;
     }

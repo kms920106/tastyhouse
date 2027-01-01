@@ -9,6 +9,8 @@ import com.tastyhouse.application.notice.port.in.NoticeDeleteCommand;
 import com.tastyhouse.application.notice.port.in.NoticeDeleteUseCase;
 import com.tastyhouse.application.notice.port.out.write.NoticeLoadPort;
 import com.tastyhouse.application.notice.port.out.write.NoticeSavePort;
+import com.tastyhouse.application.shared.exception.AdminErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -25,7 +27,8 @@ class NoticeDeleteService implements NoticeDeleteUseCase {
     @Override
     public void deleteNotice(NoticeDeleteCommand command) {
         NoticeId noticeId = NoticeId.of(command.noticeId());
-        Notice notice = noticeLoadPort.loadActiveById(noticeId);
+        Notice notice = noticeLoadPort.findActiveById(noticeId)
+            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.NOTICE_NOT_FOUND));
 
         notice.delete();
         noticeSavePort.save(notice);

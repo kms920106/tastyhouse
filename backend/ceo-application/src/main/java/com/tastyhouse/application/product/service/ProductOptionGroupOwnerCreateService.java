@@ -69,7 +69,9 @@ class ProductOptionGroupOwnerCreateService implements ProductOptionGroupOwnerCre
         ProductOptionGroupType resolvedGroupType = ProductOptionGroupType.from(groupType);
 
         if (resolvedGroupType.isCupDeposit()) {
-            shopLoadPort.loadById(ShopId.of(shopId)).validateCupDepositEnabled();
+            shopLoadPort.findById(ShopId.of(shopId))
+                .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND))
+                .validateCupDepositEnabled();
         }
         CupDepositOptionRule.validateDepositGroupSelectRange(
             resolvedGroupType, required, multipleSelect, minSelect, maxSelect
@@ -92,7 +94,8 @@ class ProductOptionGroupOwnerCreateService implements ProductOptionGroupOwnerCre
     }
 
     private Product loadOwnedProduct(Long shopId, Long productId) {
-        Product product = productLoadPort.loadActiveById(ProductId.of(productId));
+        Product product = productLoadPort.findActiveById(ProductId.of(productId))
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
         if (!product.getShopId().equals(ShopId.of(shopId))) {
             throw new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND);
         }

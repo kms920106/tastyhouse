@@ -9,6 +9,8 @@ import com.tastyhouse.application.partnership.port.in.PartnershipDeleteCommand;
 import com.tastyhouse.application.partnership.port.in.PartnershipDeleteUseCase;
 import com.tastyhouse.application.partnership.port.out.write.PartnershipLoadPort;
 import com.tastyhouse.application.partnership.port.out.write.PartnershipSavePort;
+import com.tastyhouse.application.shared.exception.AdminErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -25,7 +27,8 @@ class PartnershipDeleteService implements PartnershipDeleteUseCase {
     @Override
     public void deletePartnershipRequest(PartnershipDeleteCommand command) {
         PartnershipRequestId partnershipRequestId = PartnershipRequestId.of(command.partnershipRequestId());
-        PartnershipRequest partnershipRequest = partnershipLoadPort.loadActiveById(partnershipRequestId);
+        PartnershipRequest partnershipRequest = partnershipLoadPort.findActiveById(partnershipRequestId)
+            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.PARTNERSHIP_REQUEST_NOT_FOUND));
 
         partnershipRequest.delete();
         partnershipSavePort.save(partnershipRequest);

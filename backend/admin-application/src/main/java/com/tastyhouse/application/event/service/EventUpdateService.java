@@ -11,6 +11,8 @@ import com.tastyhouse.application.event.port.in.EventUpdateCommand;
 import com.tastyhouse.application.event.port.in.EventUpdateUseCase;
 import com.tastyhouse.application.event.port.out.write.EventLoadPort;
 import com.tastyhouse.application.event.port.out.write.EventSavePort;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -29,7 +31,8 @@ class EventUpdateService implements EventUpdateUseCase {
         Long thumbnailImageFileId = command.thumbnailImageFileId();
         Long bannerImageFileId = command.bannerImageFileId();
         EventId eventId = EventId.of(command.eventId());
-        Event event = eventLoadPort.loadActiveById(eventId);
+        Event event = eventLoadPort.findActiveById(eventId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.EVENT_NOT_FOUND));
 
         event.update(
             command.name(),

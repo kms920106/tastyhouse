@@ -10,6 +10,7 @@ import com.tastyhouse.application.ceo.port.out.write.CeoReplyPhraseLoadPort;
 import com.tastyhouse.application.ceo.port.out.write.CeoReplyPhraseSavePort;
 import com.tastyhouse.application.shared.exception.ApplicationException;
 import com.tastyhouse.application.shared.exception.CeoErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 class CeoReplyPhraseService {
@@ -59,7 +60,8 @@ class CeoReplyPhraseService {
     }
 
     private CeoReplyPhrase loadOwnPhrase(Long ceoId, Long phraseId) {
-        CeoReplyPhrase phrase = ceoReplyPhraseLoadPort.loadById(CeoReplyPhraseId.of(phraseId));
+        CeoReplyPhrase phrase = ceoReplyPhraseLoadPort.findById(CeoReplyPhraseId.of(phraseId))
+            .orElseThrow(() -> new ResourceNotFoundException(CeoErrorCode.CEO_REPLY_PHRASE_NOT_FOUND));
         if (!phrase.getCeoId().equals(CeoId.of(ceoId))) {
             throw new ApplicationException(CeoErrorCode.CEO_REPLY_PHRASE_ACCESS_DENIED);
         }

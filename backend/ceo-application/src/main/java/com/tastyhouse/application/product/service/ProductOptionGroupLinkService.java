@@ -22,6 +22,7 @@ import com.tastyhouse.application.product.port.out.write.ProductOptionGroupLinkS
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
 import com.tastyhouse.application.shared.exception.CeoErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 class ProductOptionGroupLinkService {
@@ -51,7 +52,8 @@ class ProductOptionGroupLinkService {
     }
 
     public void unlink(ProductId productId, ProductOptionGroupId optionGroupId) {
-        ProductOptionGroupLink link = linkLoadPort.loadByProductIdAndOptionGroupId(productId, optionGroupId);
+        ProductOptionGroupLink link = linkLoadPort.findByProductIdAndOptionGroupId(productId, optionGroupId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_OPTION_GROUP_NOT_FOUND));
 
         if (linkLoadPort.findAllByOptionGroupId(optionGroupId).size() <= 1) {
             throw new ApplicationException(CeoErrorCode.PRODUCT_OPTION_GROUP_LAST_LINK_CANNOT_UNLINK);
@@ -117,7 +119,8 @@ class ProductOptionGroupLinkService {
     }
 
     private void validateSameShop(ProductId productId, ProductOptionGroupId optionGroupId) {
-        Product product = productLoadPort.loadActiveById(productId);
+        Product product = productLoadPort.findActiveById(productId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
 
         ShopId owner = findOwningShopId(optionGroupId);
         if (owner != null && !owner.equals(product.getShopId())) {

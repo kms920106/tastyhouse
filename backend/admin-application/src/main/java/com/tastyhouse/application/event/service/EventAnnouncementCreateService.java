@@ -11,7 +11,9 @@ import com.tastyhouse.application.event.port.out.write.EventAnnouncementLoadPort
 import com.tastyhouse.application.event.port.out.write.EventAnnouncementSavePort;
 import com.tastyhouse.application.event.port.out.write.EventLoadPort;
 import com.tastyhouse.application.shared.exception.AdminErrorCode;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -46,6 +48,7 @@ class EventAnnouncementCreateService implements EventAnnouncementCreateUseCase {
     }
 
     private void verifyEventExists(EventId eventId) {
-        eventLoadPort.loadActiveById(eventId);
+        eventLoadPort.findActiveById(eventId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.EVENT_NOT_FOUND));
     }
 }

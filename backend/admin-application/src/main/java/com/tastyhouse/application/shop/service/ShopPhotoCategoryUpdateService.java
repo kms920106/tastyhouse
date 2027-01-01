@@ -4,6 +4,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.tastyhouse.domain.shop.model.ShopPhotoCategory;
+import com.tastyhouse.application.shared.exception.AdminErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.in.ShopPhotoCategoryUpdateCommand;
 import com.tastyhouse.application.shop.port.in.ShopPhotoCategoryUpdateUseCase;
 import com.tastyhouse.application.shop.port.out.write.ShopPhotoCategoryLoadPort;
@@ -26,7 +28,8 @@ class ShopPhotoCategoryUpdateService implements ShopPhotoCategoryUpdateUseCase {
         Long categoryId = command.categoryId();
         String name = command.name();
 
-        ShopPhotoCategory photoCategory = shopPhotoCategoryLoadPort.loadPhotoCategoryById(categoryId);
+        ShopPhotoCategory photoCategory = shopPhotoCategoryLoadPort.findPhotoCategoryById(categoryId)
+            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.SHOP_PHOTO_CATEGORY_NOT_FOUND));
         photoCategory.update(name);
         shopPhotoCategorySavePort.savePhotoCategory(photoCategory);
     }

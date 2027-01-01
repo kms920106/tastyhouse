@@ -23,6 +23,7 @@ import com.tastyhouse.domain.shop.model.ShopDeliveryTipContext;
 import com.tastyhouse.domain.shop.vo.ShopId;
 import com.tastyhouse.application.holiday.service.PublicHolidayCalendar;
 import com.tastyhouse.application.member.port.out.write.MemberDeliveryAddressLoadPort;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shared.exception.WebErrorCode;
@@ -74,7 +75,8 @@ class ShopDeliveryTipViewQueryService implements ShopDeliveryTipViewQueryUseCase
         Integer orderAmount,
         String orderMethod
     ) {
-        Shop shop = shopLoadPort.loadVisibleById(ShopId.of(shopId));
+        Shop shop = shopLoadPort.findVisibleById(ShopId.of(shopId))
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
 
         ShopDeliveryTipRangeResult tipRange = shopDeliveryTipQueryPort.findTipRange(shopId);
         ShopDeliveryTipSettingResult setting = shopDeliveryTipQueryPort.findSetting(shopId).orElse(null);

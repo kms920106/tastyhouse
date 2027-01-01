@@ -16,7 +16,9 @@ import com.tastyhouse.domain.shop.model.ShopDeliveryTipBreakdown;
 import com.tastyhouse.domain.shop.model.ShopDeliveryTipCalculator;
 import com.tastyhouse.domain.shop.model.ShopDeliveryTipContext;
 import com.tastyhouse.domain.shop.vo.ShopId;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shared.exception.WebErrorCode;
 import com.tastyhouse.application.shop.port.out.write.ShopDeliveryAreaLoadPort;
 import com.tastyhouse.application.shop.port.out.write.ShopDeliveryTipLoadPort;
@@ -49,7 +51,8 @@ public class ShopOrderContextService {
     }
 
     public OrderableShop loadOrderableShop(ShopId shopId, OrderMethod orderMethod, LocalDateTime at) {
-        Shop shop = shopLoadPort.loadVisibleById(shopId);
+        Shop shop = shopLoadPort.findVisibleById(shopId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
         shopOrderAvailabilityService.validateOrderable(shop, orderMethod, at);
         return new OrderableShop(shop);
     }

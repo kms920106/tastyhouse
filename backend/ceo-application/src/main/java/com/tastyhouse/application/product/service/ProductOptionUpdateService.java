@@ -15,6 +15,8 @@ import com.tastyhouse.application.product.port.in.ProductOptionUpdateUseCase;
 import com.tastyhouse.application.product.port.out.write.ProductOptionGroupLoadPort;
 import com.tastyhouse.application.product.port.out.write.ProductOptionLoadPort;
 import com.tastyhouse.application.product.port.out.write.ProductOptionSavePort;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.service.ProhibitedWordValidator;
 import com.tastyhouse.application.shop.service.ShopOwnershipValidator;
 
@@ -84,7 +86,8 @@ class ProductOptionUpdateService implements ProductOptionUpdateUseCase {
     }
 
     private void validateZeroPriceOptionAfterChange(ProductOption changed) {
-        ProductOptionGroup group = productOptionGroupLoadPort.loadById(changed.getOptionGroupId());
+        ProductOptionGroup group = productOptionGroupLoadPort.findById(changed.getOptionGroupId())
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_OPTION_GROUP_NOT_FOUND));
         if (!group.isRequired()) {
             return;
         }

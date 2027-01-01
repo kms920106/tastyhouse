@@ -20,6 +20,7 @@ import com.tastyhouse.application.product.port.out.write.ProductImageSavePort;
 import com.tastyhouse.application.product.port.out.write.ProductLoadPort;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 class ProductImageApprovalService {
@@ -56,7 +57,8 @@ class ProductImageApprovalService {
     }
 
     public void approve(ProductImageChangeRequestId requestId) {
-        ProductImageChangeRequest request = requestLoadPort.loadByIdForUpdate(requestId);
+        ProductImageChangeRequest request = requestLoadPort.findByIdForUpdate(requestId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_IMAGE_CHANGE_REQUEST_NOT_FOUND));
         request.approve();
         requestSavePort.save(request);
 
@@ -66,13 +68,15 @@ class ProductImageApprovalService {
     }
 
     public void reject(ProductImageChangeRequestId requestId, String rejectReason) {
-        ProductImageChangeRequest request = requestLoadPort.loadByIdForUpdate(requestId);
+        ProductImageChangeRequest request = requestLoadPort.findByIdForUpdate(requestId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_IMAGE_CHANGE_REQUEST_NOT_FOUND));
         request.reject(rejectReason);
         requestSavePort.save(request);
     }
 
     public void cancel(ProductImageChangeRequestId requestId) {
-        ProductImageChangeRequest request = requestLoadPort.loadByIdForUpdate(requestId);
+        ProductImageChangeRequest request = requestLoadPort.findByIdForUpdate(requestId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_IMAGE_CHANGE_REQUEST_NOT_FOUND));
         request.cancel();
         requestSavePort.save(request);
     }

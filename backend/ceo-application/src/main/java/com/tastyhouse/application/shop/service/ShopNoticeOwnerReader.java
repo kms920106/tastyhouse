@@ -18,7 +18,8 @@ class ShopNoticeOwnerReader {
     }
 
     public ShopNotice loadOwnedNoticeForUpdate(Long shopId, Long noticeId) {
-        ShopNotice notice = shopNoticeLoadPort.loadByIdForUpdate(noticeId);
+        ShopNotice notice = shopNoticeLoadPort.findByIdForUpdate(noticeId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOTICE_NOT_FOUND));
         if (!notice.getShopId().equals(ShopId.of(shopId))) {
             throw new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOTICE_NOT_FOUND);
         }

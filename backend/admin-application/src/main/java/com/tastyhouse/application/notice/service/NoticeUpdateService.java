@@ -9,6 +9,8 @@ import com.tastyhouse.application.notice.port.in.NoticeUpdateCommand;
 import com.tastyhouse.application.notice.port.in.NoticeUpdateUseCase;
 import com.tastyhouse.application.notice.port.out.write.NoticeLoadPort;
 import com.tastyhouse.application.notice.port.out.write.NoticeSavePort;
+import com.tastyhouse.application.shared.exception.AdminErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -25,7 +27,8 @@ class NoticeUpdateService implements NoticeUpdateUseCase {
     @Override
     public void updateNotice(NoticeUpdateCommand command) {
         NoticeId noticeId = NoticeId.of(command.noticeId());
-        Notice notice = noticeLoadPort.loadActiveById(noticeId);
+        Notice notice = noticeLoadPort.findActiveById(noticeId)
+            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.NOTICE_NOT_FOUND));
 
         notice.update(command.title(), command.content(), command.visible());
         noticeSavePort.save(notice);

@@ -6,8 +6,6 @@ import java.util.Optional;
 import com.tastyhouse.domain.product.model.ProductOptionGroupLink;
 import com.tastyhouse.domain.product.vo.ProductId;
 import com.tastyhouse.domain.product.vo.ProductOptionGroupId;
-import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
-import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 public interface ProductOptionGroupLinkLoadPort {
 
@@ -15,14 +13,6 @@ public interface ProductOptionGroupLinkLoadPort {
         ProductId productId,
         ProductOptionGroupId optionGroupId
         );
-
-    default ProductOptionGroupLink loadByProductIdAndOptionGroupId(
-        ProductId productId,
-        ProductOptionGroupId optionGroupId
-    ) {
-        return findByProductIdAndOptionGroupId(productId, optionGroupId)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_OPTION_GROUP_NOT_FOUND));
-    }
 
     List<ProductOptionGroupLink> findAllByProductId(ProductId productId);
 

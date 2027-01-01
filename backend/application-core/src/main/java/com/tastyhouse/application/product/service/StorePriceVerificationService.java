@@ -107,7 +107,8 @@ public class StorePriceVerificationService {
                         + ": " + product.getName());
             }
 
-            ProductPrice price = productPriceLoadPort.loadById(ProductPriceId.of(item.priceId()));
+            ProductPrice price = productPriceLoadPort.findById(ProductPriceId.of(item.priceId()))
+                .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_PRICE_NOT_FOUND));
 
             if (!price.getProductId().equals(productId)) {
                 throw new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_PRICE_NOT_FOUND);
@@ -124,14 +125,16 @@ public class StorePriceVerificationService {
     }
 
     public void startReview(StorePriceVerificationId verificationId, LocalDateTime now) {
-        StorePriceVerification verification = verificationLoadPort.loadByIdForUpdate(verificationId);
+        StorePriceVerification verification = verificationLoadPort.findByIdForUpdate(verificationId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_STORE_PRICE_VERIFICATION_NOT_FOUND));
         verification.startReview(now);
         verificationSavePort.save(verification);
         syncIndex(verification, null);
     }
 
     public void approve(StorePriceVerificationId verificationId, LocalDateTime now) {
-        StorePriceVerification verification = verificationLoadPort.loadByIdForUpdate(verificationId);
+        StorePriceVerification verification = verificationLoadPort.findByIdForUpdate(verificationId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_STORE_PRICE_VERIFICATION_NOT_FOUND));
 
         storePriceVerificationPort.verifyStorePrice(verification.getShopId().value());
 
@@ -140,7 +143,8 @@ public class StorePriceVerificationService {
             .sorted(Comparator.comparing(item -> item.getProductPriceId().value()))
             .toList();
         for (StorePriceVerificationItem item : itemsInLockOrder) {
-            ProductPrice price = productPriceLoadPort.loadByIdForUpdate(item.getProductPriceId());
+            ProductPrice price = productPriceLoadPort.findByIdForUpdate(item.getProductPriceId())
+                .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_PRICE_NOT_FOUND));
             price.applyVerifiedStorePrice(item.getStorePrice(), item.isApplyPickupSamePrice(), now);
             productPriceSavePort.save(price);
         }
@@ -151,14 +155,16 @@ public class StorePriceVerificationService {
     }
 
     public void reject(StorePriceVerificationId verificationId, String rejectReason, LocalDateTime now) {
-        StorePriceVerification verification = verificationLoadPort.loadByIdForUpdate(verificationId);
+        StorePriceVerification verification = verificationLoadPort.findByIdForUpdate(verificationId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_STORE_PRICE_VERIFICATION_NOT_FOUND));
         verification.reject(rejectReason, now);
         verificationSavePort.save(verification);
         syncIndex(verification, rejectReason);
     }
 
     public void cancel(StorePriceVerificationId verificationId, LocalDateTime now) {
-        StorePriceVerification verification = verificationLoadPort.loadByIdForUpdate(verificationId);
+        StorePriceVerification verification = verificationLoadPort.findByIdForUpdate(verificationId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_STORE_PRICE_VERIFICATION_NOT_FOUND));
         verification.cancel(now);
         verificationSavePort.save(verification);
         syncIndex(verification, null);

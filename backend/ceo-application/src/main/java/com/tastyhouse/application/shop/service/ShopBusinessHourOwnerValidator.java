@@ -4,6 +4,8 @@ import org.springframework.stereotype.Component;
 
 import com.tastyhouse.domain.shop.model.ShopBreakTime;
 import com.tastyhouse.domain.shop.model.ShopBusinessHour;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.out.write.ShopBusinessHourLoadPort;
 
 @Component
@@ -21,12 +23,14 @@ class ShopBusinessHourOwnerValidator {
     }
 
     public void validateBusinessHourOwnership(Long ceoId, Long businessHourId) {
-        ShopBusinessHour businessHour = shopBusinessHourLoadPort.loadBusinessHourById(businessHourId);
+        ShopBusinessHour businessHour = shopBusinessHourLoadPort.findBusinessHourById(businessHourId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_BUSINESS_HOUR_NOT_FOUND));
         shopOwnershipValidator.validateOwnership(ceoId, businessHour.getShopId().value());
     }
 
     public void validateBreakTimeOwnership(Long ceoId, Long breakTimeId) {
-        ShopBreakTime breakTime = shopBusinessHourLoadPort.loadBreakTimeById(breakTimeId);
+        ShopBreakTime breakTime = shopBusinessHourLoadPort.findBreakTimeById(breakTimeId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_BREAK_TIME_NOT_FOUND));
         shopOwnershipValidator.validateOwnership(ceoId, breakTime.getShopId().value());
     }
 

@@ -8,7 +8,9 @@ import com.tastyhouse.domain.shop.model.ShopChangeActor;
 import com.tastyhouse.domain.shop.model.ShopChangeType;
 import com.tastyhouse.domain.shop.model.ShopNotice;
 import com.tastyhouse.application.shared.exception.AdminErrorCode;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.in.ShopNoticeHideCommand;
 import com.tastyhouse.application.shop.port.in.ShopNoticeHideUseCase;
 import com.tastyhouse.application.shop.port.out.write.ShopNoticeLoadPort;
@@ -37,7 +39,8 @@ class ShopNoticeHideService implements ShopNoticeHideUseCase {
         Long adminId = command.adminId();
         Long noticeId = command.noticeId();
         String reason = command.reason();
-        ShopNotice notice = shopNoticeLoadPort.loadByIdForUpdate(noticeId);
+        ShopNotice notice = shopNoticeLoadPort.findByIdForUpdate(noticeId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOTICE_NOT_FOUND));
         if (notice.isHidden()) {
             throw new ApplicationException(AdminErrorCode.SHOP_NOTICE_ALREADY_HIDDEN);
         }

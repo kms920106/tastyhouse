@@ -11,7 +11,6 @@ import com.tastyhouse.application.product.port.in.ProductCategoryDeleteUseCase;
 import com.tastyhouse.application.product.port.out.write.ProductCategoryLoadPort;
 import com.tastyhouse.application.product.port.out.write.ProductCategorySavePort;
 import com.tastyhouse.application.product.port.out.write.ProductLoadPort;
-import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
 import com.tastyhouse.application.shared.exception.CeoErrorCode;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
@@ -54,9 +53,10 @@ class ProductCategoryDeleteService implements ProductCategoryDeleteUseCase {
     }
 
     private ProductCategory loadOwnedCategory(Long shopId, Long productCategoryId) {
-        ProductCategory category = productCategoryLoadPort.loadById(ProductCategoryId.of(productCategoryId));
+        ProductCategory category = productCategoryLoadPort.findById(ProductCategoryId.of(productCategoryId))
+            .orElseThrow(() -> new ResourceNotFoundException(CeoErrorCode.PRODUCT_CATEGORY_NOT_FOUND));
         if (!category.getShopId().equals(ShopId.of(shopId))) {
-            throw new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_CATEGORY_NOT_FOUND);
+            throw new ResourceNotFoundException(CeoErrorCode.PRODUCT_CATEGORY_NOT_FOUND);
         }
         return category;
     }

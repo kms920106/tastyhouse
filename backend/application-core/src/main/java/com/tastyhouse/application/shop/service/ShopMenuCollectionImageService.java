@@ -14,6 +14,7 @@ import com.tastyhouse.domain.shop.vo.ShopId;
 import com.tastyhouse.domain.shop.vo.ShopMenuCollectionImageId;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.out.write.ShopLoadPort;
 import com.tastyhouse.application.shop.port.out.write.ShopMenuCollectionImageLoadPort;
 import com.tastyhouse.application.shop.port.out.write.ShopMenuCollectionImageSavePort;
@@ -51,13 +52,15 @@ class ShopMenuCollectionImageService {
     }
 
     public void approve(ShopMenuCollectionImageId imageId) {
-        ShopMenuCollectionImage image = imageLoadPort.loadByIdForUpdate(imageId);
+        ShopMenuCollectionImage image = imageLoadPort.findByIdForUpdate(imageId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_MENU_COLLECTION_IMAGE_NOT_FOUND));
         image.approve();
         imageSavePort.save(image);
     }
 
     public void reject(ShopMenuCollectionImageId imageId, String rejectReason) {
-        ShopMenuCollectionImage image = imageLoadPort.loadByIdForUpdate(imageId);
+        ShopMenuCollectionImage image = imageLoadPort.findByIdForUpdate(imageId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_MENU_COLLECTION_IMAGE_NOT_FOUND));
         image.reject(rejectReason);
         imageSavePort.save(image);
     }

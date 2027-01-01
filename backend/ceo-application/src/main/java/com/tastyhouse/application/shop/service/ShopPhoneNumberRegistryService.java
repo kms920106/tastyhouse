@@ -151,7 +151,7 @@ class ShopPhoneNumberRegistryService {
         return phoneNumbers.stream()
             .filter(phoneNumber -> phoneNumber.getId().equals(id))
             .findFirst()
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_PHONE_NUMBER_NOT_FOUND));
+            .orElseThrow(() -> new ResourceNotFoundException(CeoErrorCode.SHOP_PHONE_NUMBER_NOT_FOUND));
     }
 
     private String describePhoneNumber(ShopPhoneNumber phoneNumber) {
@@ -167,7 +167,8 @@ class ShopPhoneNumberRegistryService {
 
     private void syncShopPhoneNumber(Long shopId, String phoneNumber) {
         ShopId targetShopId = ShopId.of(shopId);
-        Shop shop = shopLoadPort.loadByIdForUpdate(targetShopId);
+        Shop shop = shopLoadPort.findByIdForUpdate(targetShopId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
         shop.changePhoneNumber(phoneNumber);
         shopSavePort.save(shop);
     }

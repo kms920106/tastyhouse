@@ -27,7 +27,6 @@ import com.tastyhouse.domain.shop.vo.ShopId;
 import com.tastyhouse.application.region.port.out.write.AdminDongLoadPort;
 import com.tastyhouse.application.region.port.out.write.AdminDongSavePort;
 import com.tastyhouse.application.region.port.out.write.AdminDongSyncResult;
-import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.CeoErrorCode;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.out.write.ShopDeliveryAreaLoadPort;
@@ -99,7 +98,7 @@ class ShopDeliveryAreaServiceTest {
             assertThatThrownBy(() -> service.removeArea(999L, ACTOR))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .extracting(exception -> ((BusinessException) exception).getErrorCode())
-                .isEqualTo(ApplicationErrorCode.SHOP_DELIVERY_AREA_NOT_FOUND);
+                .isEqualTo(CeoErrorCode.SHOP_DELIVERY_AREA_NOT_FOUND);
         }
 
         @Test

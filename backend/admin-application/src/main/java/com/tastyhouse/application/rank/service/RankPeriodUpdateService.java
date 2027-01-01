@@ -9,6 +9,8 @@ import com.tastyhouse.application.rank.port.in.RankPeriodUpdateCommand;
 import com.tastyhouse.application.rank.port.in.RankPeriodUpdateUseCase;
 import com.tastyhouse.application.rank.port.out.write.RankPeriodLoadPort;
 import com.tastyhouse.application.rank.port.out.write.RankPeriodSavePort;
+import com.tastyhouse.application.shared.exception.AdminErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -28,7 +30,8 @@ class RankPeriodUpdateService implements RankPeriodUpdateUseCase {
     @Override
     public void updatePeriod(RankPeriodUpdateCommand command) {
         RankPeriodId periodId = RankPeriodId.of(command.rankPeriodId());
-        RankPeriod period = rankPeriodLoadPort.loadActiveById(periodId);
+        RankPeriod period = rankPeriodLoadPort.findActiveById(periodId)
+            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.RANK_PERIOD_NOT_FOUND));
 
         period.update(command.startAt(), command.endAt(), command.visible());
         rankPeriodSavePort.save(period);

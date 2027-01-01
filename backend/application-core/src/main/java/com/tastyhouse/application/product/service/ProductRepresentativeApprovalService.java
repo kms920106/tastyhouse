@@ -19,6 +19,7 @@ import com.tastyhouse.application.product.port.out.write.ProductRepresentativeRe
 import com.tastyhouse.application.product.port.out.write.ProductSavePort;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 class ProductRepresentativeApprovalService {
@@ -76,8 +77,10 @@ class ProductRepresentativeApprovalService {
     }
 
     public void approve(ProductRepresentativeRequestId requestId) {
-        ProductRepresentativeRequest request = requestLoadPort.loadByIdForUpdate(requestId);
-        Product product = productLoadPort.loadActiveByIdForUpdate(request.getProductId());
+        ProductRepresentativeRequest request = requestLoadPort.findByIdForUpdate(requestId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_REPRESENTATIVE_REQUEST_NOT_FOUND));
+        Product product = productLoadPort.findActiveByIdForUpdate(request.getProductId())
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
 
         if (!product.isRepresentative()) {
             validateApprovableLimit(request.getShopId());
@@ -92,13 +95,15 @@ class ProductRepresentativeApprovalService {
     }
 
     public void reject(ProductRepresentativeRequestId requestId, String rejectReason) {
-        ProductRepresentativeRequest request = requestLoadPort.loadByIdForUpdate(requestId);
+        ProductRepresentativeRequest request = requestLoadPort.findByIdForUpdate(requestId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_REPRESENTATIVE_REQUEST_NOT_FOUND));
         request.reject(rejectReason);
         requestSavePort.save(request);
     }
 
     public void cancel(ProductRepresentativeRequestId requestId) {
-        ProductRepresentativeRequest request = requestLoadPort.loadByIdForUpdate(requestId);
+        ProductRepresentativeRequest request = requestLoadPort.findByIdForUpdate(requestId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_REPRESENTATIVE_REQUEST_NOT_FOUND));
         request.cancel();
         requestSavePort.save(request);
     }

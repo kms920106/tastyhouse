@@ -10,6 +10,8 @@ import com.tastyhouse.application.rank.port.in.RankPrizeUpdateCommand;
 import com.tastyhouse.application.rank.port.in.RankPrizeUpdateUseCase;
 import com.tastyhouse.application.rank.port.out.write.RankPrizeLoadPort;
 import com.tastyhouse.application.rank.port.out.write.RankPrizeSavePort;
+import com.tastyhouse.application.shared.exception.AdminErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -30,7 +32,8 @@ class RankPrizeUpdateService implements RankPrizeUpdateUseCase {
     public void updatePrize(RankPrizeUpdateCommand command) {
         Long imageFileId = command.imageFileId();
         RankPrizeId prizeId = RankPrizeId.of(command.rankPrizeId());
-        RankPrize prize = rankPrizeLoadPort.loadActiveById(prizeId);
+        RankPrize prize = rankPrizeLoadPort.findActiveById(prizeId)
+            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.RANK_PRIZE_NOT_FOUND));
         UploadedFileId uploadedFileId = imageFileId == null ? null : UploadedFileId.of(imageFileId);
 
         prize.update(command.prizeRank(), command.name(), command.brand(), uploadedFileId);

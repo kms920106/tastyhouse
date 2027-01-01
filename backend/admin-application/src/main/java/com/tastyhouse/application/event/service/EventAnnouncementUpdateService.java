@@ -9,6 +9,8 @@ import com.tastyhouse.application.event.port.in.EventAnnouncementUpdateCommand;
 import com.tastyhouse.application.event.port.in.EventAnnouncementUpdateUseCase;
 import com.tastyhouse.application.event.port.out.write.EventAnnouncementLoadPort;
 import com.tastyhouse.application.event.port.out.write.EventAnnouncementSavePort;
+import com.tastyhouse.application.shared.exception.AdminErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -25,7 +27,8 @@ class EventAnnouncementUpdateService implements EventAnnouncementUpdateUseCase {
     @Override
     public void updateAnnouncement(EventAnnouncementUpdateCommand command) {
         EventId eventId = EventId.of(command.eventId());
-        EventAnnouncement announcement = eventAnnouncementLoadPort.loadByEventId(eventId);
+        EventAnnouncement announcement = eventAnnouncementLoadPort.findByEventId(eventId)
+            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.EVENT_ANNOUNCEMENT_NOT_FOUND));
 
         announcement.update(command.name(), command.content(), command.announcedAt());
         eventAnnouncementSavePort.save(announcement);

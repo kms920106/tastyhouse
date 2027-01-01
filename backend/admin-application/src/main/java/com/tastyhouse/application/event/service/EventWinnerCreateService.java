@@ -9,6 +9,8 @@ import com.tastyhouse.application.event.port.in.EventWinnerCreateCommand;
 import com.tastyhouse.application.event.port.in.EventWinnerCreateUseCase;
 import com.tastyhouse.application.event.port.out.write.EventLoadPort;
 import com.tastyhouse.application.event.port.out.write.EventWinnerSavePort;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -33,6 +35,7 @@ class EventWinnerCreateService implements EventWinnerCreateUseCase {
     }
 
     private void verifyEventExists(EventId eventId) {
-        eventLoadPort.loadActiveById(eventId);
+        eventLoadPort.findActiveById(eventId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.EVENT_NOT_FOUND));
     }
 }

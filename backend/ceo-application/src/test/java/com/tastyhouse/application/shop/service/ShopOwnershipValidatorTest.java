@@ -1,6 +1,7 @@
 package com.tastyhouse.application.shop.service;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -40,8 +41,7 @@ class ShopOwnershipValidatorTest {
     @Test
     @DisplayName("잠금 검사: 가게가 없으면 SHOP_NOT_FOUND로 거부한다")
     void validateOwnershipForUpdate_unknownShop_rejects() {
-        when(shopLoadPort.loadByIdForUpdate(ShopId.of(SHOP_ID)))
-            .thenThrow(new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
+        when(shopLoadPort.findByIdForUpdate(ShopId.of(SHOP_ID))).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> validator.validateOwnershipForUpdate(OWNER_CEO_ID, SHOP_ID))
             .isInstanceOf(ResourceNotFoundException.class)
@@ -52,8 +52,8 @@ class ShopOwnershipValidatorTest {
     @Test
     @DisplayName("잠금 검사: 점주가 다르거나 회수돼 없으면 SHOP_ACCESS_DENIED로 거부한다")
     void validateOwnershipForUpdate_notOwner_rejects() {
-        when(shopLoadPort.loadByIdForUpdate(ShopId.of(SHOP_ID)))
-            .thenReturn(shop(CeoId.of(OTHER_CEO_ID)), shop(null));
+        when(shopLoadPort.findByIdForUpdate(ShopId.of(SHOP_ID)))
+            .thenReturn(Optional.of(shop(CeoId.of(OTHER_CEO_ID))), Optional.of(shop(null)));
 
         assertAccessDenied();
         assertAccessDenied();
@@ -63,12 +63,11 @@ class ShopOwnershipValidatorTest {
     @DisplayName("잠금 검사: 소유 점주면 잠금 조회로 읽은 가게를 돌려주고 일반 조회를 쓰지 않는다")
     void validateOwnershipForUpdate_owner_returnsLockedShop() {
         Shop locked = shop(CeoId.of(OWNER_CEO_ID));
-        when(shopLoadPort.loadByIdForUpdate(ShopId.of(SHOP_ID))).thenReturn(locked);
+        when(shopLoadPort.findByIdForUpdate(ShopId.of(SHOP_ID))).thenReturn(Optional.of(locked));
 
         assertThat(validator.validateOwnershipForUpdate(OWNER_CEO_ID, SHOP_ID)).isSameAs(locked);
 
         verify(shopLoadPort, never()).findById(any());
-        verify(shopLoadPort, never()).loadById(any());
     }
 
     private void assertAccessDenied() {

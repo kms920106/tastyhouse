@@ -29,7 +29,7 @@
 
   | 포트 | 허용 메서드 접두어 | 의미 |
   |---|---|---|
-  | `{Ctx}LoadPort` | `find`·`exists`·`count`·`filter`·`load` | 상태를 바꾸지 않는 조회. `load`는 이미 있는 default 메서드만이고 새로 만들지 않는다(아래 [필수 조회 규칙](#필수-조회-규칙-서비스가-포트-find의-빈-optional을-404로-번역한다)) |
+  | `{Ctx}LoadPort` | `find`·`exists`·`count`·`filter`·`load` | 상태를 바꾸지 않는 조회. `load`를 쓰는 메서드는 없으며 새로 만들지 않는다(아래 [필수 조회 규칙](#필수-조회-규칙-서비스가-포트-find의-빈-optional을-404로-번역한다)) |
   | `{Ctx}SavePort` | `save`·`delete`·`sync`·`bulk`·`expire` | 상태를 바꾸는 모든 것 |
 
   (실제로 쓰는 접두어만 허용한다 — `get`·`update` 같은 것을 미리 열어 두면 `getOrCreate…`처럼 상태를 바꾸는 메서드가 LoadPort에 들어와도 통과한다. 새 접두어가 필요해지면 그때 상수와 이 표를 함께 늘린다)
@@ -107,7 +107,6 @@ Coupon coupon = couponLoadPort.findActiveByIdForUpdate(couponId)
 - **보지 못하는 것**: 변수에 담은 `Optional`, `isEmpty()` 분기, `filter`·`map`을 거친 `orElseThrow`, 블록 람다·메서드 참조·static import한 코드. 이런 형태를 새로 쓰지 않습니다. `*QueryPort` 조회의 번역도 검사하지 않습니다.
 - **Mockito**: 서비스가 실제로 부르는 `find…`를 스텁합니다.
 - 결정 근거와 기각한 안은 [결정 0119](../../AGENTS.md#decision-0119)에 있습니다.
-- 아직 옮기지 않은 `*LoadPort`의 default `load…`는 `LoadPortRequiredLookupContractTest#ROWS`가 목록이며 새로 만들지 않습니다.
 
 ## 영속 포트 기술 중립 규칙 (포트는 JPA·MyBatis 어느 쪽으로도 구현될 수 있어야 한다)
 

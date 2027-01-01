@@ -21,8 +21,10 @@ import com.tastyhouse.application.product.port.out.write.ProductExposureHourLoad
 import com.tastyhouse.application.product.port.out.write.ProductExposureHourSavePort;
 import com.tastyhouse.application.product.port.out.write.ProductLoadPort;
 import com.tastyhouse.application.product.port.out.write.ProductSavePort;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
 import com.tastyhouse.application.shared.exception.CeoErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 class ProductExposureService {
@@ -53,7 +55,8 @@ class ProductExposureService {
         LocalDate endDate,
         List<ProductExposureHour> hours
     ) {
-        Product product = productLoadPort.loadActiveByIdForUpdate(productId);
+        Product product = productLoadPort.findActiveByIdForUpdate(productId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
         validateDayTypes(hours);
 
         product.changeExposurePeriod(startDate, endDate);
@@ -66,7 +69,8 @@ class ProductExposureService {
     }
 
     public void clearSchedule(ProductId productId) {
-        Product product = productLoadPort.loadActiveByIdForUpdate(productId);
+        Product product = productLoadPort.findActiveByIdForUpdate(productId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
         product.changeExposurePeriod(null, null);
         productSavePort.save(product);
         productExposureHourSavePort.deleteAllByProductId(productId);
@@ -74,7 +78,8 @@ class ProductExposureService {
 
     public ProductExposureResult evaluate(ProductId productId, LocalDateTime now, boolean publicHoliday,
         boolean previousDayPublicHoliday) {
-        Product product = productLoadPort.loadActiveById(productId);
+        Product product = productLoadPort.findActiveById(productId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
         return productExposureCalculator.calculate(ProductExposureContext.of(
             product.isVisible(),
             product.getExposureStartDate(),

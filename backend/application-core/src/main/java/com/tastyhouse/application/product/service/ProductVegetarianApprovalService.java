@@ -16,6 +16,7 @@ import com.tastyhouse.application.product.port.out.write.ProductVegetarianReques
 import com.tastyhouse.application.product.port.out.write.ProductVegetarianRequestSavePort;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 class ProductVegetarianApprovalService {
@@ -48,7 +49,8 @@ class ProductVegetarianApprovalService {
         String description,
         Set<String> shopCategoryNames
     ) {
-        productLoadPort.loadActiveById(productId);
+        productLoadPort.findActiveById(productId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
         validateShopCategoryAllowed(shopCategoryNames);
 
         if (requestLoadPort.existsByProductIdAndStatus(productId, ApprovalStatus.PENDING)) {
@@ -61,29 +63,34 @@ class ProductVegetarianApprovalService {
     }
 
     public void approve(ProductVegetarianRequestId requestId) {
-        ProductVegetarianRequest request = requestLoadPort.loadByIdForUpdate(requestId);
+        ProductVegetarianRequest request = requestLoadPort.findByIdForUpdate(requestId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_VEGETARIAN_REQUEST_NOT_FOUND));
         request.approve();
         requestSavePort.save(request);
 
-        Product product = productLoadPort.loadActiveByIdForUpdate(request.getProductId());
+        Product product = productLoadPort.findActiveByIdForUpdate(request.getProductId())
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
         product.applyVegetarianType(request.getVegetarianType());
         productSavePort.save(product);
     }
 
     public void reject(ProductVegetarianRequestId requestId, String rejectReason) {
-        ProductVegetarianRequest request = requestLoadPort.loadByIdForUpdate(requestId);
+        ProductVegetarianRequest request = requestLoadPort.findByIdForUpdate(requestId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_VEGETARIAN_REQUEST_NOT_FOUND));
         request.reject(rejectReason);
         requestSavePort.save(request);
     }
 
     public void cancel(ProductVegetarianRequestId requestId) {
-        ProductVegetarianRequest request = requestLoadPort.loadByIdForUpdate(requestId);
+        ProductVegetarianRequest request = requestLoadPort.findByIdForUpdate(requestId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_VEGETARIAN_REQUEST_NOT_FOUND));
         request.cancel();
         requestSavePort.save(request);
     }
 
     public void clearVegetarian(ProductId productId) {
-        Product product = productLoadPort.loadActiveByIdForUpdate(productId);
+        Product product = productLoadPort.findActiveByIdForUpdate(productId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
         product.applyVegetarianType(null);
         productSavePort.save(product);
     }

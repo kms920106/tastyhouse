@@ -31,6 +31,8 @@ import com.tastyhouse.application.product.port.out.write.ProductOptionGroupSaveP
 import com.tastyhouse.application.product.port.out.write.ProductOptionSavePort;
 import com.tastyhouse.application.product.port.out.write.ProductSavePort;
 import com.tastyhouse.application.product.port.out.write.ProductShopLinkSavePort;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 public class ProductRegistrationService {
@@ -134,7 +136,8 @@ public class ProductRegistrationService {
         boolean visible,
         Integer sort
     ) {
-        Product product = productLoadPort.loadActiveByIdForUpdate(productId);
+        Product product = productLoadPort.findActiveByIdForUpdate(productId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
         product.update(
             productCategoryId,
             name,
@@ -152,13 +155,15 @@ public class ProductRegistrationService {
     }
 
     public void markSoldOut(ProductId productId) {
-        Product product = productLoadPort.loadActiveByIdForUpdate(productId);
+        Product product = productLoadPort.findActiveByIdForUpdate(productId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
         product.markSoldOut();
         productSavePort.save(product);
     }
 
     public void deactivateProduct(ProductId productId) {
-        Product product = productLoadPort.loadActiveByIdForUpdate(productId);
+        Product product = productLoadPort.findActiveByIdForUpdate(productId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
         product.deactivate();
         productSavePort.save(product);
     }
@@ -254,7 +259,8 @@ public class ProductRegistrationService {
     }
 
     public void markBbqOptionsSynced(ProductId productId) {
-        ProductBbq bbq = productBbqLoadPort.loadByProductId(productId);
+        ProductBbq bbq = productBbqLoadPort.findByProductId(productId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
         bbq.markOptionsSynced();
         productBbqSavePort.save(bbq);
     }

@@ -8,6 +8,8 @@ import com.tastyhouse.domain.shop.model.ShopChangeActor;
 import com.tastyhouse.domain.shop.model.ShopChangeType;
 import com.tastyhouse.domain.shop.model.ShopChangeValueFormatter;
 import com.tastyhouse.domain.shop.model.ShopTemporaryClosure;
+import com.tastyhouse.application.shared.exception.CeoErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.in.ShopTemporaryClosureDeleteCommand;
 import com.tastyhouse.application.shop.port.in.ShopTemporaryClosureDeleteUseCase;
 import com.tastyhouse.application.shop.port.out.write.ShopTemporaryClosureLoadPort;
@@ -39,7 +41,8 @@ class ShopTemporaryClosureDeleteService implements ShopTemporaryClosureDeleteUse
         Long ceoId = command.ceoId();
         Long temporaryClosureId = command.temporaryClosureId();
 
-        ShopTemporaryClosure temporaryClosure = shopTemporaryClosureLoadPort.loadById(temporaryClosureId);
+        ShopTemporaryClosure temporaryClosure = shopTemporaryClosureLoadPort.findById(temporaryClosureId)
+            .orElseThrow(() -> new ResourceNotFoundException(CeoErrorCode.SHOP_TEMPORARY_CLOSURE_NOT_FOUND));
         shopOwnershipValidator.validateOwnership(ceoId, temporaryClosure.getShopId().value());
         shopTemporaryClosureSavePort.deleteById(temporaryClosureId);
 

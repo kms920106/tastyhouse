@@ -108,9 +108,11 @@ class ProductShopLinkService {
     }
 
     public void unlinkFromShop(ProductId productId, ShopId targetShopId) {
-        Product product = productLoadPort.loadActiveById(productId);
+        Product product = productLoadPort.findActiveById(productId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
 
-        ProductShopLink link = productShopLinkLoadPort.loadByProductIdAndShopId(productId, targetShopId);
+        ProductShopLink link = productShopLinkLoadPort.findByProductIdAndShopId(productId, targetShopId)
+            .orElseThrow(() -> new ResourceNotFoundException(CeoErrorCode.PRODUCT_SHOP_LINK_NOT_FOUND));
 
         if (productShopLinkLoadPort.countByProductId(productId) <= 1) {
             throw new ApplicationException(CeoErrorCode.PRODUCT_SHOP_LINK_LAST_CANNOT_UNLINK);
@@ -145,7 +147,8 @@ class ProductShopLinkService {
     }
 
     private Product loadOwnedProduct(ProductId productId, Set<Long> ownedShopIds) {
-        Product product = productLoadPort.loadActiveById(productId);
+        Product product = productLoadPort.findActiveById(productId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
         if (ownedShopIds == null || !ownedShopIds.contains(product.getShopId().value())) {
             throw new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND);
         }

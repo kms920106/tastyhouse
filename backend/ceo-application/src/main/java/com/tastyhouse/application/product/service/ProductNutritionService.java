@@ -14,6 +14,7 @@ import com.tastyhouse.application.product.port.out.write.ProductLoadPort;
 import com.tastyhouse.application.product.port.out.write.ProductNutritionLoadPort;
 import com.tastyhouse.application.product.port.out.write.ProductNutritionSavePort;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
+import com.tastyhouse.application.shared.exception.CeoErrorCode;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
@@ -75,7 +76,8 @@ class ProductNutritionService {
     }
 
     public void deleteNutrition(ProductId productId) {
-        ProductNutrition productNutrition = productNutritionLoadPort.loadByProductId(productId);
+        ProductNutrition productNutrition = productNutritionLoadPort.findByProductId(productId)
+            .orElseThrow(() -> new ResourceNotFoundException(CeoErrorCode.PRODUCT_NUTRITION_NOT_FOUND));
 
         productAllergenSavePort.deleteAllByProductId(productId);
         productNutritionSavePort.delete(productNutrition);
@@ -96,7 +98,8 @@ class ProductNutritionService {
     }
 
     private void validateProductExists(ProductId productId) {
-        Product product = productLoadPort.loadActiveById(productId);
+        Product product = productLoadPort.findActiveById(productId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
         if (product.isDeleted()) {
             throw new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND);
         }

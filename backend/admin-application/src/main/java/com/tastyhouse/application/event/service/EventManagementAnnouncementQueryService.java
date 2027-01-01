@@ -7,7 +7,7 @@ import com.tastyhouse.domain.event.vo.EventId;
 import com.tastyhouse.application.event.port.in.EventManagementAnnouncementQueryUseCase;
 import com.tastyhouse.application.event.port.out.EventAnnouncementResult;
 import com.tastyhouse.application.event.port.out.EventManagementQueryPort;
-import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
+import com.tastyhouse.application.shared.exception.AdminErrorCode;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
@@ -23,6 +23,6 @@ class EventManagementAnnouncementQueryService implements EventManagementAnnounce
     @Override
     public EventAnnouncementResult getAnnouncement(Long id) {
         return eventManagementQueryPort.findAnnouncementByEventId(EventId.of(id).value())
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.EVENT_ANNOUNCEMENT_NOT_FOUND));
+            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.EVENT_ANNOUNCEMENT_NOT_FOUND));
     }
 }

@@ -187,7 +187,8 @@ class ShopDeliveryAreaService {
     }
 
     public void removeArea(Long deliveryAreaId, ShopChangeActor actor) {
-        ShopDeliveryArea deliveryArea = shopDeliveryAreaLoadPort.loadById(deliveryAreaId);
+        ShopDeliveryArea deliveryArea = shopDeliveryAreaLoadPort.findById(deliveryAreaId)
+            .orElseThrow(() -> new ResourceNotFoundException(CeoErrorCode.SHOP_DELIVERY_AREA_NOT_FOUND));
 
         boolean referencedByRegionTip = shopDeliveryTipRegionLoadPort.existsRegionTipByShopIdAndAdminDongId(
             deliveryArea.getShopId(),

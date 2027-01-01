@@ -86,7 +86,8 @@ public class ShopRequestIndexRecorder {
         String rejectReason
     ) {
         ShopRequestIndex index = shopRequestIndexLoadPort
-            .loadByRequestTypeAndSourceRequestId(requestType, sourceRequestId);
+            .findByRequestTypeAndSourceRequestId(requestType, sourceRequestId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_REQUEST_NOT_FOUND));
         index.syncStatus(status, rejectReason, LocalDateTime.now());
         shopRequestIndexSavePort.save(index);
     }
@@ -111,7 +112,8 @@ public class ShopRequestIndexRecorder {
     }
 
     public ShopRequestIndex getRequest(Long requestId) {
-        return shopRequestIndexLoadPort.loadById(requestId);
+        return shopRequestIndexLoadPort.findById(requestId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_REQUEST_NOT_FOUND));
     }
 
     public ShopRequestIndex getRequestOfShop(Long requestId, Long shopId) {

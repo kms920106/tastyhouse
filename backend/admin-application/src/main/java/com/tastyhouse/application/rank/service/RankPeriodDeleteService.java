@@ -9,6 +9,8 @@ import com.tastyhouse.application.rank.port.in.RankPeriodDeleteCommand;
 import com.tastyhouse.application.rank.port.in.RankPeriodDeleteUseCase;
 import com.tastyhouse.application.rank.port.out.write.RankPeriodLoadPort;
 import com.tastyhouse.application.rank.port.out.write.RankPeriodSavePort;
+import com.tastyhouse.application.shared.exception.AdminErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -28,7 +30,8 @@ class RankPeriodDeleteService implements RankPeriodDeleteUseCase {
     @Override
     public void deletePeriod(RankPeriodDeleteCommand command) {
         RankPeriodId periodId = RankPeriodId.of(command.rankPeriodId());
-        RankPeriod period = rankPeriodLoadPort.loadActiveById(periodId);
+        RankPeriod period = rankPeriodLoadPort.findActiveById(periodId)
+            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.RANK_PERIOD_NOT_FOUND));
 
         rankPeriodSavePort.delete(period);
     }

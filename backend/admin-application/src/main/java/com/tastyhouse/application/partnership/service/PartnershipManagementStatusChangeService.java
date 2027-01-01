@@ -10,6 +10,8 @@ import com.tastyhouse.application.partnership.port.in.PartnershipManagementStatu
 import com.tastyhouse.application.partnership.port.in.PartnershipStatusChangeCommand;
 import com.tastyhouse.application.partnership.port.out.write.PartnershipLoadPort;
 import com.tastyhouse.application.partnership.port.out.write.PartnershipSavePort;
+import com.tastyhouse.application.shared.exception.AdminErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -27,7 +29,8 @@ class PartnershipManagementStatusChangeService implements PartnershipManagementS
     public void changeStatus(PartnershipStatusChangeCommand command) {
         PartnershipRequestId partnershipRequestId = PartnershipRequestId.of(command.partnershipRequestId());
         PartnershipStatus partnershipStatus = PartnershipStatus.from(command.status());
-        PartnershipRequest partnershipRequest = partnershipLoadPort.loadActiveById(partnershipRequestId);
+        PartnershipRequest partnershipRequest = partnershipLoadPort.findActiveById(partnershipRequestId)
+            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.PARTNERSHIP_REQUEST_NOT_FOUND));
 
         partnershipRequest.changeStatus(partnershipStatus);
         partnershipSavePort.save(partnershipRequest);

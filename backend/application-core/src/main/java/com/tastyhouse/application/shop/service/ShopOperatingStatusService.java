@@ -18,6 +18,8 @@ import com.tastyhouse.domain.shop.model.ShopOperatingStatusResult;
 import com.tastyhouse.domain.shop.model.ShopOrderMethod;
 import com.tastyhouse.domain.shop.model.ShopOrderMethodAvailability;
 import com.tastyhouse.domain.shop.vo.ShopId;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.out.write.ShopBusinessHourLoadPort;
 import com.tastyhouse.application.shop.port.out.write.ShopLoadPort;
 import com.tastyhouse.application.shop.port.out.write.ShopOrderMethodLoadPort;
@@ -57,7 +59,8 @@ class ShopOperatingStatusService {
     }
 
     public ShopOperatingStatusResult findOrderAvailability(Long shopId, OrderMethod orderMethod, LocalDateTime now) {
-        Shop shop = shopLoadPort.loadById(ShopId.of(shopId));
+        Shop shop = shopLoadPort.findById(ShopId.of(shopId))
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
         return calculate(shop, shopId, orderMethod, now);
     }
 
@@ -71,7 +74,8 @@ class ShopOperatingStatusService {
     }
 
     public Map<OrderMethod, ShopOperatingStatusResult> findOrderMethodAvailabilities(Long shopId, LocalDateTime now) {
-        Shop shop = shopLoadPort.loadById(ShopId.of(shopId));
+        Shop shop = shopLoadPort.findById(ShopId.of(shopId))
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
 
         ShopOperatingStatusAggregates aggregates = loadAggregates(shopId);
 

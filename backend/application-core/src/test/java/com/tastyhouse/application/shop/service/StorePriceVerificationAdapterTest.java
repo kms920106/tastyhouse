@@ -1,6 +1,7 @@
 package com.tastyhouse.application.shop.service;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -43,7 +44,7 @@ class StorePriceVerificationAdapterTest {
     @Test
     @DisplayName("매장가 인증과 해제는 가게를 잠금 조회로 읽고 저장한다")
     void verifyAndClear_loadShopWithLock() {
-        when(shopLoadPort.loadByIdForUpdate(ShopId.of(SHOP_ID))).thenReturn(shop);
+        when(shopLoadPort.findByIdForUpdate(ShopId.of(SHOP_ID))).thenReturn(Optional.of(shop));
 
         adapter.verifyStorePrice(SHOP_ID);
         assertThat(shop.isStorePriceVerified()).isTrue();
@@ -51,18 +52,16 @@ class StorePriceVerificationAdapterTest {
         assertThat(shop.isStorePriceVerified()).isFalse();
 
         verify(shopLoadPort, never()).findById(any());
-        verify(shopLoadPort, never()).loadById(any());
     }
 
     @Test
     @DisplayName("인증 여부 조회는 손님 화면에서도 쓰므로 가게를 잠그지 않는다")
     void isStorePriceVerified_doesNotLockShop() {
-        when(shopLoadPort.loadById(ShopId.of(SHOP_ID))).thenReturn(shop);
+        when(shopLoadPort.findById(ShopId.of(SHOP_ID))).thenReturn(Optional.of(shop));
 
         assertThat(adapter.isStorePriceVerified(SHOP_ID)).isFalse();
 
         verify(shopLoadPort, never()).findByIdForUpdate(any());
-        verify(shopLoadPort, never()).loadByIdForUpdate(any());
         verify(shopSavePort, never()).save(any());
     }
 }

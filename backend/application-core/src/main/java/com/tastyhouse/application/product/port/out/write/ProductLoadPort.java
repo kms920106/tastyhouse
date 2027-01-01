@@ -8,24 +8,12 @@ import com.tastyhouse.domain.product.model.Product;
 import com.tastyhouse.domain.product.vo.ProductCategoryId;
 import com.tastyhouse.domain.product.vo.ProductId;
 import com.tastyhouse.domain.shop.vo.ShopId;
-import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
-import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 public interface ProductLoadPort {
 
     Optional<Product> findActiveById(ProductId id);
 
-    default Product loadActiveById(ProductId id) {
-        return findActiveById(id)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
-    }
-
     Optional<Product> findActiveByIdForUpdate(ProductId id);
-
-    default Product loadActiveByIdForUpdate(ProductId id) {
-        return findActiveByIdForUpdate(id)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
-    }
 
     List<Product> findAllActiveByShopIdAndIdIn(ShopId shopId, List<ProductId> ids);
 
@@ -56,9 +44,4 @@ public interface ProductLoadPort {
     long countActiveByCategoryId(ProductCategoryId productCategoryId);
 
     Optional<Product> findByIdIncludingDeleted(ProductId id);
-
-    default Product loadByIdIncludingDeleted(ProductId id) {
-        return findByIdIncludingDeleted(id)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
-    }
 }

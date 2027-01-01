@@ -3,6 +3,8 @@ package com.tastyhouse.application.shop.service;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.tastyhouse.application.shared.exception.AdminErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.in.ShopHygieneBadgeDeleteCommand;
 import com.tastyhouse.application.shop.port.in.ShopHygieneBadgeDeleteUseCase;
 import com.tastyhouse.application.shop.port.out.write.ShopHygieneBadgeLoadPort;
@@ -23,7 +25,8 @@ class ShopHygieneBadgeDeleteService implements ShopHygieneBadgeDeleteUseCase {
     @Override
     public void deleteHygieneBadge(ShopHygieneBadgeDeleteCommand command) {
         Long hygieneBadgeId = command.hygieneBadgeId();
-        shopHygieneBadgeLoadPort.loadById(hygieneBadgeId);
+        shopHygieneBadgeLoadPort.findById(hygieneBadgeId)
+            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.SHOP_HYGIENE_BADGE_NOT_FOUND));
         shopHygieneBadgeSavePort.deleteById(hygieneBadgeId);
     }
 }

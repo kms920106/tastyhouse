@@ -114,7 +114,8 @@ class ShopLifecycleService {
         Long thumbnailImageFileId
     ) {
         validateStationExists(stationId);
-        Shop shop = shopLoadPort.loadByIdForUpdate(shopId);
+        Shop shop = shopLoadPort.findByIdForUpdate(shopId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
         shop.update(
             StationId.of(stationId),
             name,
@@ -129,19 +130,22 @@ class ShopLifecycleService {
     }
 
     public void closeShop(ShopId shopId) {
-        Shop shop = shopLoadPort.loadByIdForUpdate(shopId);
+        Shop shop = shopLoadPort.findByIdForUpdate(shopId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
         shop.close();
         shopSavePort.save(shop);
     }
 
     public void changeCupDepositEnabled(ShopId shopId, boolean cupDepositEnabled) {
-        Shop shop = shopLoadPort.loadByIdForUpdate(shopId);
+        Shop shop = shopLoadPort.findByIdForUpdate(shopId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
         shop.changeCupDepositEnabled(cupDepositEnabled);
         shopSavePort.save(shop);
     }
 
     public void updateHolidayClosure(ShopId shopId, boolean closedOnPublicHolidays, ShopChangeActor actor) {
-        Shop shop = shopLoadPort.loadByIdForUpdate(shopId);
+        Shop shop = shopLoadPort.findByIdForUpdate(shopId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
         String previousValue = describeHolidayClosure(shop.isClosedOnPublicHolidays());
 
         shop.updateHolidayClosure(closedOnPublicHolidays);
@@ -161,7 +165,8 @@ class ShopLifecycleService {
         if (shopImageApprovalService.existsPendingByShopId(shopId.value())) {
             throw new ApplicationException(ApplicationErrorCode.SHOP_STATUS_CHANGE_BLOCKED_BY_PENDING_REQUEST);
         }
-        Shop shop = shopLoadPort.loadByIdForUpdate(shopId);
+        Shop shop = shopLoadPort.findByIdForUpdate(shopId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
         String previousValue = describeVisibility(shop.isHidden());
 
         if (hidden) {
@@ -223,7 +228,8 @@ class ShopLifecycleService {
             shopBookmarkSavePort.deleteByShopIdAndMemberId(shopId, memberId);
             return false;
         }
-        shopLoadPort.loadById(ShopId.of(shopId));
+        shopLoadPort.findById(ShopId.of(shopId))
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
         shopBookmarkSavePort.save(ShopBookmark.of(ShopId.of(shopId), memberId));
         return true;
     }

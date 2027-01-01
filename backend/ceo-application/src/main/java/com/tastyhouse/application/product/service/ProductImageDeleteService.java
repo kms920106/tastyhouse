@@ -47,7 +47,8 @@ class ProductImageDeleteService implements ProductImageDeleteUseCase {
 
         shopOwnershipValidator.validateOwnership(ceoId, shopId);
 
-        ProductImage image = productImageLoadPort.loadById(imageId);
+        ProductImage image = productImageLoadPort.findById(imageId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_IMAGE_NOT_FOUND));
         if (notOwnedBy(shopId, image.getProductId())) {
             throw new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_IMAGE_NOT_FOUND);
         }

@@ -11,6 +11,8 @@ import com.tastyhouse.application.banner.port.in.BannerUpdateCommand;
 import com.tastyhouse.application.banner.port.in.BannerUpdateUseCase;
 import com.tastyhouse.application.banner.port.out.write.BannerLoadPort;
 import com.tastyhouse.application.banner.port.out.write.BannerSavePort;
+import com.tastyhouse.application.shared.exception.AdminErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -27,7 +29,8 @@ class BannerUpdateService implements BannerUpdateUseCase {
     @Override
     public void updateBanner(BannerUpdateCommand command) {
         BannerId bannerId = BannerId.of(command.bannerId());
-        Banner banner = bannerLoadPort.loadActiveById(bannerId);
+        Banner banner = bannerLoadPort.findActiveById(bannerId)
+            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.BANNER_NOT_FOUND));
 
         banner.update(
             BannerType.from(command.type()),

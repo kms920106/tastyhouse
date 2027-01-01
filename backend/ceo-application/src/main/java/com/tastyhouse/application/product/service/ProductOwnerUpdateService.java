@@ -92,7 +92,8 @@ class ProductOwnerUpdateService implements ProductOwnerUpdateUseCase {
     }
 
     private Product loadOwnedProductForUpdate(Long shopId, Long productId) {
-        Product product = productLoadPort.loadActiveByIdForUpdate(ProductId.of(productId));
+        Product product = productLoadPort.findActiveByIdForUpdate(ProductId.of(productId))
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
         if (!product.getShopId().equals(ShopId.of(shopId))) {
             throw new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND);
         }

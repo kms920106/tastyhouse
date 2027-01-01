@@ -9,6 +9,8 @@ import com.tastyhouse.application.rank.port.in.RankPrizeDeleteCommand;
 import com.tastyhouse.application.rank.port.in.RankPrizeDeleteUseCase;
 import com.tastyhouse.application.rank.port.out.write.RankPrizeLoadPort;
 import com.tastyhouse.application.rank.port.out.write.RankPrizeSavePort;
+import com.tastyhouse.application.shared.exception.AdminErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -28,7 +30,8 @@ class RankPrizeDeleteService implements RankPrizeDeleteUseCase {
     @Override
     public void deletePrize(RankPrizeDeleteCommand command) {
         RankPrizeId prizeId = RankPrizeId.of(command.rankPrizeId());
-        RankPrize prize = rankPrizeLoadPort.loadActiveById(prizeId);
+        RankPrize prize = rankPrizeLoadPort.findActiveById(prizeId)
+            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.RANK_PRIZE_NOT_FOUND));
 
         rankPrizeSavePort.delete(prize);
     }

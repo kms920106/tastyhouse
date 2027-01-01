@@ -10,7 +10,7 @@ import com.tastyhouse.application.bug.port.out.BugReportDetailWithMemberResult;
 import com.tastyhouse.application.bug.port.out.BugReportQueryPort;
 import com.tastyhouse.application.member.port.out.MemberManagementQueryPort;
 import com.tastyhouse.application.member.port.out.MemberWithProfileImageResult;
-import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
+import com.tastyhouse.application.shared.exception.AdminErrorCode;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
@@ -28,7 +28,7 @@ class BugReportManagementDetailQueryService implements BugReportManagementDetail
     @Override
     public BugReportDetailWithMemberResult getBugReport(Long id) {
         BugReportDetailResult detail = bugReportQueryPort.findDetailById(id)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.BUG_REPORT_NOT_FOUND));
+            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.BUG_REPORT_NOT_FOUND));
 
         MemberWithProfileImageResult member = memberManagementQueryPort.findMemberWithProfileImageById(MemberId.of(detail.memberId()).value())
             .orElse(null);

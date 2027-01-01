@@ -7,7 +7,7 @@ import com.tastyhouse.domain.rank.vo.RankPeriodId;
 import com.tastyhouse.application.rank.port.in.RankPeriodManagementDetailQueryUseCase;
 import com.tastyhouse.application.rank.port.out.RankManagementQueryPort;
 import com.tastyhouse.application.rank.port.out.RankPeriodResult;
-import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
+import com.tastyhouse.application.shared.exception.AdminErrorCode;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
@@ -23,6 +23,6 @@ class RankPeriodManagementDetailQueryService implements RankPeriodManagementDeta
     @Override
     public RankPeriodResult getPeriod(Long id) {
         return rankManagementQueryPort.findPeriodById(RankPeriodId.of(id).value())
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.RANK_PERIOD_NOT_FOUND));
+            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.RANK_PERIOD_NOT_FOUND));
     }
 }

@@ -6,7 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.tastyhouse.application.banner.port.in.BannerManagementDetailQueryUseCase;
 import com.tastyhouse.application.banner.port.out.BannerDetailResult;
 import com.tastyhouse.application.banner.port.out.BannerManagementQueryPort;
-import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
+import com.tastyhouse.application.shared.exception.AdminErrorCode;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 
 @Service
@@ -22,6 +22,6 @@ class BannerManagementDetailQueryService implements BannerManagementDetailQueryU
     @Override
     public BannerDetailResult getBanner(Long id) {
         return bannerManagementQueryPort.findDetailById(id)
-            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.BANNER_NOT_FOUND));
+            .orElseThrow(() -> new ResourceNotFoundException(AdminErrorCode.BANNER_NOT_FOUND));
     }
 }

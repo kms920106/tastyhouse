@@ -4,6 +4,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.tastyhouse.domain.shop.model.ShopContentBoard;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
+import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.in.ShopContentBoardHiddenChangeCommand;
 import com.tastyhouse.application.shop.port.in.ShopContentBoardHiddenChangeUseCase;
 import com.tastyhouse.application.shop.port.out.write.ShopContentBoardLoadPort;
@@ -25,7 +27,8 @@ class ShopContentBoardHiddenChangeService implements ShopContentBoardHiddenChang
     public void changeHidden(ShopContentBoardHiddenChangeCommand command) {
         Long contentBoardId = command.contentBoardId();
         boolean hidden = command.hidden();
-        ShopContentBoard shopContentBoard = shopContentBoardLoadPort.loadByIdForUpdate(contentBoardId);
+        ShopContentBoard shopContentBoard = shopContentBoardLoadPort.findByIdForUpdate(contentBoardId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_CONTENT_BOARD_NOT_FOUND));
         if (hidden) {
             shopContentBoard.hide();
         } else {
