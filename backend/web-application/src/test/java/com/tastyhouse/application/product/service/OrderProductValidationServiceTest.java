@@ -210,23 +210,22 @@ class OrderProductValidationServiceTest {
     }
 
     @Test
-    @DisplayName("가격 행이 없는 메뉴는 기존 PRODUCT.original_price로 폴백한다 — 이관 이전 데이터 보존")
-    void validate_withoutPriceRow_fallsBackToProductOriginalPrice() {
+    @DisplayName("★ 가격 행이 없는 메뉴는 정가로 결제하지 않고 PRODUCT_PRICE_NOT_FOUND로 거절한다")
+    void validate_withoutPriceRow_isRejected() {
         Fixture fixture = new Fixture();
-        fixture.addProduct();
+        fixture.addProductWithoutPrice();
 
-        OrderProductSnapshot snapshot = fixture.validate(List.of()).getFirst();
-
-        assertThat(snapshot.originalPrice()).isEqualTo(1000);
-        assertThat(snapshot.priceName()).isNull();
-        assertThat(snapshot.productPriceId()).isNull();
+        assertThatThrownBy(() -> fixture.validate(List.of()))
+            .isInstanceOf(ResourceNotFoundException.class)
+            .extracting("errorCode")
+            .isEqualTo(ApplicationErrorCode.PRODUCT_PRICE_NOT_FOUND);
     }
 
     @Test
     @DisplayName("배달 주문은 배달가를 단가로 삼는다")
     void validate_delivery_usesDeliveryPrice() {
         Fixture fixture = new Fixture();
-        fixture.addProduct();
+        fixture.addProductWithoutPrice();
         fixture.addPrice(500L, null, 9000, 7000, 0);
 
         OrderProductSnapshot snapshot = fixture.validate(List.of(), null, OrderMethod.DELIVERY).getFirst();
@@ -238,7 +237,7 @@ class OrderProductValidationServiceTest {
     @DisplayName("포장 주문은 픽업가를 단가로 삼는다")
     void validate_takeout_usesPickupPrice() {
         Fixture fixture = new Fixture();
-        fixture.addProduct();
+        fixture.addProductWithoutPrice();
         fixture.addPrice(500L, null, 9000, 7000, 0);
 
         OrderProductSnapshot snapshot = fixture.validate(List.of(), null, OrderMethod.TAKEOUT).getFirst();
@@ -250,7 +249,7 @@ class OrderProductValidationServiceTest {
     @DisplayName("priceId를 지정하지 않으면 기본 가격 행(sort 최소)을 쓴다")
     void validate_withoutPriceId_usesDefaultPriceRow() {
         Fixture fixture = new Fixture();
-        fixture.addProduct();
+        fixture.addProductWithoutPrice();
         fixture.addPrice(501L, "곱빼기", 12000, null, 1);
         fixture.addPrice(500L, "보통", 9000, null, 0);
 
@@ -264,7 +263,7 @@ class OrderProductValidationServiceTest {
     @DisplayName("priceId를 지정하면 그 가격 행의 가격·가격명이 스냅샷에 박제된다")
     void validate_withPriceId_usesThatRow() {
         Fixture fixture = new Fixture();
-        fixture.addProduct();
+        fixture.addProductWithoutPrice();
         fixture.addPrice(500L, "보통", 9000, null, 0);
         fixture.addPrice(501L, "곱빼기", 12000, null, 1);
 
@@ -278,7 +277,7 @@ class OrderProductValidationServiceTest {
     @DisplayName("다른 메뉴의 가격 행 id를 실어 보내면 거절된다 — 저가 가격 주입 차단")
     void validate_withForeignPriceId_isRejected() {
         Fixture fixture = new Fixture();
-        fixture.addProduct();
+        fixture.addProductWithoutPrice();
         fixture.addPrice(500L, null, 9000, null, 0);
 
         assertThatThrownBy(() -> fixture.validate(List.of(), 999L, OrderMethod.DELIVERY))
@@ -348,6 +347,11 @@ class OrderProductValidationServiceTest {
         }
 
         private void addProduct() {
+            addProductWithoutPrice();
+            addPrice(1L, null, 1000, null, 0);
+        }
+
+        private void addProductWithoutPrice() {
             products.put(PRODUCT_ID, Product.reconstitute(
                 PRODUCT_ID, ShopId.of(1L), null, "메뉴", null, 1000, null, null, 0,
                 false, null, false, null, true, 0,

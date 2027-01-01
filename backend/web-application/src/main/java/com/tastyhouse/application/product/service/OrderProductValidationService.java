@@ -106,13 +106,13 @@ public class OrderProductValidationService {
 
         return new OrderProductSnapshot(
             product.getProductId(),
-            price != null ? price.getProductPriceId() : null,
+            price.getProductPriceId(),
             product.getName(),
-            price != null ? price.getPriceName() : null,
+            price.getPriceName(),
             representativeImageFileId,
             line.quantity(),
 
-            price != null ? price.resolvePrice(orderMethod) : product.getOriginalPrice(),
+            price.resolvePrice(orderMethod),
             product.getDiscountPrice(),
             validateOptions(line)
         );
@@ -121,7 +121,7 @@ public class OrderProductValidationService {
     private ProductPrice resolvePrice(Product product, OrderLineSelection line) {
         List<ProductPrice> prices = productPriceLoadPort.findAllByProductId(product.getProductId());
         if (prices.isEmpty()) {
-            return null;
+            throw new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_PRICE_NOT_FOUND);
         }
         if (line.priceId() == null) {
             return prices.getFirst();

@@ -1727,8 +1727,9 @@ ceo-application `region/service/AdminDongBoundaryQueryService.java` → `getAdmi
 
 부가 표시(뱃지)는 판정 불가가 **가게 화면 전체를 깨서는 안 되므로** 예외 대신 `false`를 준다.
 공지가 없는 것은 에러가 아니라 `null`이다 — 대부분의 가게에 공지가 없으므로 404를 쓰면 프론트가
-정상 상태를 에러로 처리하게 된다. 가격 행이 없는 이관 이전 메뉴도 예외 대신 빈 목록을 준다(상세가
-500으로 막히면 그 메뉴는 아예 팔 수 없다). 지도 축소도 정상 조작이라 **400이 아니라 빈 배열 +
+정상 상태를 에러로 처리하게 된다. 가격 행이 없는 이관 이전 메뉴도 예외 대신 빈 목록을 준다(조회
+화면은 열어 두고, 그 메뉴의 주문만 `OrderProductValidationService`가 404 `PRODUCT_PRICE_NOT_FOUND`로
+거절한다 — [결정 0124](../../docs/domain/product.md#decision-0124)). 지도 축소도 정상 조작이라 **400이 아니라 빈 배열 +
 `truncated: true`**로 응답한다.
 
 ### N+1을 부르는 반복 조회는 호출부가 한 번에 읽는다

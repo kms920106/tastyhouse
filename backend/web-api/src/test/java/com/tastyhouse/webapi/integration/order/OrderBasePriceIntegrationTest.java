@@ -38,7 +38,7 @@ class OrderBasePriceIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("G1 메뉴 등록이 만드는 모양의 기본 가격 행(가격명 없음, sort 0)만 있으면 그 배달가로 결제되고 어긋난 정가는 쓰이지 않는다")
     void orderUsesBasePriceRow() throws Exception {
-        placeOrder(BASE_PRICE).andExpect(status().isOk());
+        placeOrder(productId, BASE_PRICE).andExpect(status().isOk());
 
         assertThat(jdbc.queryForObject("SELECT total_product_amount FROM ORDERS WHERE member_id = ?", Integer.class, memberId))
             .isEqualTo(BASE_PRICE);
@@ -47,15 +47,30 @@ class OrderBasePriceIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("G2 대조: 어긋난 정가로 주문하면 400 ORDER_PRODUCT_AMOUNT_MISMATCH이고 주문이 없다")
     void orderWithDriftedOriginalPriceIsRejected() throws Exception {
-        placeOrder(DRIFTED_ORIGINAL_PRICE)
+        placeOrder(productId, DRIFTED_ORIGINAL_PRICE)
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errorCode").value("ORDER_PRODUCT_AMOUNT_MISMATCH"));
 
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORDERS WHERE member_id = ?", Integer.class, memberId)).isZero();
     }
 
-    private ResultActions placeOrder(int productPrice) throws Exception {
-        OrderCreateBody body = OrderCreateBody.singleProduct(shopId, ORDER_METHOD, productId, productPrice, null, 0, 0);
+    @Test
+    @DisplayName("G3 가격 행이 없는 메뉴를 정가로 주문하면 404 PRODUCT_PRICE_NOT_FOUND이고 주문과 주문 상품이 없다")
+    void orderWithoutPriceRowIsRejected() throws Exception {
+        long productWithoutPriceId = fixtures.insertProduct(shopId, "가격 행 없는 메뉴", DRIFTED_ORIGINAL_PRICE);
+
+        placeOrder(productWithoutPriceId, DRIFTED_ORIGINAL_PRICE)
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.errorCode").value("PRODUCT_PRICE_NOT_FOUND"));
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORDERS WHERE member_id = ?", Integer.class, memberId)).isZero();
+        assertThat(jdbc.queryForObject(
+            "SELECT COUNT(*) FROM ORDER_PRODUCT WHERE product_id = ?", Integer.class, productWithoutPriceId)).isZero();
+    }
+
+    private ResultActions placeOrder(long orderedProductId, int productPrice) throws Exception {
+        OrderCreateBody body =
+            OrderCreateBody.singleProduct(shopId, ORDER_METHOD, orderedProductId, productPrice, null, 0, 0);
         return mockMvc.perform(post(ORDER_PATH)
             .header(HttpHeaders.AUTHORIZATION, tokens.bearer(tokens.member(memberId)))
             .contentType(MediaType.APPLICATION_JSON)
