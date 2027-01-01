@@ -1067,7 +1067,7 @@ backend와 frontend 구현을 각각 새 탭에서 `/task-autopilot backend`, `/
 ### 0133. 프로젝트 리뷰 항목은 `STATUS.md` 상태표와 `/task-review-item`으로 하나씩 처리하고, 리뷰 문서를 커밋한다
 
 - 상태: 채택
-- 결정 커밋: 미정
+- 결정 커밋: `1f8c88a61` (%cs)
 - 대체한 결정: —
 
 #### 맥락
