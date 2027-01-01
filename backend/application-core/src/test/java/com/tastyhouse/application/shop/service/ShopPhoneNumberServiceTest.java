@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InOrder;
 
 import com.tastyhouse.domain.shop.model.Shop;
 import com.tastyhouse.domain.shop.model.ShopChangeActionType;
@@ -32,6 +33,7 @@ import com.tastyhouse.testsupport.shop.service.RecordingShopChangeHistorySavePor
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -98,7 +100,7 @@ class ShopPhoneNumberServiceTest {
 
         service.deletePhoneNumber(SHOP_ID, 1L, ACTOR);
 
-        verify(phoneNumberSavePort).deleteById(1L);
+        verify(phoneNumberSavePort).deleteByIdImmediately(1L);
         verify(phoneNumberSavePort, never()).save(any());
         verify(shopSavePort).save(shop);
         assertThat(shop.getPhoneNumber()).isNull();
@@ -113,7 +115,9 @@ class ShopPhoneNumberServiceTest {
 
         service.deletePhoneNumber(SHOP_ID, 1L, ACTOR);
 
-        verify(phoneNumberSavePort).save(other);
+        InOrder inOrder = inOrder(phoneNumberSavePort);
+        inOrder.verify(phoneNumberSavePort).deleteByIdImmediately(1L);
+        inOrder.verify(phoneNumberSavePort).save(other);
         assertThat(other.isPrimary()).isTrue();
         assertThat(shop.getPhoneNumber()).isEqualTo(OTHER_NUMBER);
         assertRepresentativeHistory("대표번호: " + PRIMARY_NUMBER, "대표번호: " + OTHER_NUMBER);
@@ -142,7 +146,7 @@ class ShopPhoneNumberServiceTest {
         assertThatThrownBy(() -> service.designatePrimary(SHOP_ID, 9L, ACTOR))
             .isInstanceOf(ResourceNotFoundException.class)
             .hasFieldOrPropertyWithValue("errorCode", ApplicationErrorCode.SHOP_PHONE_NUMBER_NOT_FOUND);
-        verify(phoneNumberSavePort, never()).deleteById(any());
+        verify(phoneNumberSavePort, never()).deleteByIdImmediately(any());
     }
 
     @Test
@@ -155,9 +159,10 @@ class ShopPhoneNumberServiceTest {
 
         service.designatePrimary(SHOP_ID, 3L, ACTOR);
 
-        verify(phoneNumberSavePort).save(first);
-        verify(phoneNumberSavePort).save(second);
-        verify(phoneNumberSavePort).save(target);
+        InOrder inOrder = inOrder(phoneNumberSavePort);
+        inOrder.verify(phoneNumberSavePort).saveImmediately(first);
+        inOrder.verify(phoneNumberSavePort).saveImmediately(second);
+        inOrder.verify(phoneNumberSavePort).save(target);
         assertRepresentativeHistory("대표번호: " + OTHER_NUMBER, "대표번호: " + NEW_NUMBER);
     }
 

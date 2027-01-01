@@ -922,7 +922,11 @@ CREATE TABLE SHOP_PHONE_NUMBER
     is_virtual   TINYINT(1)  NOT NULL DEFAULT 0,      -- 가상번호(안심번호) 여부
     created_at   DATETIME    NOT NULL,                -- 생성 일시
     updated_at   DATETIME    NOT NULL,                -- 수정 일시
-    INDEX idx_shop_phone_number_shop_id (shop_id)
+    primary_flag TINYINT GENERATED ALWAYS AS (
+        CASE WHEN is_primary = 1 THEN 1 ELSE NULL END
+    ) VIRTUAL,                                        -- 대표면 1, 아니면 NULL (엔티티 미매핑)
+    INDEX idx_shop_phone_number_shop_id (shop_id),
+    UNIQUE KEY uk_shop_phone_number_primary (shop_id, primary_flag) -- 유니크: 가게당 대표번호 1건
 );
 
 CREATE TABLE SHOP_CONVENIENCE_INFO

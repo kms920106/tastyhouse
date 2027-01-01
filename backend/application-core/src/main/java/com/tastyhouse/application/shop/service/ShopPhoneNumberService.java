@@ -62,7 +62,7 @@ class ShopPhoneNumberService {
 
         ShopPhoneNumberRemoval removal = phoneNumbers.remove(id);
         ShopPhoneNumber removed = removal.removed();
-        shopPhoneNumberSavePort.deleteById(id);
+        shopPhoneNumberSavePort.deleteByIdImmediately(id);
         shopChangeHistoryRecorder.record(
             shopId,
             ShopChangeType.PHONE_NUMBER,
@@ -116,7 +116,7 @@ class ShopPhoneNumberService {
 
     private void designate(ShopId shopId, ShopPhoneNumbers phoneNumbers, Long id, ShopChangeActor actor) {
         ShopPrimaryPhoneNumberChange change = phoneNumbers.designate(id);
-        change.releasedPrimaries().forEach(shopPhoneNumberSavePort::save);
+        change.releasedPrimaries().forEach(shopPhoneNumberSavePort::saveImmediately);
         shopPhoneNumberSavePort.save(change.newPrimary());
         applyPrimaryChange(shopId, numberOf(change.previousPrimary()), numberOf(change.newPrimary()), actor);
     }

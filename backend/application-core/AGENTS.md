@@ -2059,6 +2059,7 @@ application 모듈의 어떤 클래스도 `@ComponentScan`(직접·메타)이나
 - 대표 승계·해제 판정은 `backend/domain/src/main/java/com/tastyhouse/domain/shop/model/ShopPhoneNumbers.java`가 하고, 서비스는 잠금·저장·이력만 맡는다.
 - `ShopPhoneNumbers#designate`는 대상을 뺀 대표를 **모두** 내린다. `ShopPrimaryPhoneNumberChange#releasedPrimaries`가 목록인 이유이며, 대표가 이미 둘인 데이터도 다음 지정에서 하나로 정리된다.
 - `ShopLifecycleService#updateShop`은 **가게를 저장한 뒤** `assignPrimaryNumber`를 부른다. 순서를 바꾸면 메모리에 있던 옛 번호의 `Shop`이 새 대표번호를 덮는다.
+- 옛 대표의 해제(`saveImmediately`)와 번호 삭제(`deleteByIdImmediately`)를 새 대표 저장보다 먼저 즉시 반영한다. 일반 `save`로 되돌리면 `uk_shop_phone_number_primary` 위반으로 500이 된다([결정 0126](../../docs/domain/shop.md#decision-0126)).
 
 복제하면 한쪽만 고쳐진다는 것이 공통 위험이다 — `ShopNextOpenTimeCalculator`가 요일별 영업시간 선택 규칙을 새로 짜지 않고 `ShopOperatingStatusCalculator`를 주입해 재사용하는 것도 같은 이유다(복제하면 요일 구분 추가 시 한쪽만 고쳐진다).
 

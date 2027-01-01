@@ -6,5 +6,7 @@ public interface ShopPhoneNumberSavePort {
 
     ShopPhoneNumber save(ShopPhoneNumber shopPhoneNumber);
 
-    void deleteById(Long id);
+    void saveImmediately(ShopPhoneNumber shopPhoneNumber);
+
+    void deleteByIdImmediately(Long id);
 }

@@ -73,7 +73,14 @@ class ShopPhoneNumberPersistenceAdapter implements ShopPhoneNumberLoadPort, Shop
     }
 
     @Override
-    public void deleteById(Long id) {
+    public void saveImmediately(ShopPhoneNumber shopPhoneNumber) {
+        save(shopPhoneNumber);
+        shopPhoneNumberJpaRepository.flush();
+    }
+
+    @Override
+    public void deleteByIdImmediately(Long id) {
         shopPhoneNumberJpaRepository.deleteById(id);
+        shopPhoneNumberJpaRepository.flush();
     }
 }
