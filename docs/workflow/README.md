@@ -996,7 +996,7 @@ backend와 frontend 구현을 각각 새 탭에서 `/task-autopilot backend`, `/
 ### 0132. 프로젝트 리뷰 문서의 형식을 `project-review` 스킬의 양식과 검사 스크립트로 고정한다
 
 - 상태: 채택
-- 결정 커밋: 미정
+- 결정 커밋: `24df428a1` (%cs)
 - 대체한 결정: —
 
 #### 맥락
