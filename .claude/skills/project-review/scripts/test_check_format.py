@@ -275,5 +275,111 @@ class CheckFormatTest(unittest.TestCase):
         self.assertEqual([], self.errors(self.first(area_doc("2027-02-01", [example]))))
 
 
+
+def status_doc(date, rows):
+    table = "\n".join(f"| {i} | {number} | 제목 | {state} | {memo} |" for i, (number, state, memo) in enumerate(rows, 1))
+    return f"""# 리뷰 처리 상태 ({date})
+
+## 상태표
+
+| 순서 | ID | 제목 | 상태 | 근거·메모 |
+|---|---|---|---|---|
+{table}
+"""
+
+
+class ProgressTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name) / "docs" / "review"
+
+    def write(self, relative, text):
+        path = self.root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def errors(self, rows, date="2027-02-01"):
+        return cf.check(self.write(f"{date}/STATUS.md", status_doc(date, rows)))[0]
+
+    def review(self, date="2027-02-01", previous="신규"):
+        self.write(f"{date}/backend.md", area_doc(date, [finding("BE-01", previous=previous), finding("BE-02")]))
+
+    def test_template_header_matches_script(self):
+        template = (SKILL / "template-status.md").read_text(encoding="utf-8")
+        self.assertIn("| " + " | ".join(cf.PROGRESS_HEADER) + " |", template)
+
+    def test_command_defines_every_state(self):
+        command = (SKILL.parents[1] / "commands" / "task-review-item.md").read_text(encoding="utf-8")
+        for state in cf.PROGRESS:
+            self.assertIn(f"| `{state}` |", command)
+
+    def test_valid(self):
+        self.review()
+        self.assertEqual([], self.errors([("BE-01 = BE-02", "대기", "—"), ("X1", "완료", "근거")]))
+
+    def test_missing_duplicate_and_unknown(self):
+        self.review()
+        errors = self.errors([("BE-01", "대기", "—"), ("BE-01", "대기", "—"), ("BE-09", "대기", "—")])
+        self.assertIn("상태표에 BE-02이 없습니다", errors)
+        self.assertIn("상태표에 BE-01이 중복됩니다", errors)
+        self.assertIn("상태표가 없는 지적 BE-09을 가리킵니다", errors)
+
+    def test_unknown_state_and_missing_memo(self):
+        self.review()
+        errors = self.errors([("BE-01", "끝", "—"), ("BE-02", "보류", "—")])
+        self.assertTrue(any("1번째 행" in error for error in errors))
+        self.assertIn("BE-02: '보류'에는 근거·메모가 필요합니다", errors)
+
+    def test_old_format_table_finding(self):
+        self.write("2027-02-01/security.md", "# 보안\n\n### H1. 문제\n\n## Low\n\n| # | 내용 |\n|---|---|\n| L1 | 문제 |\n")
+        self.assertEqual(["상태표에 L1이 없습니다"], self.errors([("H1", "대기", "—")]))
+
+    def test_carry_over_from_previous_date(self):
+        self.write("2027-01-01/STATUS.md", status_doc("2027-01-01", [
+            ("B1", "대기", "—"), ("B2", "완료", "근거"), ("X1", "보류", "사유")]))
+        self.review(previous="2027-01-01 B1")
+        rows = [("BE-01", "대기", "—"), ("BE-02", "대기", "—")]
+        self.assertEqual(["이전 상태표의 끝나지 않은 항목 '2027-01-01 X1'이 없습니다"], self.errors(rows))
+        self.assertEqual([], self.errors(rows + [("2027-01-01 X1", "보류", "사유")]))
+
+    def test_same_day_partial_review_keeps_other_rows(self):
+        self.review()
+        self.write("2027-02-01/_prev-1430/backend.md", area_doc("2027-02-01", [finding("BE-01")]))
+        self.write("2027-02-01/_prev-1430/STATUS.md", status_doc("2027-02-01", [
+            ("BE-01", "대기", "—"), ("X1", "대기", "—")]))
+        rows = [("BE-01", "대기", "—"), ("BE-02", "대기", "—")]
+        self.assertEqual(
+            ["이전 상태표의 끝나지 않은 항목 '2027-02-01(1430) BE-01'이 없습니다",
+             "이전 상태표의 끝나지 않은 항목 'X1'이 없습니다"], self.errors(rows))
+        self.assertEqual([], self.errors(rows + [("X1", "대기", "—"), ("2027-02-01(1430) BE-01", "대기", "—")]))
+
+    def test_same_day_partial_review_of_old_format(self):
+        old = "# 옛 문서\n\n## B1. 문제\n"
+        self.write("2027-02-01/_prev-1430/backend.md", old)
+        self.write("2027-02-01/_prev-1430/STATUS.md", status_doc("2027-02-01", [
+            ("B1", "대기", "—"), ("F1", "대기", "—")]))
+        self.write("2027-02-01/frontend.md", old.replace("B1", "F1"))
+        self.review()
+        rows = [("BE-01", "대기", "—"), ("BE-02", "대기", "—"), ("F1", "대기", "—")]
+        self.assertEqual([], self.errors(rows + [("2027-02-01(1430) B1", "대기", "—")]))
+        self.assertIn("상태표가 없는 지적 B1을 가리킵니다", self.errors(rows + [("B1", "대기", "—")]))
+
+    def test_unknown_dated_id(self):
+        self.review()
+        rows = [("BE-01", "대기", "—"), ("BE-02", "대기", "—"), ("2020-01-01 B99", "대기", "—")]
+        self.assertEqual(["상태표가 없는 지적 2020-01-01 B99을 가리킵니다"], self.errors(rows))
+
+    def test_extra_id_becomes_finding(self):
+        self.write("2027-01-01/backend.md", area_doc("2027-01-01", [finding("BE-01")]))
+        self.write("2027-01-01/STATUS.md", status_doc("2027-01-01", [("BE-01", "완료", "근거"), ("X1", "대기", "—")]))
+        path = self.write("2027-02-01/backend.md", area_doc(
+            "2027-02-01", [finding("BE-01", previous="2027-01-01 X1")],
+            ["| 2027-01-01 BE-01 | 해결 | 근거 |"], "docs/review/2027-01-01/backend.md"))
+        self.assertEqual([], cf.check(path)[0])
+        self.assertEqual([], self.errors([("BE-01", "대기", "—")]))
+
+
 if __name__ == "__main__":
     unittest.main()

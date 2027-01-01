@@ -10,6 +10,7 @@ argument-hint: "[backend|frontend|security|ops ...] (없으면 전체)"
 
 - 영역 문서 양식: [template-area.md](template-area.md)
 - 종합 문서 양식: [template-readme.md](template-readme.md)
+- 처리 상태표 양식: [template-status.md](template-status.md)
 - 형식 검사: `scripts/check_format.py`
 
 요청 인자: $ARGUMENTS
@@ -48,14 +49,16 @@ argument-hint: "[backend|frontend|security|ops ...] (없으면 전체)"
 ### 1. 준비
 
 1. 오늘 날짜, 기준 커밋(`git rev-parse --short=9 HEAD`), 미커밋 변경 여부(`git status --short`)를 기록한다.
-2. 오늘 폴더에 이번에 쓸 문서가 이미 있으면 `docs/review/{날짜}/_prev-{HHMM}/`에 복사한다. `README.md`도 함께 복사한다. 커밋되지 않는 파일이라 덮어쓰면 복구할 수 없다.
+2. 오늘 폴더에 이번에 쓸 문서가 이미 있으면 `docs/review/{날짜}/_prev-{HHMM}/`에 복사한다. `README.md`와 `STATUS.md`도 함께 복사한다. 같은 날의 이전 리뷰와 비교할 때 이 복사본을 쓰고, 아직 커밋하지 않은 문서는 덮어쓰면 복구할 수 없다.
 3. 영역마다 비교 대상을 찾는다. 손상된 문서는 건너뛰고 가장 최근 문서를 출력한다.
 
    ```bash
    python3 .claude/skills/project-review/scripts/check_format.py --find-prev docs/review/{날짜}/backend.md
    ```
 
-4. 비교 대상 문서와 `docs/tasks/review-decisions.md`(있으면)를 읽는다. "수정 안 함"으로 판정된 항목은 재지적 허용 조건에 해당할 때만 다시 올린다. 이 파일은 고치지 않는다.
+4. 비교 대상 문서, 가장 최근의 이전 `STATUS.md`(있으면), `docs/tasks/review-decisions.md`(있으면)를 읽는다. 이 파일들은 고치지 않는다.
+   - `review-decisions.md`에서 "수정 안 함"인 항목은 재지적 허용 조건에 해당할 때만 다시 올린다.
+   - 상태표에서 `안 함`인 항목은 기록된 사유가 더는 맞지 않을 때만, `보류`인 항목은 다시 시작할 조건이 충족됐을 때만 다시 올린다.
 
 ### 2. 분석
 
@@ -86,19 +89,21 @@ argument-hint: "[backend|frontend|security|ops ...] (없으면 전체)"
 
 ### 4. 작성
 
-영역 문서를 먼저 쓰고 `README.md`를 마지막에 쓴다.
+영역 문서, `README.md`, `STATUS.md` 순서로 쓴다.
 
 - 내용이 없는 절도 지우지 않고 "없음"으로 적는다. 지적이 0건이면 "지적 목록"에 `지적 없음`이라고 적는다.
 - 확인하지 못한 것을 추측으로 채우지 않는다. "미확인"으로 적는다.
 - 근거에는 리포 루트 기준 파일 경로와 코드 요소명을 적는다. 줄 번호는 코드가 바뀌면 틀리므로 쓰지 않는다.
-- 비밀번호·토큰·키 값은 옮겨 적지 않는다.
+- **이 문서들은 공개 저장소에 커밋된다.** 비밀번호·토큰·키 값, 실제 계정·연락처, 내부 URL을 옮겨 적지 않는다.
 
 **"이전 지적 처리" 표**에는 다음을 한 행씩 모두 적는다.
 
 - 비교 대상 문서의 모든 지적
 - 비교 대상 문서의 같은 표에서 해결되지 않았고 이번 번호도 없는 행. 이전 번호를 그대로 이어 쓴다.
 
-이전 번호는 `2027-01-01 BE-07`처럼 날짜와 함께 적는다. `_prev-1430` 복사본의 지적은 `2027-01-01(1430) BE-07`로 적는다. 등급이 바뀌었으면 세 번째 칸에 이유를 적는다. 이 표에는 코드의 현재 상태만 적고 수정 여부의 판정은 적지 않는다.
+이전 번호는 `2027-01-01 BE-07`처럼 날짜와 함께 적는다. `_prev-1430` 복사본의 지적은 `2027-01-01(1430) BE-07`로 적는다. 등급이 바뀌었으면 세 번째 칸에 이유를 적는다. 이 표에는 코드의 현재 상태만 적는다. 처리 진행 상태와 수정 여부의 판정은 `STATUS.md`에 적는다.
+
+**`STATUS.md`** 는 모든 지적을 `대기`로 시작하고, 이전 상태표에서 끝나지 않은 행을 양식의 "이전 상태표 이월"대로 옮긴다.
 
 **같은 날 일부 영역만 다시 리뷰했으면** `README.md`의 다른 영역 내용은 유지하고, 다시 쓴 영역을 가리키는 다른 문서의 번호 링크를 새 번호로 고친다.
 
@@ -107,11 +112,11 @@ argument-hint: "[backend|frontend|security|ops ...] (없으면 전체)"
 이번에 쓴 문서를 모두 넘긴다. 오류가 0건이 될 때까지 고치고 다시 실행한다. 검사를 통과시키려고 확인하지 않은 내용을 채우지 않는다.
 
 ```bash
-python3 .claude/skills/project-review/scripts/check_format.py docs/review/{날짜}/backend.md docs/review/{날짜}/README.md
+python3 .claude/skills/project-review/scripts/check_format.py docs/review/{날짜}/backend.md docs/review/{날짜}/README.md docs/review/{날짜}/STATUS.md
 ```
 
 `경고`는 비교 대상이 옛 형식이라 스크립트가 지적을 다 찾지 못할 수 있다는 뜻이다. 표에 빠진 지적이 없는지 직접 대조한다. `README.md`의 경고는 같은 폴더에 옛 형식 문서가 남아 있어 그 문서를 합계에서 뺐다는 뜻이다.
 
 ### 6. 보고
 
-문서 경로, 등급별 건수, 가장 먼저 고칠 것, 이전 지적의 해결·잔존·미확인 건수, 확인하지 못한 것을 짧게 보고한다. 소스는 고치지 않는다. 지적을 고칠 때는 `/task-plan`으로 시작한다고 안내한다(`/task-fix-review`는 커밋 대기 변경 전용이다).
+문서 경로, 등급별 건수, 가장 먼저 고칠 것, 이전 지적의 해결·잔존·미확인 건수, 확인하지 못한 것을 짧게 보고한다. 소스는 고치지 않는다. 지적을 고칠 때는 `/task-review-item`으로 한 항목씩 시작한다고 안내한다(`/task-fix-review`는 커밋 대기 변경 전용이다).

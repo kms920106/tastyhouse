@@ -93,15 +93,15 @@ NO_COMMIT_OR_ROLLBACK
 
 | 파일 | 내용 | 작성 주체 |
 |---|---|---|
-| `docs/tasks/backend.md` | 신규 혹은 변경된 **API 스펙을 상세하게** 작성 | 플랜 세션 |
-| `docs/tasks/frontend.md` | 화면·컴포넌트·API 연동 등 프론트엔드 구현 스펙 | 플랜 세션 |
-| `docs/tasks/playwright.md` | **테스트를 진행할 상세 내용**(위 e2e 시나리오 규칙의 그 파일) | 플랜 세션 |
+| `docs/tasks/backend.md` | 신규 혹은 변경된 **API 스펙을 상세하게** 작성 | 플랜 세션, 리뷰 항목 세션(`/task-review-item`의 리뷰 기준 문서) |
+| `docs/tasks/frontend.md` | 화면·컴포넌트·API 연동 등 프론트엔드 구현 스펙 | 플랜 세션, 리뷰 항목 세션(`/task-review-item`의 리뷰 기준 문서) |
+| `docs/tasks/playwright.md` | **테스트를 진행할 상세 내용**(위 e2e 시나리오 규칙의 그 파일) | 플랜 세션, 리뷰 항목 세션(`/task-review-item`) |
 | `docs/tasks/playwright-issue-v{N}.md` | 검증 중 발견된 오류 (라운드별) | **검증 세션** |
-| `docs/tasks/api-verify.md` | backend API 실호출 검증 시나리오(curl) | 플랜 세션 |
+| `docs/tasks/api-verify.md` | backend API 실호출 검증 시나리오(curl) | 플랜 세션, 리뷰 항목 세션(`/task-review-item`) |
 | `docs/tasks/api-issue-v{N}.md` | API 검증 중 발견된 오류 (라운드별) | **API 검증 세션** |
 | `docs/tasks/review-decisions.md` (하위 폴더 작업이어도 이 한 곳, 덩어리는 표의 칸으로 구분) | 코드 리뷰 지적별 판정(수정함/수정 안 함)·근거·재지적 허용 조건. 같은 지적의 재등장을 막는 기록 | **리뷰 수정 세션**(`/task-fix-review`가 갱신, `/task-review`가 참조) |
 
-**`docs/review/{YYYY-MM-DD}/`는 프로젝트 리뷰 원문을 두는 휘발성 폴더입니다.** 리뷰를 작성한 날짜로 폴더를 만들고 그 안에 영역별 파일(`backend.md`·`frontend.md` 등)을 두며, `docs/review/` 바로 아래에는 파일을 두지 않습니다. **문서 형식은 `project-review` 스킬(`.claude/skills/project-review/`)의 양식을 따르고, 프로젝트 전체나 한 영역의 리뷰·개선점 분석을 요청받으면 이 스킬로 진행합니다**([결정 0132](docs/workflow/README.md#decision-0132)). `docs/tasks/`와 같이 커밋 대상이 아니므로(`.gitignore`) 루트에 `REVIEW-*.md`를 만들지 않습니다. 지적별 판정 기록은 위 표의 `docs/tasks/review-decisions.md`가 소유합니다.
+**`docs/review/{YYYY-MM-DD}/`는 프로젝트 리뷰 원문과 처리 상태표(`STATUS.md`)를 두는 폴더이며 커밋합니다.** 리뷰를 작성한 날짜로 폴더를 만들고 그 안에 영역별 파일(`backend.md`·`frontend.md` 등)을 두며, `docs/review/` 바로 아래에는 파일을 두지 않습니다. **문서 형식은 `project-review` 스킬(`.claude/skills/project-review/`)의 양식을 따르고, 프로젝트 전체나 한 영역의 리뷰·개선점 분석을 요청받으면 이 스킬로 진행합니다**([결정 0132](docs/workflow/README.md#decision-0132)). 루트에 `REVIEW-*.md`를 만들지 않습니다. **리뷰 항목은 `/task-review-item`으로 한 세션에 하나씩 처리하고, 원문은 고치지 않은 채 `STATUS.md`의 상태만 바꿉니다**([결정 0133](docs/workflow/README.md#decision-0133)). 프로젝트 리뷰 항목의 처리 상태는 `STATUS.md`가, 커밋 전 코드 리뷰 지적의 판정은 위 표의 `docs/tasks/review-decisions.md`가 소유합니다. 저장소가 공개이므로 리뷰 문서에 비밀번호·키·실제 계정·내부 URL을 적지 않습니다.
 
 위 문서들을 **어떤 명령으로 만들고 소비하는지**는 `docs/workflow/README.md`에 있습니다. 팀에 공유하는 상시 문서이므로 `docs/tasks/`의 휘발성 산출물과 달리 커밋되며, plan 세션이 덮어쓰지 않습니다. 명령문이나 단계 흐름이 바뀌면 그 파일을 갱신합니다.
 

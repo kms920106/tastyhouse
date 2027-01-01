@@ -21,6 +21,10 @@ FIELDS = ["확신도", "이전 리뷰", "근거", "영향", "개선 방향", "�
 CONFIDENCES = ["재확인", "확인", "추정"]
 SIZES = ["작음", "중간", "큼"]
 STATUSES = ["해결", "잔존", "미확인"]
+PROGRESS_FILE = "STATUS.md"
+PROGRESS_HEADER = ["순서", "ID", "제목", "상태", "근거·메모"]
+PROGRESS = ["대기", "진행 중", "플랜 진행", "검증 대기", "완료", "보류", "안 함"]
+PROGRESS_WITHOUT_MEMO = ["대기", "진행 중"]
 
 NUMBER = r"(?:BE|FE|SEC|OPS)-\d{2,}"
 FINDING_HEADING = re.compile(r"^#{2,4}\s+\[?([A-Z]{1,3}-?\d+)\]?[.\s]")
@@ -30,6 +34,8 @@ ANY_GRADE = re.compile(r"\[(" + "|".join(GRADES) + r")\]")
 LABEL = re.compile(r"\d{4}-\d{2}-\d{2}(?:\(\d{4}\))? [A-Z]{1,3}-?\d+(?!\d)")
 SUMMARY = re.compile(r"^CRITICAL (\d+) · HIGH (\d+) · MEDIUM (\d+) · LOW (\d+) \(총 (\d+)건\)$")
 FIELD_LINE = re.compile(r"^- \*\*([^*]+)\*\*:(.*)$")
+OLD_TABLE_FINDING = re.compile(r"^\| ([A-Z]{1,3}-?\d+) \|")
+EXTRA_ID = re.compile(r"^X\d+$")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 PREV_DIR = re.compile(r"^_prev-(\d{4})$")
 
@@ -260,6 +266,9 @@ def known_labels(path):
         if previous:
             labels |= previous_labels(previous)
             complete = complete and not Doc(previous).is_old_format
+    previous = find_previous_progress(path)
+    if previous:
+        labels |= {label for label in carried_ids(previous) if LABEL.fullmatch(label)}
     return labels, complete
 
 
@@ -368,6 +377,79 @@ def check_readme(doc, errors, warnings):
                 errors.append(f"'우선순위'에 {grade.group(1)} 지적 {finding['id']}이 없습니다")
 
 
+def progress_rows(path):
+    rows = table_rows(Doc(path).sections.get("상태표", []))
+    return [row for row in rows if row != PROGRESS_HEADER]
+
+
+def progress_ids(row):
+    return [number.strip() for number in row[1].split("=")] if len(row) > 1 else []
+
+
+def find_previous_progress(path):
+    today = review_dir(path)
+    copies = sorted(today.glob("_prev-*"), reverse=True)
+    dates = sorted((d for d in today.parent.iterdir() if DATE.match(d.name) and d.name < today.name), reverse=True)
+    return next((d / PROGRESS_FILE for d in copies + dates if (d / PROGRESS_FILE).is_file()), None)
+
+
+def finding_ids(folder):
+    ids = set()
+    for doc in area_docs(folder).values():
+        ids |= {finding["id"] for finding in doc.findings}
+        if doc.is_old_format:
+            ids |= {match.group(1) for match in map(OLD_TABLE_FINDING.match, doc.lines) if match}
+    return ids
+
+
+def carried_ids(previous):
+    """이전 상태표에서 완료가 아닌 행의 ID를 이번 상태표에 적을 이름으로 바꿔 돌려준다."""
+    same_day = bool(PREV_DIR.match(previous.parent.name))
+    renumbered = finding_ids(previous.parent)
+    for row in progress_rows(previous):
+        if len(row) != len(PROGRESS_HEADER) or row[3] == "완료":
+            continue
+        for number in progress_ids(row):
+            kept = same_day and number not in renumbered
+            yield number if LABEL.fullmatch(number) or kept else f"{label_prefix(previous)} {number}"
+
+
+def check_progress(path, errors):
+    doc = Doc(path)
+    folder = review_dir(path).name
+    if doc.title != f"# 리뷰 처리 상태 ({folder})":
+        errors.append(f"제목은 '# 리뷰 처리 상태 ({folder})'여야 합니다")
+    if PROGRESS_HEADER not in table_rows(doc.sections.get("상태표", [])):
+        errors.append(f"'상태표' 절에 {PROGRESS_HEADER} 표가 있어야 합니다")
+        return
+
+    findings = finding_ids(path.parent)
+    previous = find_previous_progress(path)
+    carried = set(carried_ids(previous)) if previous else set()
+
+    listed = []
+    rows = progress_rows(path)
+    if [row[0] for row in rows] != [str(index) for index in range(1, len(rows) + 1)]:
+        errors.append("상태표의 순서는 1부터 빠짐없이 이어져야 합니다")
+    for index, row in enumerate(rows, 1):
+        listed.extend(progress_ids(row))
+        if len(row) != len(PROGRESS_HEADER) or not row[2] or row[3] not in PROGRESS:
+            errors.append(f"상태표의 {index}번째 행이 형식에 맞지 않습니다: {row}")
+            continue
+        if row[3] not in PROGRESS_WITHOUT_MEMO and row[4] in ("", "—"):
+            errors.append(f"{row[1]}: '{row[3]}'에는 근거·메모가 필요합니다")
+    errors.extend(f"상태표에 {number}이 중복됩니다" for number in sorted({x for x in listed if listed.count(x) > 1}))
+    errors.extend(f"상태표에 {number}이 없습니다" for number in sorted(findings - set(listed)))
+    errors.extend(
+        f"상태표가 없는 지적 {number}을 가리킵니다" for number in listed
+        if number not in findings and not EXTRA_ID.match(number) and number not in carried
+    )
+
+    linked = {label for finding in all_findings(path).values() for label in previous_labels_of(finding)}
+    missing = carried - set(listed) - linked
+    errors.extend(f"이전 상태표의 끝나지 않은 항목 '{label}'이 없습니다" for label in sorted(missing))
+
+
 def check(path):
     path = Path(path)
     errors, warnings = [], []
@@ -375,10 +457,12 @@ def check(path):
         return [f"파일이 없습니다: {path}"], warnings
     if path.name == "README.md":
         check_readme(Doc(path), errors, warnings)
+    elif path.name == PROGRESS_FILE:
+        check_progress(path, errors)
     elif path.stem in AREAS and path.suffix == ".md":
         check_area(Doc(path), errors, warnings)
     else:
-        errors.append(f"파일명은 README.md 또는 {[area + '.md' for area in AREAS]} 중 하나여야 합니다")
+        errors.append(f"파일명은 README.md, {PROGRESS_FILE} 또는 {[area + '.md' for area in AREAS]} 중 하나여야 합니다")
     return errors, warnings
 
 

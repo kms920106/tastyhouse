@@ -82,6 +82,20 @@ plan 계열 명령과 `/task-*` 명령으로 시작한 세션은 응답 **맨 �
 | `/task-review-loop` | 통합 테스트 실패(종료 1) | `다음 명령 없음: 통합 테스트 실패` |
 | `/task-review-loop` | Docker 미기동(종료 2) | `다음 명령 없음: Docker 미기동으로 통합 테스트 미실행(Docker 기동 후 python3 backend/scripts/integration_guard.py run)` |
 | `/task-review-loop` | 테스트 도중 대상 파일 변경(종료 3) | `다음 명령 없음: 통합 테스트 도중 대상 파일 변경, run 재실행 필요` |
+| `/task-review-item` | 큰 항목이라 `플랜 진행`으로 바꿈 | `/task-plan {slug}: {리뷰 문서}의 {ID} 항목` |
+| `/task-review-item` | `검증 대기`, 리뷰 남음 | `/task-review-loop docs/tasks/{slug}/{backend 또는 frontend}.md` |
+| `/task-review-item` | `검증 대기`, 검증만 남음 | `/task-verify {slug}`. `*.sql`이 있으면 블록 위에 "DB 적용 후 실행" |
+| `/task-review-item` | `완료`·`안 함`·`보류`, 또는 일부만 고쳐 `대기`로 되돌림 | `/task-review-item` (수정이 있으면 커밋한 뒤 실행). 대기 항목이 없으면 `다음 명령 없음: 남은 대기 항목 없음` |
+| `/task-review-item` | 재실행: 스펙은 있고 구현 전 | `/task-autopilot {slug}` |
+| `/task-review-item` | 재실행: 조치가 끝나지 않은 이슈 파일이 있음 | `/task-autopilot docs/tasks/{slug}/…-issue-v{N}.md` |
+| `/task-review-item` | 재실행: 고쳤는데 문제가 남았거나, 커밋된 수정의 리뷰에서 지적이 나옴 | 큰 항목은 `/task-plan {slug}: …`, 작은 수정은 `/task-review-item {ID}` |
+| `/task-review-item` | 다른 항목의 완료를 기다림 | `/task-review-item {그 ID}` |
+| `/task-review-item` | 통합 테스트 실패(종료 1) | `다음 명령 없음: 통합 테스트 실패` |
+| `/task-review-item` | Docker 미기동(종료 2) | `다음 명령 없음: Docker 미기동으로 통합 테스트 미실행(Docker 기동 후 /task-review-item {ID} 재실행)` |
+| `/task-review-item` | 테스트 도중 대상 파일 변경(종료 3) | `다음 명령 없음: 통합 테스트 도중 대상 파일 변경, run 재실행 필요` |
+| `/task-review-item` | 그 밖의 중단 | `다음 명령 없음: {사유}` |
+
+`/task-review-item`이 플랜·구현·리뷰·검증 명령을 안내할 때는 "모든 단계가 끝나면 커밋 전에 `/task-review-item {ID}`를 다시 실행"을 함께 적습니다. 다른 명령은 상태표를 모르므로, 다시 실행해야 항목이 `완료`가 됩니다.
 
 각 명령 파일(`.claude/commands/task-*.md`)의 "다른 탭에서 실행할 명령" 절에는 이 표에서 자기 행만 옮겨 둡니다. 행을 바꾸면 그 명령 파일도 함께 고칩니다.
 
@@ -354,10 +368,25 @@ HIGH·MEDIUM이 0이 될 때까지 5-1과 5-2를 손으로 번갈아 돌리는 �
 /project-review backend security
 ```
 
-- 결과는 `docs/review/{YYYY-MM-DD}/`에 영역 문서(`backend.md`·`frontend.md`·`security.md`·`ops.md`)와 `README.md`로 남습니다. 커밋 대상이 아닙니다.
+- 결과는 `docs/review/{YYYY-MM-DD}/`에 영역 문서(`backend.md`·`frontend.md`·`security.md`·`ops.md`)와 `README.md`, 처리 상태표 `STATUS.md`로 남습니다. **커밋 대상이며 저장소가 공개이므로** 비밀번호·키·실제 계정·내부 URL을 적지 않습니다.
 - 양식, 등급 기준, 절차는 `.claude/skills/project-review/`가 소유합니다. 양식을 바꾸면 `scripts/check_format.py`도 함께 고치고 `python3 .claude/skills/project-review/scripts/test_check_format.py`를 통과시킵니다.
-- 여기서 나온 지적은 `/task-plan`으로 고칩니다. `/task-fix-review`는 커밋 대기 변경 전용입니다.
+- 여기서 나온 지적은 아래 `/task-review-item`으로 고칩니다. `/task-fix-review`는 커밋 대기 변경 전용입니다.
 - 영역마다 에이전트를 띄워 저장소를 읽으므로 토큰 소모가 큽니다. 필요한 영역만 지정하면 줄어듭니다.
+
+### 프로젝트 리뷰 항목 처리 — `/task-review-item`
+
+`docs/review/{날짜}/STATUS.md`의 항목을 **한 세션에 하나씩** 처리합니다. 리뷰 본문을 복사해 붙여넣지 않아도 됩니다.
+
+```
+/task-review-item
+/task-review-item B1
+```
+
+- 인자가 없으면 상태표의 첫 `대기` 항목을 고릅니다. **여러 탭에서 동시에 쓸 때는 ID를 지정합니다** — 잠금 장치가 없어 같은 항목을 고를 수 있습니다.
+- 작은 수정은 그 세션에서 고칩니다. API 계약·DB 스키마 변경처럼 큰 항목은 `/task-plan` 명령을 안내하고 멈춥니다.
+- 리뷰 원문은 고치지 않고 상태표의 상태만 바꿉니다. 상태는 `대기`·`진행 중`·`플랜 진행`·`검증 대기`·`완료`·`보류`·`안 함`이며, 뜻과 바꾸는 조건은 `.claude/commands/task-review-item.md`가 소유합니다.
+- `플랜 진행`·`검증 대기` 항목은 리뷰와 검증을 마친 뒤 **커밋하기 전에 같은 ID로 다시 실행**해야 `완료`가 됩니다. 수정과 상태표를 같은 커밋에 담습니다.
+- 어떤 커밋이 고쳤는지는 커밋 메시지로 찾습니다: `git log --grep='리뷰: 2027-01-01 B1$'`
 
 ---
 
@@ -1030,3 +1059,45 @@ backend와 frontend 구현을 각각 새 탭에서 `/task-autopilot backend`, `/
 - 통일되는 것은 구조입니다. 발견하는 지적과 등급 판단은 실행마다 달라질 수 있고, 스크립트는 근거의 진위를 판단하지 못합니다.
 - 기존 리뷰 문서는 고치지 않습니다. 옛 형식과 비교하는 첫 리뷰에서는 이전 지적의 누락을 직접 대조합니다.
 - 자연어 요청이 항상 이 스킬로 이어진다는 보장은 없습니다. 누락이 반복되면 Stop 훅을 검토합니다.
+
+---
+
+<a id="decision-0133"></a>
+
+### 0133. 프로젝트 리뷰 항목은 `STATUS.md` 상태표와 `/task-review-item`으로 하나씩 처리하고, 리뷰 문서를 커밋한다
+
+- 상태: 채택
+- 결정 커밋: 미정
+- 대체한 결정: —
+
+#### 맥락
+
+- 리뷰 문서의 내용을 사람이 복사해 세션에 붙여넣었고, 어느 항목이 끝났는지 남는 기록이 없었습니다.
+- 리뷰 문서가 커밋되지 않아 지우거나 덮어쓰면 복구할 수 없었습니다.
+
+#### 이전 규칙
+
+`docs/review/`는 `.gitignore` 대상인 휘발성 폴더였고, 지적은 `/task-plan`에 직접 넘겨 고쳤습니다.
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| 지시 방법 | 본문을 복사해 붙여넣기 | `/task-review-item [ID]` |
+| 처리 단위 | 정하지 않음 | 한 세션에 한 항목 |
+| 완료 표시 | 없음 | `STATUS.md`의 상태 칸. 원문은 고치지 않음 |
+| 완료 조건 | 없음 | 수정이 있으면 빌드·통합 테스트와 필요한 리뷰·검증까지 통과 |
+| 보관 | gitignore 대상 | 커밋 |
+| 누락 확인 | 영역 문서만 검사 | `check_format.py`가 상태표의 누락·중복·이월도 검사 |
+
+#### 근거
+
+- 끝난 항목을 지우면 다음 리뷰가 같은 지적을 또 내고, 가운데줄은 `보류`와 `안 함`을 구분하지 못합니다. 표 한 곳만 바꾸면 긴 원문이 망가지지 않습니다.
+- 상태표에 커밋 해시를 적지 않습니다. 수정과 상태를 같은 커밋에 담고 커밋 메시지의 `리뷰:` 줄로 찾으면 해시만 채우는 후속 커밋이 생기지 않습니다.
+- 상용 서비스를 시작하기 전이라 공개 저장소에 리뷰를 커밋하는 위험을 감수합니다.
+
+#### 결과·감수한 손실
+
+- **고치지 않은 취약점의 설명이 공개되고, 나중에 지워도 이력에 남습니다.** 서비스 오픈 전에 악용될 수 있는 항목을 모두 고치거나 저장소를 비공개로 바꿔야 합니다. 오픈 뒤의 보안 리뷰를 계속 공개할지는 그때 다시 정합니다.
+- `/task-verify`가 통과 기록을 남기지 않으므로 `완료` 여부는 사용자의 확인에 의존합니다.
+- 두 탭이 동시에 ID 없이 실행하면 같은 항목을 고를 수 있습니다.
