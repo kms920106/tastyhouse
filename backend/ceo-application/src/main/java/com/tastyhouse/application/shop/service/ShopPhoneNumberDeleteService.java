@@ -5,7 +5,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.tastyhouse.domain.shop.model.ShopChangeActor;
 import com.tastyhouse.domain.shop.vo.ShopId;
-import com.tastyhouse.application.shared.exception.CeoErrorCode;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.in.ShopPhoneNumberDeleteCommand;
 import com.tastyhouse.application.shop.port.in.ShopPhoneNumberDeleteUseCase;
@@ -15,16 +15,16 @@ import com.tastyhouse.application.shop.port.out.write.ShopPhoneNumberLoadPort;
 @Transactional
 class ShopPhoneNumberDeleteService implements ShopPhoneNumberDeleteUseCase {
 
-    private final ShopPhoneNumberRegistryService shopPhoneNumberRegistryService;
+    private final ShopPhoneNumberService shopPhoneNumberService;
     private final ShopPhoneNumberLoadPort shopPhoneNumberLoadPort;
     private final ShopOwnershipValidator shopOwnershipValidator;
 
     public ShopPhoneNumberDeleteService(
-        ShopPhoneNumberRegistryService shopPhoneNumberRegistryService,
+        ShopPhoneNumberService shopPhoneNumberService,
         ShopPhoneNumberLoadPort shopPhoneNumberLoadPort,
         ShopOwnershipValidator shopOwnershipValidator
     ) {
-        this.shopPhoneNumberRegistryService = shopPhoneNumberRegistryService;
+        this.shopPhoneNumberService = shopPhoneNumberService;
         this.shopPhoneNumberLoadPort = shopPhoneNumberLoadPort;
         this.shopOwnershipValidator = shopOwnershipValidator;
     }
@@ -35,10 +35,10 @@ class ShopPhoneNumberDeleteService implements ShopPhoneNumberDeleteUseCase {
         Long phoneNumberId = command.phoneNumberId();
 
         ShopId shopId = shopPhoneNumberLoadPort.findShopIdById(phoneNumberId)
-            .orElseThrow(() -> new ResourceNotFoundException(CeoErrorCode.SHOP_PHONE_NUMBER_NOT_FOUND));
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_PHONE_NUMBER_NOT_FOUND));
         shopOwnershipValidator.validateOwnershipForUpdate(ceoId, shopId.value());
 
         ShopChangeActor actor = ShopChangeActor.ceo(ceoId);
-        shopPhoneNumberRegistryService.deletePhoneNumber(shopId, phoneNumberId, actor);
+        shopPhoneNumberService.deletePhoneNumber(shopId, phoneNumberId, actor);
     }
 }

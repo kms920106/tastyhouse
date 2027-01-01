@@ -5,7 +5,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.tastyhouse.domain.shop.model.ShopChangeActor;
 import com.tastyhouse.domain.shop.vo.ShopId;
-import com.tastyhouse.application.shared.exception.CeoErrorCode;
+import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.application.shop.port.in.ShopPhoneNumberPrimaryDesignateCommand;
 import com.tastyhouse.application.shop.port.in.ShopPhoneNumberPrimaryDesignateUseCase;
@@ -15,16 +15,16 @@ import com.tastyhouse.application.shop.port.out.write.ShopPhoneNumberLoadPort;
 @Transactional
 class ShopPhoneNumberPrimaryDesignateService implements ShopPhoneNumberPrimaryDesignateUseCase {
 
-    private final ShopPhoneNumberRegistryService shopPhoneNumberRegistryService;
+    private final ShopPhoneNumberService shopPhoneNumberService;
     private final ShopPhoneNumberLoadPort shopPhoneNumberLoadPort;
     private final ShopOwnershipValidator shopOwnershipValidator;
 
     public ShopPhoneNumberPrimaryDesignateService(
-        ShopPhoneNumberRegistryService shopPhoneNumberRegistryService,
+        ShopPhoneNumberService shopPhoneNumberService,
         ShopPhoneNumberLoadPort shopPhoneNumberLoadPort,
         ShopOwnershipValidator shopOwnershipValidator
     ) {
-        this.shopPhoneNumberRegistryService = shopPhoneNumberRegistryService;
+        this.shopPhoneNumberService = shopPhoneNumberService;
         this.shopPhoneNumberLoadPort = shopPhoneNumberLoadPort;
         this.shopOwnershipValidator = shopOwnershipValidator;
     }
@@ -35,10 +35,10 @@ class ShopPhoneNumberPrimaryDesignateService implements ShopPhoneNumberPrimaryDe
         Long phoneNumberId = command.phoneNumberId();
 
         ShopId shopId = shopPhoneNumberLoadPort.findShopIdById(phoneNumberId)
-            .orElseThrow(() -> new ResourceNotFoundException(CeoErrorCode.SHOP_PHONE_NUMBER_NOT_FOUND));
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_PHONE_NUMBER_NOT_FOUND));
         shopOwnershipValidator.validateOwnershipForUpdate(ceoId, shopId.value());
 
         ShopChangeActor actor = ShopChangeActor.ceo(ceoId);
-        shopPhoneNumberRegistryService.designatePrimary(shopId, phoneNumberId, actor);
+        shopPhoneNumberService.designatePrimary(shopId, phoneNumberId, actor);
     }
 }

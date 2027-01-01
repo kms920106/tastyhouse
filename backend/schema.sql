@@ -657,7 +657,7 @@ CREATE TABLE SHOP
     rating            DOUBLE,                            -- 손님 노출 리뷰 평균 (소수 첫째 자리, 리뷰 없으면 NULL) — ShopRatingSavePort만 씀
     road_address      VARCHAR(500),                      -- 도로명 주소
     lot_address       VARCHAR(500),                      -- 지번 주소
-    phone_number      VARCHAR(20),                       -- 대표 전화번호
+    phone_number      VARCHAR(20),                       -- 대표 전화번호(SHOP_PHONE_NUMBER 대표 행의 복사본, ShopPhoneNumberService만 씀, 번호가 없으면 NULL)
     thumbnail_image_file_id    BIGINT,                   -- 썸네일 이미지 파일 ID (UPLOADED_FILE.id 참조)
     trademark_image_file_id    BIGINT,                   -- 상표 이미지 파일 ID (승인 완료 시 반영, UPLOADED_FILE.id 참조)
     is_permanently_closed      TINYINT(1)    NOT NULL DEFAULT 0, -- 폐업 여부 (1: 폐업)

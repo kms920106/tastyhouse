@@ -43,6 +43,7 @@ class ShopLifecycleService {
     private final ProhibitedWordValidator prohibitedWordValidator;
     private final ShopChangeHistoryRecorder shopChangeHistoryRecorder;
     private final ShopCeoAssignmentRecorder shopCeoAssignmentRecorder;
+    private final ShopPhoneNumberService shopPhoneNumberService;
 
     public ShopLifecycleService(
         ShopLoadPort shopLoadPort,
@@ -55,7 +56,8 @@ class ShopLifecycleService {
         ShopImageApprovalService shopImageApprovalService,
         ProhibitedWordValidator prohibitedWordValidator,
         ShopChangeHistoryRecorder shopChangeHistoryRecorder,
-        ShopCeoAssignmentRecorder shopCeoAssignmentRecorder
+        ShopCeoAssignmentRecorder shopCeoAssignmentRecorder,
+        ShopPhoneNumberService shopPhoneNumberService
     ) {
         this.shopLoadPort = shopLoadPort;
         this.shopSavePort = shopSavePort;
@@ -68,6 +70,7 @@ class ShopLifecycleService {
         this.prohibitedWordValidator = prohibitedWordValidator;
         this.shopChangeHistoryRecorder = shopChangeHistoryRecorder;
         this.shopCeoAssignmentRecorder = shopCeoAssignmentRecorder;
+        this.shopPhoneNumberService = shopPhoneNumberService;
     }
 
     public Shop createShop(
@@ -90,7 +93,6 @@ class ShopLifecycleService {
             longitude,
             roadAddress,
             lotAddress,
-            phoneNumber,
             thumbnailImageFileId == null ? null : UploadedFileId.of(thumbnailImageFileId)
         );
         shop.assignCeo(ceoId == null ? null : CeoId.of(ceoId));
@@ -99,10 +101,16 @@ class ShopLifecycleService {
         if (ceoId != null) {
             shopCeoAssignmentRecorder.recordGrant(savedShop.getShopId(), CeoId.of(ceoId), adminId);
         }
+        if (phoneNumber != null && !phoneNumber.isBlank()) {
+            shopPhoneNumberService.addPhoneNumber(
+                savedShop.getShopId(), phoneNumber.strip(), false, ShopChangeActor.admin(adminId)
+            );
+        }
         return savedShop;
     }
 
     public void updateShop(
+        Long adminId,
         ShopId shopId,
         Long stationId,
         String name,
@@ -123,10 +131,10 @@ class ShopLifecycleService {
             longitude,
             roadAddress,
             lotAddress,
-            phoneNumber,
             thumbnailImageFileId == null ? null : UploadedFileId.of(thumbnailImageFileId)
         );
         shopSavePort.save(shop);
+        shopPhoneNumberService.assignPrimaryNumber(shopId, phoneNumber, ShopChangeActor.admin(adminId));
     }
 
     public void closeShop(ShopId shopId) {

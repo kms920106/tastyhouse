@@ -6,6 +6,7 @@ import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
 
 public record ShopUpdateCommand(
+    Long adminId,
     Long shopId,
     Long stationId,
     String name,
@@ -18,7 +19,7 @@ public record ShopUpdateCommand(
 ) {
 
     public ShopUpdateCommand {
-        if (shopId == null || name == null) {
+        if (adminId == null || shopId == null || name == null) {
             throw new ApplicationException(ApplicationErrorCode.INVALID_INPUT);
         }
     }

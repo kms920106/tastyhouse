@@ -32,16 +32,16 @@ public record ShopUpdateRequest(
     @Schema(description = "지번 주소", example = "서울시 강남구 역삼동 1-1")
     String lotAddress,
 
-    @Schema(description = "전화번호", example = "02-1234-5678")
+    @Schema(description = "대표 전화번호. 비우면 변경하지 않고, 목록에 없는 번호면 추가한 뒤 대표로 지정합니다.", example = "02-1234-5678")
     String phoneNumber,
 
     @Schema(description = "썸네일 이미지 파일 ID", example = "10")
     Long thumbnailImageFileId
 ) {
 
-    public ShopUpdateCommand toCommand(Long shopId) {
+    public ShopUpdateCommand toCommand(Long shopId, Long adminId) {
         return new ShopUpdateCommand(
-            shopId, stationId, name, latitude, longitude,
+            adminId, shopId, stationId, name, latitude, longitude,
             roadAddress, lotAddress, phoneNumber, thumbnailImageFileId
         );
     }

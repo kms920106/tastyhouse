@@ -108,7 +108,7 @@ class RequiredLookupTranslationConventionTest {
         Map.entry("ShopMenuCollectionImageLoadPort#findByIdForUpdate", "ApplicationErrorCode.SHOP_MENU_COLLECTION_IMAGE_NOT_FOUND"),
         Map.entry("ShopNoticeLoadPort#findByIdForUpdate", "ApplicationErrorCode.SHOP_NOTICE_NOT_FOUND"),
         Map.entry("ShopOrderNoticeLoadPort#findByShopIdForUpdate", "ApplicationErrorCode.SHOP_ORDER_NOTICE_NOT_FOUND"),
-        Map.entry("ShopPhoneNumberLoadPort#findShopIdById", "CeoErrorCode.SHOP_PHONE_NUMBER_NOT_FOUND"),
+        Map.entry("ShopPhoneNumberLoadPort#findShopIdById", "ApplicationErrorCode.SHOP_PHONE_NUMBER_NOT_FOUND"),
         Map.entry("ShopPhotoCategoryLoadPort#findPhotoCategoryById", "AdminErrorCode.SHOP_PHOTO_CATEGORY_NOT_FOUND"),
         Map.entry("ShopPhotoCategoryLoadPort#findPhotoCategoryImageById", "AdminErrorCode.SHOP_PHOTO_CATEGORY_IMAGE_NOT_FOUND"),
         Map.entry("ShopRequestIndexLoadPort#findById", "ApplicationErrorCode.SHOP_REQUEST_NOT_FOUND"),

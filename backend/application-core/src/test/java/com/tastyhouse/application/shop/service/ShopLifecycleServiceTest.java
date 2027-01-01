@@ -5,10 +5,14 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.tastyhouse.domain.ceo.vo.CeoId;
 import com.tastyhouse.domain.member.vo.MemberId;
@@ -33,15 +37,23 @@ import com.tastyhouse.testsupport.shop.service.RecordingShopChangeHistorySavePor
 import com.tastyhouse.testsupport.shop.service.RecordingShopRequestIndexPersistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 class ShopLifecycleServiceTest {
 
     private static final Long ADMIN_ID = 99L;
     private static final Long CEO_ID = 7L;
     private static final Long STATION_ID = 3L;
+    private static final String PHONE_NUMBER = "02-1234-5678";
 
     private RecordingShopCeoAssignmentHistorySavePort assignmentHistorySavePort;
     private FakeShopPersistence fakeShopPersistence;
+    private ShopPhoneNumberService shopPhoneNumberService;
     private ShopLifecycleService shopLifecycleService;
 
     @BeforeEach
@@ -54,6 +66,7 @@ class ShopLifecycleServiceTest {
         FakeShopImageChangeRequestPersistence fakeShopImageChangeRequestPersistence = new FakeShopImageChangeRequestPersistence();
         FakeShopPersistence imageApprovalShopPersistence = new FakeShopPersistence();
         RecordingShopRequestIndexPersistence recordingShopRequestIndexPersistence = new RecordingShopRequestIndexPersistence();
+        shopPhoneNumberService = mock(ShopPhoneNumberService.class);
         shopLifecycleService = new ShopLifecycleService(
             fakeShopPersistence,
             fakeShopPersistence,
@@ -72,7 +85,8 @@ class ShopLifecycleServiceTest {
             ),
             new ProhibitedWordValidator(new FakeProhibitedWordLoadPort()),
             changeHistoryRecorder,
-            new ShopCeoAssignmentRecorder(assignmentHistorySavePort)
+            new ShopCeoAssignmentRecorder(assignmentHistorySavePort),
+            shopPhoneNumberService
         );
     }
 
@@ -104,6 +118,7 @@ class ShopLifecycleServiceTest {
         ShopChangeActor actor = ShopChangeActor.ceo(CEO_ID);
 
         shopLifecycleService.updateShop(
+            ADMIN_ID,
             shopId,
             STATION_ID,
             "맛있는 분식 2호점",
@@ -134,7 +149,59 @@ class ShopLifecycleServiceTest {
         assertThat(fakeShopPersistence.unlockedLoads).isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("전화번호와 함께 등록하면 양끝 공백을 빼고 저장한 가게의 전화번호 목록에 관리자 주체로 추가한다")
+    void createShop_withPhoneNumber_addsToList() {
+        Shop shop = createShop(null, " " + PHONE_NUMBER + " ");
+
+        assertThat(fakeShopPersistence.shops.get(shop.getId()).getPhoneNumber()).isNull();
+        verify(shopPhoneNumberService)
+            .addPhoneNumber(shop.getShopId(), PHONE_NUMBER, false, ShopChangeActor.admin(ADMIN_ID));
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", " "})
+    @DisplayName("전화번호가 비어 있으면 등록할 때 전화번호 목록을 건드리지 않는다")
+    void createShop_withoutPhoneNumber_doesNotTouchList(String phoneNumber) {
+        createShop(null, phoneNumber);
+
+        verifyNoInteractions(shopPhoneNumberService);
+    }
+
+    @Test
+    @DisplayName("수정은 가게를 저장한 뒤에 대표번호를 맞춘다")
+    void updateShop_assignsPrimaryNumberAfterSavingShop() {
+        ShopId shopId = createShop(null).getShopId();
+        AtomicReference<String> savedNameAtAssignment = new AtomicReference<>();
+        doAnswer(invocation -> {
+            savedNameAtAssignment.set(fakeShopPersistence.shops.get(shopId.value()).getName());
+            return null;
+        }).when(shopPhoneNumberService).assignPrimaryNumber(any(), any(), any());
+
+        shopLifecycleService.updateShop(
+            ADMIN_ID,
+            shopId,
+            STATION_ID,
+            "맛있는 분식 2호점",
+            BigDecimal.valueOf(37.497942),
+            BigDecimal.valueOf(127.027621),
+            "서울시 송파구 위례성대로 10",
+            "서울시 송파구 방이동 44-1",
+            "02-9999-9999",
+            null
+        );
+
+        assertThat(savedNameAtAssignment.get()).isEqualTo("맛있는 분식 2호점");
+        verify(shopPhoneNumberService)
+            .assignPrimaryNumber(eq(shopId), eq("02-9999-9999"), eq(ShopChangeActor.admin(ADMIN_ID)));
+    }
+
     private Shop createShop(Long ceoId) {
+        return createShop(ceoId, PHONE_NUMBER);
+    }
+
+    private Shop createShop(Long ceoId, String phoneNumber) {
         return shopLifecycleService.createShop(
             ADMIN_ID,
             ceoId,
@@ -144,7 +211,7 @@ class ShopLifecycleServiceTest {
             BigDecimal.valueOf(127.027621),
             "서울시 송파구 위례성대로 10",
             "서울시 송파구 방이동 44-1",
-            "02-1234-5678",
+            phoneNumber,
             null
         );
     }

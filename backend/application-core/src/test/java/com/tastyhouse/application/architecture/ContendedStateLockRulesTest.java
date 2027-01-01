@@ -100,7 +100,7 @@ class ContendedStateLockRulesTest {
         "com.tastyhouse.application.product.service.ProductRegistrationService.saveProductOptionGroup(com.tastyhouse.domain.product.vo.ProductId, java.lang.String, java.lang.String, boolean, boolean, java.lang.Integer, java.lang.Integer, java.lang.Integer, boolean, com.tastyhouse.domain.product.model.ProductOptionGroupType)",
         "com.tastyhouse.application.shop.service.ShopContentBoardOwnerCreateService.createContentBoard(com.tastyhouse.application.shop.port.in.ShopContentBoardCreateCommand, org.springframework.web.multipart.MultipartFile)",
         "com.tastyhouse.application.shop.service.ShopNoticeOwnerCreateService.createNotice(com.tastyhouse.application.shop.port.in.ShopNoticeCreateCommand, java.util.List)",
-        "com.tastyhouse.application.shop.service.ShopPhoneNumberRegistryService.addPhoneNumber(java.lang.Long, java.lang.String, boolean, com.tastyhouse.domain.shop.model.ShopChangeActor)",
+        "com.tastyhouse.application.shop.service.ShopPhoneNumberService.addPhoneNumber(com.tastyhouse.domain.shop.vo.ShopId, java.lang.String, boolean, com.tastyhouse.domain.shop.model.ShopChangeActor)",
         "com.tastyhouse.application.bug.service.BugReportRegistrationService.register(com.tastyhouse.domain.member.vo.MemberId, java.lang.String, java.lang.String, java.lang.String, java.lang.String, com.tastyhouse.domain.bug.model.BugReportPlatform, java.lang.String, java.util.List)",
         "com.tastyhouse.application.product.service.ProductBasePriceService.registerInitialPrice(com.tastyhouse.domain.product.vo.ProductId, java.lang.Integer)"
     );

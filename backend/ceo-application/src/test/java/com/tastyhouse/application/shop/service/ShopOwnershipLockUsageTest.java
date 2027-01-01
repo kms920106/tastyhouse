@@ -37,14 +37,14 @@ class ShopOwnershipLockUsageTest {
 
     private ShopOwnershipValidator validator;
     private ShopLifecycleService lifecycleService;
-    private ShopPhoneNumberRegistryService phoneNumberRegistryService;
+    private ShopPhoneNumberService phoneNumberService;
     private ShopPhoneNumberLoadPort phoneNumberLoadPort;
 
     @BeforeEach
     void setUp() {
         validator = mock(ShopOwnershipValidator.class);
         lifecycleService = mock(ShopLifecycleService.class);
-        phoneNumberRegistryService = mock(ShopPhoneNumberRegistryService.class);
+        phoneNumberService = mock(ShopPhoneNumberService.class);
         phoneNumberLoadPort = mock(ShopPhoneNumberLoadPort.class);
         when(validator.validateOwnershipForUpdate(CEO_ID, SHOP_ID)).thenReturn(shop());
         when(phoneNumberLoadPort.findShopIdById(PHONE_NUMBER_ID)).thenReturn(Optional.of(ShopId.of(SHOP_ID)));
@@ -87,21 +87,21 @@ class ShopOwnershipLockUsageTest {
     @Test
     @DisplayName("전화번호 추가는 잠금 소유권 검사를 쓴다")
     void phoneNumberCreate() {
-        new ShopPhoneNumberCreateService(phoneNumberRegistryService, validator)
+        new ShopPhoneNumberCreateService(phoneNumberService, validator)
             .addPhoneNumber(new ShopPhoneNumberCreateCommand(CEO_ID, SHOP_ID, "02-1234-5678", false));
     }
 
     @Test
     @DisplayName("전화번호 삭제는 잠금 소유권 검사를 쓴다")
     void phoneNumberDelete() {
-        new ShopPhoneNumberDeleteService(phoneNumberRegistryService, phoneNumberLoadPort, validator)
+        new ShopPhoneNumberDeleteService(phoneNumberService, phoneNumberLoadPort, validator)
             .deletePhoneNumber(ShopPhoneNumberDeleteCommand.of(CEO_ID, PHONE_NUMBER_ID));
     }
 
     @Test
     @DisplayName("대표번호 지정은 잠금 소유권 검사를 쓴다")
     void phoneNumberPrimaryDesignate() {
-        new ShopPhoneNumberPrimaryDesignateService(phoneNumberRegistryService, phoneNumberLoadPort, validator)
+        new ShopPhoneNumberPrimaryDesignateService(phoneNumberService, phoneNumberLoadPort, validator)
             .designatePrimary(ShopPhoneNumberPrimaryDesignateCommand.of(CEO_ID, PHONE_NUMBER_ID));
     }
 

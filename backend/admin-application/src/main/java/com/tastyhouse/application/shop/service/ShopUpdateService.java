@@ -21,6 +21,7 @@ class ShopUpdateService implements ShopUpdateUseCase {
 
     @Override
     public void updateShop(ShopUpdateCommand command) {
+        Long adminId = command.adminId();
         Long id = command.shopId();
         Long stationId = command.stationId();
         String name = command.name();
@@ -33,7 +34,8 @@ class ShopUpdateService implements ShopUpdateUseCase {
 
         ShopId shopId = ShopId.of(id);
         shopLifecycleService.updateShop(
-            shopId, stationId, name, latitude, longitude, roadAddress, lotAddress, phoneNumber, thumbnailImageFileId
+            adminId, shopId, stationId, name, latitude, longitude, roadAddress, lotAddress, phoneNumber,
+            thumbnailImageFileId
         );
     }
 }

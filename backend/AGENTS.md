@@ -2329,7 +2329,7 @@ backend 고유 컨벤션의 상세판은 전부 `backend/CLAUDE.md` 한 파일�
 |---|---|---|
 | `ShopClosedDayOwnerDeleteService#deleteClosedDay` | core `ShopBusinessHourService#deleteClosedDay`에 바로 위임 | `ShopBusinessHourOwnerValidator#validateClosedDayOwnership`(신설 — 행이 없으면 통과, 있으면 `ShopOwnershipValidator`) 뒤 위임 |
 | `ShopTemporaryClosureDeleteService#deleteTemporaryClosure` | 조회(404) → 삭제 → 이력 | 조회(404) → `ShopOwnershipValidator` → 삭제 → 이력 |
-| `ShopPhoneNumberDeleteService#deletePhoneNumber` | `ShopPhoneNumberRegistryService`에 바로 위임 | `ShopPhoneNumberLoadPort#findById`(없으면 404 `SHOP_PHONE_NUMBER_NOT_FOUND`) → `ShopOwnershipValidator` → 위임 |
+| `ShopPhoneNumberDeleteService#deletePhoneNumber` | `ShopPhoneNumberService`에 바로 위임 | `ShopPhoneNumberLoadPort#findById`(없으면 404 `SHOP_PHONE_NUMBER_NOT_FOUND`) → `ShopOwnershipValidator` → 위임 |
 | `ShopPhoneNumberPrimaryDesignateService#designatePrimary` | 같음 | 같음(조회 → 검증 → 위임) |
 
 | 요청 | before | after |
@@ -2352,7 +2352,7 @@ backend 고유 컨벤션의 상세판은 전부 `backend/CLAUDE.md` 한 파일�
 
 #### 근거
 
-- **검증을 ceo 서비스에 둔다.** `ShopBusinessHourService`는 `application-core`에 있고 admin의 `ShopClosedDayDeleteService`도 `deleteClosedDay`를 씁니다. 관리자는 모든 가게를 다루므로 core에 점주 검증을 넣으면 admin이 깨집니다. 선례 `ShopDeliveryAreaDeleteService#removeDeliveryArea`(조회 → 검증 → 위임)와 같은 모양입니다. `ShopPhoneNumberRegistryService`는 ceo 전용이지만 같은 패턴으로 맞춥니다.
+- **검증을 ceo 서비스에 둔다.** `ShopBusinessHourService`는 `application-core`에 있고 admin의 `ShopClosedDayDeleteService`도 `deleteClosedDay`를 씁니다. 관리자는 모든 가게를 다루므로 core에 점주 검증을 넣으면 admin이 깨집니다. 선례 `ShopDeliveryAreaDeleteService#removeDeliveryArea`(조회 → 검증 → 위임)와 같은 모양입니다. `ShopPhoneNumberService`(core)도 admin이 함께 쓰므로 같은 패턴입니다.
 - **403을 쓴다.** shop 컨텍스트의 기존 행 id 경로(배달지역 삭제, 영업시간·브레이크타임 수정/삭제)가 모두 `ShopOwnershipValidator`를 거쳐 403을 냅니다. product 컨텍스트(`ProductImageDeleteService`·`ProductOptionGroupOwnershipValidator`)는 404를 냅니다.
 - **휴무일 "없음"은 200을 유지한다.** 404로 바꾸려면 `SHOP_CLOSED_DAY_NOT_FOUND`가 필요한데, 이 코드는 `ErrorCatalogSnapshotTest`의 삭제 목록에 있어 되살리면 스냅샷이 깨집니다. 응답 계약 변경을 최소로 하려고 현행을 유지하고 I11로 고정합니다.
 - 새 에러코드는 없습니다.

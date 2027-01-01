@@ -34,7 +34,9 @@ class DerivedColumnWriterRulesTest {
         SHOP_RATING_SAVE_PORT + ".syncRating(com.tastyhouse.domain.shop.vo.ShopId)",
         Set.of("com.tastyhouse.application.shop.listener.ShopReviewRatingEventListener"),
         SHOP_RATING_SAVE_PORT + ".syncAllRatings()",
-        Set.of("com.tastyhouse.application.shoprating.service.ShopRatingRecalculationSchedulerService")
+        Set.of("com.tastyhouse.application.shoprating.service.ShopRatingRecalculationSchedulerService"),
+        "com.tastyhouse.domain.shop.model.Shop.changePhoneNumber(java.lang.String)",
+        Set.of("com.tastyhouse.application.shop.service.ShopPhoneNumberService")
     );
 
     private final JavaClasses classes = new ClassFileImporter()

@@ -50,6 +50,8 @@ public enum ApplicationErrorCode implements ApplicationErrorCodeSpec {
     SHOP_AMENITY_CATEGORY_NOT_FOUND(404, "SHOP_AMENITY_CATEGORY_NOT_FOUND", "존재하지 않는 편의시설 카테고리입니다."),
     SHOP_BUSINESS_HOUR_NOT_FOUND(404, "SHOP_BUSINESS_HOUR_NOT_FOUND", "존재하지 않는 운영시간입니다."),
     SHOP_BREAK_TIME_NOT_FOUND(404, "SHOP_BREAK_TIME_NOT_FOUND", "존재하지 않는 브레이크타임입니다."),
+    SHOP_PHONE_NUMBER_NOT_FOUND(404, "SHOP_PHONE_NUMBER_NOT_FOUND", "존재하지 않는 가게 전화번호입니다."),
+    SHOP_PHONE_NUMBER_LIMIT_EXCEEDED(400, "SHOP_PHONE_NUMBER_LIMIT_EXCEEDED", "가게 전화번호는 최대 10개까지 등록할 수 있습니다."),
 
     SHOP_ACCESS_DENIED(403, "SHOP_ACCESS_DENIED", "해당 가게에 대한 접근 권한이 없습니다."),
     SHOP_BREAK_TIME_OUT_OF_BUSINESS_HOURS(400, "SHOP_BREAK_TIME_OUT_OF_BUSINESS_HOURS", "휴게시간은 영업시간 범위 안에서만 설정할 수 있습니다."),

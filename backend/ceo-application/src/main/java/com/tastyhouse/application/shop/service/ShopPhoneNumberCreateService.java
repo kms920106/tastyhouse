@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.tastyhouse.domain.shop.model.ShopChangeActor;
+import com.tastyhouse.domain.shop.vo.ShopId;
 import com.tastyhouse.application.shop.port.in.ShopPhoneNumberCreateCommand;
 import com.tastyhouse.application.shop.port.in.ShopPhoneNumberCreateUseCase;
 
@@ -11,11 +12,11 @@ import com.tastyhouse.application.shop.port.in.ShopPhoneNumberCreateUseCase;
 @Transactional
 class ShopPhoneNumberCreateService implements ShopPhoneNumberCreateUseCase {
 
-    private final ShopPhoneNumberRegistryService shopPhoneNumberRegistryService;
+    private final ShopPhoneNumberService shopPhoneNumberService;
     private final ShopOwnershipValidator shopOwnershipValidator;
 
-    public ShopPhoneNumberCreateService(ShopPhoneNumberRegistryService shopPhoneNumberRegistryService, ShopOwnershipValidator shopOwnershipValidator) {
-        this.shopPhoneNumberRegistryService = shopPhoneNumberRegistryService;
+    public ShopPhoneNumberCreateService(ShopPhoneNumberService shopPhoneNumberService, ShopOwnershipValidator shopOwnershipValidator) {
+        this.shopPhoneNumberService = shopPhoneNumberService;
         this.shopOwnershipValidator = shopOwnershipValidator;
     }
 
@@ -28,6 +29,6 @@ class ShopPhoneNumberCreateService implements ShopPhoneNumberCreateUseCase {
 
         shopOwnershipValidator.validateOwnershipForUpdate(ceoId, shopId);
         ShopChangeActor actor = ShopChangeActor.ceo(ceoId);
-        return shopPhoneNumberRegistryService.addPhoneNumber(shopId, phoneNumber, virtual, actor);
+        return shopPhoneNumberService.addPhoneNumber(ShopId.of(shopId), phoneNumber, virtual, actor);
     }
 }

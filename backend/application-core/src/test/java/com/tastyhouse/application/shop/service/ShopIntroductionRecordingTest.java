@@ -184,7 +184,8 @@ class ShopIntroductionRecordingTest {
             ),
             new ProhibitedWordValidator(new FakeProhibitedWordLoadPort()),
             recorder,
-            new ShopCeoAssignmentRecorder(new RecordingShopCeoAssignmentHistorySavePort())
+            new ShopCeoAssignmentRecorder(new RecordingShopCeoAssignmentHistorySavePort()),
+            null
         );
     }
 

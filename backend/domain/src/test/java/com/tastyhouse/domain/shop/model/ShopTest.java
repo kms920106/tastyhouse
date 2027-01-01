@@ -34,7 +34,6 @@ class ShopTest {
             BigDecimal.valueOf(127.0),
             "도로명 주소",
             "지번 주소",
-            "010-1234-5678",
             UploadedFileId.of(10L)
         );
 
@@ -46,7 +45,7 @@ class ShopTest {
         assertThat(shop.getRating()).isNull();
         assertThat(shop.getRoadAddress()).isEqualTo("도로명 주소");
         assertThat(shop.getLotAddress()).isEqualTo("지번 주소");
-        assertThat(shop.getPhoneNumber()).isEqualTo("010-1234-5678");
+        assertThat(shop.getPhoneNumber()).isNull();
         assertThat(shop.getThumbnailImageFileId()).isEqualTo(UploadedFileId.of(10L));
         assertThat(shop.isPermanentlyClosed()).isFalse();
         assertThat(shop.getCreatedAt()).isNull();
@@ -63,10 +62,10 @@ class ShopTest {
             BigDecimal.valueOf(127.0),
             "도로명 주소",
             "지번 주소",
-            "010-1234-5678",
             UploadedFileId.of(10L)
         );
 
+        shop.changePhoneNumber("02-111-1111");
         shop.update(
             StationId.of(2L),
             "새 상점명",
@@ -74,7 +73,6 @@ class ShopTest {
             BigDecimal.valueOf(127.1),
             "새 도로명 주소",
             "새 지번 주소",
-            "010-9876-5432",
             UploadedFileId.of(20L)
         );
 
@@ -84,7 +82,7 @@ class ShopTest {
         assertThat(shop.getLongitude()).isEqualTo(BigDecimal.valueOf(127.1));
         assertThat(shop.getRoadAddress()).isEqualTo("새 도로명 주소");
         assertThat(shop.getLotAddress()).isEqualTo("새 지번 주소");
-        assertThat(shop.getPhoneNumber()).isEqualTo("010-9876-5432");
+        assertThat(shop.getPhoneNumber()).isEqualTo("02-111-1111");
         assertThat(shop.getThumbnailImageFileId()).isEqualTo(UploadedFileId.of(20L));
     }
 
@@ -98,7 +96,6 @@ class ShopTest {
             BigDecimal.valueOf(127.0),
             "도로명 주소",
             "지번 주소",
-            "010-1234-5678",
             UploadedFileId.of(10L)
         );
 
@@ -156,12 +153,30 @@ class ShopTest {
             BigDecimal.valueOf(127.0),
             "도로명 주소",
             "지번 주소",
-            "010-1234-5678",
             UploadedFileId.of(10L)
         );
 
         assertThatThrownBy(shop::getShopId)
             .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("changePhoneNumber에 null을 주면 대표번호가 비워진다")
+    void changePhoneNumber_acceptsNull() {
+        Shop shop = Shop.of(
+            StationId.of(1L),
+            "상점명",
+            BigDecimal.valueOf(37.5),
+            BigDecimal.valueOf(127.0),
+            "도로명 주소",
+            "지번 주소",
+            UploadedFileId.of(10L)
+        );
+        shop.changePhoneNumber("02-111-1111");
+
+        shop.changePhoneNumber(null);
+
+        assertThat(shop.getPhoneNumber()).isNull();
     }
 
     @Nested
@@ -176,7 +191,6 @@ class ShopTest {
                 BigDecimal.valueOf(127.0),
                 "도로명 주소",
                 "지번 주소",
-                "010-1234-5678",
                 UploadedFileId.of(10L)
             );
         }
@@ -189,7 +203,6 @@ class ShopTest {
                 BigDecimal.valueOf(127.1),
                 "새 도로명",
                 "새 지번",
-                "010-9999-8888",
                 UploadedFileId.of(20L)
             );
         }
@@ -259,7 +272,6 @@ class ShopTest {
                 BigDecimal.valueOf(127.0),
                 "도로명 주소",
                 "지번 주소",
-                "010-1234-5678",
                 UploadedFileId.of(10L)
             );
         }
@@ -358,7 +370,7 @@ class ShopTest {
     void validateCupDepositEnabled_notTarget_rejected() {
         Shop shop = Shop.of(
             StationId.of(1L), "가게", BigDecimal.ONE, BigDecimal.ONE,
-            "도로명", "지번", "010-1234-5678", null
+            "도로명", "지번", null
         );
 
         assertThat(shop.isCupDepositEnabled()).isFalse();
@@ -374,7 +386,7 @@ class ShopTest {
     void changeCupDepositEnabled_marksAsTarget() {
         Shop shop = Shop.of(
             StationId.of(1L), "가게", BigDecimal.ONE, BigDecimal.ONE,
-            "도로명", "지번", "010-1234-5678", null
+            "도로명", "지번", null
         );
 
         shop.changeCupDepositEnabled(true);
@@ -388,7 +400,7 @@ class ShopTest {
     void changeCupDepositEnabled_onClosedShop_rejected() {
         Shop shop = Shop.of(
             StationId.of(1L), "가게", BigDecimal.ONE, BigDecimal.ONE,
-            "도로명", "지번", "010-1234-5678", null
+            "도로명", "지번", null
         );
         shop.close();
 

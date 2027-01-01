@@ -96,7 +96,6 @@ public class Shop {
         BigDecimal longitude,
         String roadAddress,
         String lotAddress,
-        String phoneNumber,
         UploadedFileId thumbnailImageFileId
     ) {
         return new Shop(
@@ -109,7 +108,7 @@ public class Shop {
             null,
             roadAddress,
             lotAddress,
-            phoneNumber,
+            null,
             thumbnailImageFileId,
             null,
             false,
@@ -183,7 +182,6 @@ public class Shop {
         BigDecimal longitude,
         String roadAddress,
         String lotAddress,
-        String phoneNumber,
         UploadedFileId thumbnailImageFileId
     ) {
         validateNotPermanentlyClosed();
@@ -194,7 +192,6 @@ public class Shop {
         this.longitude = longitude;
         this.roadAddress = roadAddress;
         this.lotAddress = lotAddress;
-        this.phoneNumber = phoneNumber;
         this.thumbnailImageFileId = thumbnailImageFileId;
     }
 

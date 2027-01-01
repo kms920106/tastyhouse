@@ -33,7 +33,10 @@ public final class IntegrationFixtures {
         "PRODUCT_PRICE",
         "PRODUCT_SHOP_LINK",
         "PRODUCT",
+        "SHOP_CHANGE_HISTORY",
+        "SHOP_PHONE_NUMBER",
         "SHOP",
+        "STATION",
         "MEMBER"
     );
 
@@ -88,6 +91,19 @@ public final class IntegrationFixtures {
             "INSERT INTO MEMBER (username, nickname, full_name, gender, phone_number, created_at, updated_at) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?)",
             username, username, username, "MALE", "01012345678", now, now
+        );
+    }
+
+    public long insertStation(String name) {
+        return insert("INSERT INTO STATION (station_name) VALUES (?)", name);
+    }
+
+    public long insertPhoneNumber(long shopId, String phoneNumber, boolean primary) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_PHONE_NUMBER (shop_id, phone_number, is_primary, is_virtual, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?)",
+            shopId, phoneNumber, primary ? 1 : 0, 0, now, now
         );
     }
 
