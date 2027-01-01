@@ -69,6 +69,7 @@ description: 요구사항·설계 질문을 받아 docs/tasks 플랜 문서(back
 ### 문서 갱신 항목
 - 구현 세션이 갱신할 `AGENTS.md`·`docs/domain/{도메인}.md`·`docs/workflow/README.md`와 갱신 내용을 적어. 새 결정이면 `## 결정 경위` 항목이 필요하다고 적고, 번호 확인 명령(`git grep -ohE 'id="decision-[0-9]{4}"' -- '*.md' | sort | tail -1`)을 함께 적어.
 - backend 설계 근거는 java 주석이 아니라 소유 모듈 `AGENTS.md`·`docs/domain`에 적는다고 명시해(java 주석 금지 규칙).
+- 결함이나 설계를 고치는 플랜이면 `규칙 판단: {불필요 | 문서 | 문서+가드} — {검색 결과와 이유}` 한 줄을 적어. 기준은 루트 `CLAUDE.md`의 "규칙 문서 개정 규칙" 절이 소유해. 규칙 문서와 가드는 플랜 세션이 직접 고치지 말고 구현 항목으로 넘겨.
 
 ### 규모·위험 표시
 - 예상 변경 파일 수, 건드리는 경로가 `docs/workflow/README.md`의 "리뷰 대상 판정" 키워드(결제·인가·토큰 등)에 걸리는지 적어. 걸리면 구현 뒤 `/task-review-loop`를 거친다고 밝혀.
