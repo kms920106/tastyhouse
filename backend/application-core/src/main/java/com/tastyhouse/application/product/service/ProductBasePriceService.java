@@ -58,6 +58,7 @@ class ProductBasePriceService {
                 registerInitialPrice(product.getProductId(), originalPrice);
                 return false;
             });
+        product.requireDiscountWithin(prices);
         productSavePort.save(product);
 
         if (deliveryPriceChanged) {

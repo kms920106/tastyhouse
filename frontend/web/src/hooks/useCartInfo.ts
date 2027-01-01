@@ -97,14 +97,16 @@ function resolveSelectedPrice(
 
 /**
  * 배치 응답 상품과 선택 옵션으로 단일 장바구니 항목의 표시 가격을 계산합니다.
- * 표시가 = discountPrice ?? originalPrice, 할인액 = originalPrice - 표시가, 옵션 추가금 합산.
+ * 표시가 = 할인가가 단가(originalPrice) 이하이면 할인가, 아니면 단가. 할인액 = 단가 - 표시가, 옵션 추가금 합산.
+ * 서버가 같은 식(`ProductPrice#applicableDiscountPrice`)으로 금액을 다시 계산해 대조하므로, 식이 다르면 주문이 거절됩니다.
  */
 function calculateItemPrice(
   options: OrderProductOption[],
   originalPrice: number,
   discountPrice: number | null,
 ): { salePrice: number; originalPrice: number; discountPrice: number } {
-  const basePrice = discountPrice ?? originalPrice
+  const basePrice =
+    discountPrice != null && discountPrice <= originalPrice ? discountPrice : originalPrice
   const discount = originalPrice - basePrice
   const optionAdditionalPrice = options.reduce((sum, option) => sum + option.additionalPrice, 0)
 

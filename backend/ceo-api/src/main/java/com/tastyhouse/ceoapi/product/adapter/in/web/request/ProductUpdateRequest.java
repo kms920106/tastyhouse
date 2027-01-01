@@ -38,7 +38,7 @@ public record ProductUpdateRequest(
     Integer originalPrice,
 
     @Min(value = 0, message = "할인가는 0원 이상이어야 합니다.")
-    @Schema(description = "할인가. 정가보다 클 수 없다.", example = "9900")
+    @Schema(description = "할인가. 정가와 가장 낮은 배달가·픽업가보다 클 수 없다.", example = "9900")
     Integer discountPrice,
 
     @Schema(description = "1인분 여부. 지정하지 않으면 false다.", example = "true")

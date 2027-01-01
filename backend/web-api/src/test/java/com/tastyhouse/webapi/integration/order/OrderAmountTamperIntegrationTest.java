@@ -57,6 +57,10 @@ class OrderAmountTamperIntegrationTest extends IntegrationTestSupport {
     private static final int DISCOUNTED_ORIGINAL_PRICE = 16_000;
     private static final int BELOW_MIN_DISCOUNT_PRICE = 14_000;
     private static final int BELOW_MIN_DELIVERY_PRICE = 13_000;
+    private static final int PICKUP_PRICE = 7_000;
+    private static final int DISCOUNT_ABOVE_PICKUP = 8_000;
+    private static final int VALID_PRODUCT_DISCOUNT = 2_000;
+    private static final int OFFSET_PRODUCT_DISCOUNT = 1_000;
 
     private long memberId;
     private long shopId;
@@ -441,6 +445,54 @@ class OrderAmountTamperIntegrationTest extends IntegrationTestSupport {
         assertRejected(validBody, "COUPON_NOT_AVAILABLE");
     }
 
+    @Test
+    @DisplayName("M29 할인가 8,000원이 픽업가 7,000원보다 큰 메뉴를 할인 0원·결제 7,000원으로 포장 주문하면 200이고 주문 상품의 할인가가 비어 있다")
+    void discountAbovePickupPriceIsNotApplied() throws Exception {
+        long pickupProductId = seedProductWithDiscountAbovePickup();
+
+        placeOrder(OrderCreateBody.singleProduct(shopId, ORDER_METHOD, pickupProductId, PICKUP_PRICE, null, 0, 0))
+            .andExpect(status().isOk());
+
+        assertThat(orderCount()).isEqualTo(1);
+        assertThat(orderedFinalAmount()).isEqualTo(PICKUP_PRICE);
+        assertThat(jdbc.queryForObject("SELECT discount_price FROM ORDER_PRODUCT", Integer.class)).isNull();
+    }
+
+    @Test
+    @DisplayName("M30 M29 메뉴와 2,000원 할인 메뉴를 함께 포장 주문할 때 할인 합계 2,000원은 200이고, 음수 할인이 상쇄된 옛 합계 1,000원은 400 ORDER_PRODUCT_DISCOUNT_AMOUNT_MISMATCH다")
+    void negativeDiscountDoesNotOffsetOtherProduct() throws Exception {
+        long pickupProductId = seedProductWithDiscountAbovePickup();
+        long discountedProductId = seedProduct(PRODUCT_PRICE);
+        fixtures.setProductDiscountPrice(discountedProductId, PRODUCT_PRICE - VALID_PRODUCT_DISCOUNT);
+
+        placeOrder(twoProductOrder(pickupProductId, discountedProductId, OFFSET_PRODUCT_DISCOUNT))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errorCode").value("ORDER_PRODUCT_DISCOUNT_AMOUNT_MISMATCH"));
+        assertThat(orderCount()).isZero();
+
+        placeOrder(twoProductOrder(pickupProductId, discountedProductId, VALID_PRODUCT_DISCOUNT))
+            .andExpect(status().isOk());
+        assertThat(orderCount()).isEqualTo(1);
+        assertThat(orderedFinalAmount()).isEqualTo(PICKUP_PRICE + PRODUCT_PRICE - VALID_PRODUCT_DISCOUNT);
+    }
+
+    private long seedProductWithDiscountAbovePickup() {
+        long id = seedProduct(PRODUCT_PRICE);
+        fixtures.setProductDiscountPrice(id, DISCOUNT_ABOVE_PICKUP);
+        jdbc.update("UPDATE PRODUCT_PRICE SET pickup_price = ? WHERE product_id = ?", PICKUP_PRICE, id);
+        return id;
+    }
+
+    private String twoProductOrder(long firstProductId, long secondProductId, int productDiscount) {
+        int totalProductAmount = PICKUP_PRICE + PRODUCT_PRICE;
+        return """
+            {"shopId":%d,"orderMethod":"%s","orderProducts":[{"productId":%d,"quantity":1},{"productId":%d,"quantity":1}],\
+            "usePoint":0,"totalProductAmount":%d,"totalDiscountAmount":%d,"productDiscountAmount":%d,\
+            "couponDiscountAmount":0,"deliveryTipAmount":0,"finalAmount":%d}"""
+            .formatted(shopId, ORDER_METHOD, firstProductId, secondProductId, totalProductAmount,
+                productDiscount, productDiscount, totalProductAmount - productDiscount);
+    }
+
     private long seedDiscountedProduct(int discountPrice) {
         long id = seedProduct(DISCOUNTED_ORIGINAL_PRICE);
         fixtures.setProductDiscountPrice(id, discountPrice);
@@ -524,10 +576,14 @@ class OrderAmountTamperIntegrationTest extends IntegrationTestSupport {
     }
 
     private ResultActions placeOrder(OrderCreateBody body) throws Exception {
+        return placeOrder(body.toJson());
+    }
+
+    private ResultActions placeOrder(String json) throws Exception {
         return mockMvc.perform(post(ORDER_PATH)
             .header(HttpHeaders.AUTHORIZATION, tokens.bearer(tokens.member(memberId)))
             .contentType(MediaType.APPLICATION_JSON)
-            .content(body.toJson()));
+            .content(json));
     }
 
     private int orderCount() {

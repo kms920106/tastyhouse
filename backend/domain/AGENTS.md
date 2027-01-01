@@ -287,11 +287,17 @@ backend 전체 `*.java`를 소스 파일로 읽어(`build`·`bin`·`.gradle` 제
 
 **채널별 가격은 의미가 서로 다르다** — `deliveryPrice`는 배달·테이블·예약 주문의 실제 결제 가격(상시 변경 가능), `storePrice`는 '매장과 같은 가격' 뱃지의 근거일 뿐 **결제에 쓰이지 않는 표시 전용**, `pickupPrice`는 포장(`TAKEOUT`) 주문의 결제 가격(미설정이면 배달가를 쓴다).
 
+**할인가는 결제 단가와 비교한다**(`backend/domain/src/main/java/com/tastyhouse/domain/product/model/Product.java` → `requireDiscountWithin`, 같은 디렉터리 `ProductPrice.java` → `lowestSellingPrice`·`applicableDiscountPrice`, [결정 0128](../../docs/domain/product.md#decision-0128)).
+- 할인가는 메뉴에 하나인데 단가는 행·주문 방식마다 다르다. 정가와만 비교하면 더 싼 픽업가나 가격 행에서 할인액이 음수가 되고, 다른 메뉴의 할인에 상쇄되면 주문 금액 검사도 통과한다.
+- `lowestSellingPrice`는 배달가와 픽업가 중 작은 값이다. 매장가는 결제에 쓰이지 않으므로 뺀다.
+- `requireDiscountWithin`은 저장 경로(점주·관리자 메뉴 수정, 매장가 승인)가 함께 쓰는 판정이다. 할인가가 단가와 같으면 할인액이 0이라 통과시킨다. 승인 한 건에 메뉴가 여럿이므로 메시지에 메뉴 이름을 담는다.
+- `applicableDiscountPrice`는 이미 어긋나게 저장된 데이터를 주문에서 보정한다. 할인가가 단가보다 크면 null(할인 없음)을 돌려준다. web 장바구니(`frontend/web/src/hooks/useCartInfo.ts` → `calculateItemPrice`)가 같은 식을 써야 금액 대조를 통과한다.
+
 `storePrice`·`pickupPrice`는 **매장 가격 인증 승인 후에만** 설정할 수 있다. 그 판정은 가게 애그리거트를 함께 읽어야 하므로 모델이 아니라 `ProductPriceService`가 소유한다.
 
 ### 에러 카탈로그 규약 — 그룹 주석에서 이관
 
-**대상**: `domain/src/main/java/com/tastyhouse/domain/exception/DomainErrorCode.java`(이 모듈 소유 159개). 아래 표의 `INVALID_INPUT`은 `backend/application-core/src/main/java/com/tastyhouse/application/shared/exception/ApplicationErrorCode.java`(미러 `ApiErrorCode`), `AUTH_REQUIRED`는 `WebErrorCode`(미러 `ApiErrorCode`), `ACCESS_DENIED`는 `ApiErrorCode`에 있다.
+**대상**: `domain/src/main/java/com/tastyhouse/domain/exception/DomainErrorCode.java`(이 모듈 소유 161개). 아래 표의 `INVALID_INPUT`은 `backend/application-core/src/main/java/com/tastyhouse/application/shared/exception/ApplicationErrorCode.java`(미러 `ApiErrorCode`), `AUTH_REQUIRED`는 `WebErrorCode`(미러 `ApiErrorCode`), `ACCESS_DENIED`는 `ApiErrorCode`에 있다.
 
 에러코드는 그것을 던지는 가장 안쪽 모듈의 카탈로그가 소유한다 — 이 모듈은 `DomainErrorCode`, 나머지는 `ApplicationErrorCode`·`{Web,Admin,Ceo,Batch}ErrorCode`·`ApiErrorCode`. `BusinessException`은 abstract(protected 생성자, `ErrorCodeSpec` 수신)이고 domain은 `DomainException(DomainErrorCode)`만 던진다. wire 계약(HTTP 상태·code 문자열·메시지)은 `ErrorCatalogSnapshotTest`가 지킨다([결정 0042](../AGENTS.md#decision-0042)).
 

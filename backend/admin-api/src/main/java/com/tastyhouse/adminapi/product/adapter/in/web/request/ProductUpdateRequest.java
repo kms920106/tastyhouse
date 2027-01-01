@@ -24,7 +24,7 @@ public record ProductUpdateRequest(
     @Schema(description = "정가", example = "8900", requiredMode = Schema.RequiredMode.REQUIRED)
     Integer originalPrice,
 
-    @Schema(description = "할인가", example = "7900")
+    @Schema(description = "할인가. 정가와 가장 낮은 배달가·픽업가보다 클 수 없다.", example = "7900")
     Integer discountPrice,
 
     @Schema(description = "할인율", example = "0.11")

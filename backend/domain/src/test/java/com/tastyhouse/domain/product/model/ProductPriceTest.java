@@ -63,6 +63,41 @@ class ProductPriceTest {
     }
 
     @Nested
+    @DisplayName("할인가 비교 기준")
+    class DiscountComparison {
+
+        @Test
+        @DisplayName("최저 판매가는 배달가와 픽업가 중 작은 값이고, 픽업가가 없으면 배달가다(매장가는 보지 않는다)")
+        void lowestSellingPrice_ignoresStorePrice() {
+            assertThat(price(10000, 1000, 7000).lowestSellingPrice()).isEqualTo(7000);
+            assertThat(price(10000, 1000, 12000).lowestSellingPrice()).isEqualTo(10000);
+            assertThat(price(10000, 1000, null).lowestSellingPrice()).isEqualTo(10000);
+        }
+
+        @Test
+        @DisplayName("할인가가 단가보다 작거나 같으면 그대로, 크거나 없으면 null이다")
+        void applicableDiscountPrice_comparesWithUnitPrice() {
+            ProductPrice price = price(10000, null, null);
+
+            assertThat(price.applicableDiscountPrice(9999, OrderMethod.DELIVERY)).isEqualTo(9999);
+            assertThat(price.applicableDiscountPrice(10000, OrderMethod.DELIVERY)).isEqualTo(10000);
+            assertThat(price.applicableDiscountPrice(10001, OrderMethod.DELIVERY)).isNull();
+            assertThat(price.applicableDiscountPrice(null, OrderMethod.DELIVERY)).isNull();
+        }
+
+        @Test
+        @DisplayName("픽업가보다 큰 할인가는 포장에서만 적용되지 않는다")
+        void applicableDiscountPrice_dependsOnOrderMethod() {
+            ProductPrice price = price(10000, null, 7000);
+
+            assertThat(price.applicableDiscountPrice(8000, OrderMethod.TAKEOUT)).isNull();
+            assertThat(price.applicableDiscountPrice(8000, OrderMethod.DELIVERY)).isEqualTo(8000);
+            assertThat(price.applicableDiscountPrice(8000, OrderMethod.TABLE)).isEqualTo(8000);
+            assertThat(price.applicableDiscountPrice(8000, OrderMethod.RESERVATION)).isEqualTo(8000);
+        }
+    }
+
+    @Nested
     @DisplayName("가격 불변식")
     class Validation {
 

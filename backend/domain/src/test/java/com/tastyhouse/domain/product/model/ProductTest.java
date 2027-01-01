@@ -2,6 +2,7 @@ package com.tastyhouse.domain.product.model;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -14,6 +15,7 @@ import com.tastyhouse.domain.product.vo.ProductId;
 import com.tastyhouse.domain.shop.vo.ShopId;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ProductTest {
@@ -217,6 +219,38 @@ class ProductTest {
             .isInstanceOf(BusinessException.class)
             .extracting("errorCode")
             .isEqualTo(DomainErrorCode.PRODUCT_DISCOUNT_PRICE_EXCEEDS_ORIGINAL);
+    }
+
+    private static ProductPrice priceRow(Integer deliveryPrice, Integer pickupPrice) {
+        return ProductPrice.reconstitute(
+            1L, ProductId.of(1L), null, deliveryPrice, null, pickupPrice, 0, null, null, null);
+    }
+
+    @Test
+    @DisplayName("requireDiscountWithin은 한 행이라도 최저 판매가가 할인가보다 싸면 메뉴 이름·할인가·최저 판매가를 담아 거부한다")
+    void requireDiscountWithin_cheaperRow_throws() {
+        Product product = productWithPrices(10000, 8000);
+
+        assertThatThrownBy(() -> product.requireDiscountWithin(List.of(priceRow(10000, null), priceRow(7999, null))))
+            .isInstanceOf(BusinessException.class)
+            .hasMessageContaining("떡볶이")
+            .hasMessageContaining("8000")
+            .hasMessageContaining("7999")
+            .extracting("errorCode")
+            .isEqualTo(DomainErrorCode.PRODUCT_DISCOUNT_PRICE_EXCEEDS_SELLING_PRICE);
+        assertThatThrownBy(() -> product.requireDiscountWithin(List.of(priceRow(10000, 7000))))
+            .isInstanceOf(BusinessException.class)
+            .extracting("errorCode")
+            .isEqualTo(DomainErrorCode.PRODUCT_DISCOUNT_PRICE_EXCEEDS_SELLING_PRICE);
+    }
+
+    @Test
+    @DisplayName("requireDiscountWithin은 할인가가 최저 판매가와 같거나 할인이 없으면 통과시킨다")
+    void requireDiscountWithin_boundaryOrNoDiscount_passes() {
+        assertThatCode(() -> productWithPrices(10000, 8000).requireDiscountWithin(List.of(priceRow(10000, 8000))))
+            .doesNotThrowAnyException();
+        assertThatCode(() -> productWithPrices(10000, null).requireDiscountWithin(List.of(priceRow(1, 0))))
+            .doesNotThrowAnyException();
     }
 
     @Test

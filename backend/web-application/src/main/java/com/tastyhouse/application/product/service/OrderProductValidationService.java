@@ -113,7 +113,7 @@ public class OrderProductValidationService {
             line.quantity(),
 
             price.resolvePrice(orderMethod),
-            product.getDiscountPrice(),
+            price.applicableDiscountPrice(product.getDiscountPrice(), orderMethod),
             validateOptions(line)
         );
     }

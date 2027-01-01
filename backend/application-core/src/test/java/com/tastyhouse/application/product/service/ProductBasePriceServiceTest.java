@@ -114,6 +114,23 @@ class ProductBasePriceServiceTest {
     }
 
     @Test
+    @DisplayName("기본이 아닌 가격 행이 할인가보다 싸면 거부하고 상품을 저장하지 않으며 인증도 재점검하지 않는다")
+    void changeBasePrice_rejectsDiscountAboveOtherRow() {
+        Product product = product(10000, null);
+        when(priceLoadPort.findAllByProductIdForUpdate(PRODUCT_ID)).thenReturn(List.of(
+            price(500L, "보통", 10000, null, null, 0),
+            price(501L, "소", 7000, null, null, 1)));
+
+        assertThatThrownBy(() -> service.changeBasePrice(product, 12000, 8000, null))
+            .isInstanceOf(BusinessException.class)
+            .extracting("errorCode")
+            .isEqualTo(DomainErrorCode.PRODUCT_DISCOUNT_PRICE_EXCEEDS_SELLING_PRICE);
+
+        verify(productSavePort, never()).save(any());
+        verify(verificationPort, never()).isStorePriceVerified(anyLong());
+    }
+
+    @Test
     @DisplayName("새 배달가가 매장가를 넘으면 그 행의 매장가·픽업가를 비우고 가게 인증을 해제한다")
     void changeBasePrice_clearsVerificationWhenAboveStorePrice() {
         Product product = product(10000, null);

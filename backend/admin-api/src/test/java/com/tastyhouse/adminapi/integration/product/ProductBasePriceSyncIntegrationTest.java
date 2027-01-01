@@ -160,6 +160,24 @@ class ProductBasePriceSyncIntegrationTest extends IntegrationTestSupport {
         assertThat(baseDeliveryPrice(productId)).isEqualTo(12_000);
     }
 
+    @Test
+    @DisplayName("B8 둘째 가격 행이 7,000원인 메뉴를 정가 12,000원·할인가 8,000원으로 수정하면 400 PRODUCT_DISCOUNT_PRICE_EXCEEDS_SELLING_PRICE이고 정가·할인가·모든 가격 행이 그대로다")
+    void discountAboveOtherPriceRowIsRejected() throws Exception {
+        long productId = insertProductWithPrice();
+        long otherPriceId = fixtures.insertProductPrice(productId, 7_000);
+        jdbc.update("UPDATE PRODUCT_PRICE SET sort = 1, price_name = '소' WHERE id = ?", otherPriceId);
+
+        MockHttpServletResponse response = send(put(PRODUCT_PATH, productId), body(12_000, 8_000));
+
+        assertThat(response.getStatus()).isEqualTo(400);
+        assertThat(response.getContentAsString()).contains("\"errorCode\":\"PRODUCT_DISCOUNT_PRICE_EXCEEDS_SELLING_PRICE\"");
+        assertThat(originalPrice(productId)).isEqualTo(SEEDED_PRICE);
+        assertThat(jdbc.queryForObject("SELECT discount_price FROM PRODUCT WHERE id = ?", Integer.class, productId)).isNull();
+        assertThat(jdbc.queryForList(
+            "SELECT delivery_price FROM PRODUCT_PRICE WHERE product_id = ? ORDER BY sort", Integer.class, productId))
+            .containsExactly(SEEDED_PRICE, 7_000);
+    }
+
     private long insertProductWithPrice() {
         long productId = fixtures.insertProduct(shopId, "정가 동기화 메뉴", SEEDED_PRICE);
         fixtures.insertProductShopLink(productId, shopId);

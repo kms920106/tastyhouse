@@ -110,7 +110,8 @@ class StorePriceVerificationAdminApiController {
     @Operation(summary = "매장 가격 인증 요청 승인",
         description = "승인하면 요청에 담긴 매장가가 각 메뉴의 가격 행에 반영되고 가게 인증이 켜집니다. "
             + "반영되는 값은 요청 시점에 박제된 매장가이므로, 검수자가 화면에서 본 값과 항상 같습니다. "
-            + "픽업가 동일 설정이 켜진 항목은 픽업가도 매장가와 같게 설정됩니다.")
+            + "픽업가 동일 설정이 켜진 항목은 픽업가도 매장가와 같게 설정됩니다. "
+            + "승인 결과 메뉴의 할인가가 배달가·픽업가 중 가장 낮은 가격보다 커지면 400으로 거절되고 아무것도 바뀌지 않습니다.")
     @PatchMapping("/v1/store-price-verifications/{id}/approve")
     public ResponseEntity<ApiResponse<Void>> approveStorePriceVerification(@PathVariable Long id) {
         StorePriceVerificationApproveCommand command = StorePriceVerificationApproveCommand.of(id);

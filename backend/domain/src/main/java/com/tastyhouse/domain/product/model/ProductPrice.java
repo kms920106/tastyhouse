@@ -107,6 +107,14 @@ public class ProductPrice {
         return this.deliveryPrice;
     }
 
+    public int lowestSellingPrice() {
+        return this.pickupPrice != null ? Math.min(this.deliveryPrice, this.pickupPrice) : this.deliveryPrice;
+    }
+
+    public Integer applicableDiscountPrice(Integer discountPrice, OrderMethod orderMethod) {
+        return discountPrice != null && discountPrice <= resolvePrice(orderMethod) ? discountPrice : null;
+    }
+
     public StorePriceUnverifiedReason resolveUnverifiedReason() {
         if (this.storePrice == null) {
             return StorePriceUnverifiedReason.STORE_PRICE_NOT_REGISTERED;

@@ -3,6 +3,7 @@ package com.tastyhouse.domain.product.model;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import com.tastyhouse.domain.exception.DomainErrorCode;
 import com.tastyhouse.domain.exception.DomainException;
@@ -360,6 +361,21 @@ public class Product {
 
         this.originalPrice = originalPrice;
         this.discountInfo = ProductDiscountInfo.of(discountPrice, discountRate);
+    }
+
+    public void requireDiscountWithin(List<ProductPrice> prices) {
+        Integer discountPrice = getDiscountPrice();
+        if (discountPrice == null) {
+            return;
+        }
+        for (ProductPrice price : prices) {
+            int lowestSellingPrice = price.lowestSellingPrice();
+            if (discountPrice > lowestSellingPrice) {
+                throw new DomainException(DomainErrorCode.PRODUCT_DISCOUNT_PRICE_EXCEEDS_SELLING_PRICE,
+                    DomainErrorCode.PRODUCT_DISCOUNT_PRICE_EXCEEDS_SELLING_PRICE.getDefaultMessage()
+                        + " 메뉴: " + this.name + ", 할인가: " + discountPrice + ", 가장 낮은 판매가: " + lowestSellingPrice);
+            }
+        }
     }
 
     public void updateReviewStats(Double rating, Integer reviewCount) {

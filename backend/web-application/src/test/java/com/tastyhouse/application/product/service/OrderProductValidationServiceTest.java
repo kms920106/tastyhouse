@@ -25,6 +25,7 @@ import com.tastyhouse.domain.product.model.ProductOption;
 import com.tastyhouse.domain.product.model.ProductOptionGroup;
 import com.tastyhouse.domain.product.model.ProductOptionGroupType;
 import com.tastyhouse.domain.product.model.ProductPrice;
+import com.tastyhouse.domain.product.vo.ProductDiscountInfo;
 import com.tastyhouse.domain.product.vo.ProductId;
 import com.tastyhouse.domain.product.vo.ProductOptionGroupId;
 import com.tastyhouse.domain.product.vo.ProductOptionId;
@@ -286,6 +287,37 @@ class OrderProductValidationServiceTest {
                 .isEqualTo(ApplicationErrorCode.PRODUCT_PRICE_NOT_FOUND));
     }
 
+    @Test
+    @DisplayName("★ 할인가가 픽업가보다 크면 포장 주문에는 할인가를 적용하지 않고 배달 주문에는 적용한다")
+    void validate_discountAbovePickupPrice_appliesOnlyToDelivery() {
+        Fixture fixture = new Fixture();
+        fixture.addDiscountedProductWithoutPrice(10000, 8000);
+        fixture.addPrice(500L, null, 10000, 7000, 0);
+
+        OrderProductSnapshot takeout = fixture.validate(List.of(), null, OrderMethod.TAKEOUT).getFirst();
+        OrderProductSnapshot delivery = fixture.validate(List.of(), null, OrderMethod.DELIVERY).getFirst();
+
+        assertThat(takeout.originalPrice()).isEqualTo(7000);
+        assertThat(takeout.discountPrice()).isNull();
+        assertThat(takeout.effectivePrice()).isEqualTo(7000);
+        assertThat(delivery.originalPrice()).isEqualTo(10000);
+        assertThat(delivery.discountPrice()).isEqualTo(8000);
+    }
+
+    @Test
+    @DisplayName("★ 할인가보다 싼 가격 행을 고른 배달 주문에는 할인가를 적용하지 않는다")
+    void validate_discountAboveSelectedRow_isNotApplied() {
+        Fixture fixture = new Fixture();
+        fixture.addDiscountedProductWithoutPrice(10000, 8000);
+        fixture.addPrice(500L, "보통", 10000, null, 0);
+        fixture.addPrice(501L, "소", 7000, null, 1);
+
+        OrderProductSnapshot snapshot = fixture.validate(List.of(), 501L, OrderMethod.DELIVERY).getFirst();
+
+        assertThat(snapshot.originalPrice()).isEqualTo(7000);
+        assertThat(snapshot.discountPrice()).isNull();
+    }
+
     private static Fixture requiredGroupFixture() {
         Fixture fixture = new Fixture();
         fixture.addProduct();
@@ -352,8 +384,13 @@ class OrderProductValidationServiceTest {
         }
 
         private void addProductWithoutPrice() {
+            addDiscountedProductWithoutPrice(1000, null);
+        }
+
+        private void addDiscountedProductWithoutPrice(Integer originalPrice, Integer discountPrice) {
             products.put(PRODUCT_ID, Product.reconstitute(
-                PRODUCT_ID, ShopId.of(1L), null, "메뉴", null, 1000, null, null, 0,
+                PRODUCT_ID, ShopId.of(1L), null, "메뉴", null, originalPrice,
+                ProductDiscountInfo.of(discountPrice, null), null, 0,
                 false, null, false, null, true, 0,
                 false, false, null, false, null, null, null, null, null, null
             ));

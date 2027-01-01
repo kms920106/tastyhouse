@@ -10,6 +10,7 @@ import com.tastyhouse.domain.shop.vo.ShopId;
 import com.tastyhouse.application.product.port.in.ProductOwnerUpdateCommand;
 import com.tastyhouse.application.product.port.in.ProductOwnerUpdateUseCase;
 import com.tastyhouse.application.product.port.out.write.ProductLoadPort;
+import com.tastyhouse.application.product.port.out.write.ProductPriceLoadPort;
 import com.tastyhouse.application.product.port.out.write.ProductSavePort;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
@@ -22,6 +23,7 @@ class ProductOwnerUpdateService implements ProductOwnerUpdateUseCase {
 
     private final ProductLoadPort productLoadPort;
     private final ProductSavePort productSavePort;
+    private final ProductPriceLoadPort productPriceLoadPort;
     private final ProhibitedWordValidator prohibitedWordValidator;
     private final ProductNameValidator productNameValidator;
     private final ShopOwnershipValidator shopOwnershipValidator;
@@ -29,12 +31,14 @@ class ProductOwnerUpdateService implements ProductOwnerUpdateUseCase {
     public ProductOwnerUpdateService(
         ProductLoadPort productLoadPort,
         ProductSavePort productSavePort,
+        ProductPriceLoadPort productPriceLoadPort,
         ProhibitedWordValidator prohibitedWordValidator,
         ProductNameValidator productNameValidator,
         ShopOwnershipValidator shopOwnershipValidator
     ) {
         this.productLoadPort = productLoadPort;
         this.productSavePort = productSavePort;
+        this.productPriceLoadPort = productPriceLoadPort;
         this.prohibitedWordValidator = prohibitedWordValidator;
         this.productNameValidator = productNameValidator;
         this.shopOwnershipValidator = shopOwnershipValidator;
@@ -77,6 +81,9 @@ class ProductOwnerUpdateService implements ProductOwnerUpdateUseCase {
             Boolean.TRUE.equals(ratingExcluded),
             weightText
         );
+        if (product.getDiscountPrice() != null) {
+            product.requireDiscountWithin(productPriceLoadPort.findAllByProductIdForUpdate(product.getProductId()));
+        }
         if (categoryChanged) {
             product.relocate(categoryId, nextSort(shopId, categoryId));
         }

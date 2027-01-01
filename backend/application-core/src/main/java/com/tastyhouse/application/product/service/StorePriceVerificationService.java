@@ -142,10 +142,15 @@ public class StorePriceVerificationService {
             .findAllItemsByVerificationId(verificationId).stream()
             .sorted(Comparator.comparing(item -> item.getProductPriceId().value()))
             .toList();
+        Map<Long, Product> productsById = lockProducts(itemsInLockOrder);
         for (StorePriceVerificationItem item : itemsInLockOrder) {
             ProductPrice price = productPriceLoadPort.findByIdForUpdate(item.getProductPriceId())
                 .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_PRICE_NOT_FOUND));
             price.applyVerifiedStorePrice(item.getStorePrice(), item.isApplyPickupSamePrice(), now);
+            Product product = productsById.get(price.getProductId().value());
+            if (product != null) {
+                product.requireDiscountWithin(List.of(price));
+            }
             productPriceSavePort.save(price);
         }
 
@@ -207,6 +212,20 @@ public class StorePriceVerificationService {
             case REJECTED -> "REJECTED";
             case CANCELED -> "CANCELED";
         };
+    }
+
+    private Map<Long, Product> lockProducts(List<StorePriceVerificationItem> items) {
+        List<Long> productIdsInLockOrder = items.stream()
+            .map(item -> item.getProductId().value())
+            .distinct()
+            .sorted()
+            .toList();
+        Map<Long, Product> productsById = new LinkedHashMap<>();
+        for (Long productId : productIdsInLockOrder) {
+            productLoadPort.findActiveByIdForUpdate(ProductId.of(productId))
+                .ifPresent(product -> productsById.put(productId, product));
+        }
+        return productsById;
     }
 
     private Product loadOwnedProduct(ShopId shopId, ProductId productId) {

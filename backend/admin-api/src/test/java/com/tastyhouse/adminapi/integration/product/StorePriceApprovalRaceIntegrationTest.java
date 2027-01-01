@@ -27,17 +27,21 @@ class StorePriceApprovalRaceIntegrationTest extends IntegrationTestSupport {
     private static final int SEEDED_DELIVERY_PRICE = 10_000;
     private static final int CHANGED_DELIVERY_PRICE = 11_000;
     private static final int VERIFIED_STORE_PRICE = 12_000;
+    private static final int DISCOUNT_PRICE = 8_000;
+    private static final int PICKUP_SAME_STORE_PRICE = 7_000;
     private static final long TIMEOUT_SECONDS = 20;
     private static final Duration LOCK_WAIT_TIMEOUT = Duration.ofSeconds(10);
 
+    private long shopId;
+    private long productId;
     private long priceId;
     private long verificationId;
     private String bearer;
 
     @BeforeEach
     void seedVerification() {
-        long shopId = fixtures.insertShop("매장가 승인 경합 테스트 가게");
-        long productId = fixtures.insertProduct(shopId, "매장가 승인 경합 메뉴", SEEDED_DELIVERY_PRICE);
+        shopId = fixtures.insertShop("매장가 승인 경합 테스트 가게");
+        productId = fixtures.insertProduct(shopId, "매장가 승인 경합 메뉴", SEEDED_DELIVERY_PRICE);
         priceId = fixtures.insertProductPrice(productId, SEEDED_DELIVERY_PRICE);
         verificationId = fixtures.insertPendingStorePriceVerification(shopId, productId, priceId, VERIFIED_STORE_PRICE);
         bearer = tokens.bearer(tokens.superAdmin(fixtures.seedAccountId()));
@@ -46,7 +50,7 @@ class StorePriceApprovalRaceIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("V1 배달가 변경 대역이 미커밋인 사이 매장가 승인이 가격 잠금을 기다렸다가(LOCK WAIT 관측) 대역 커밋 뒤 200이고, 새 배달가와 승인된 매장가가 모두 남는다")
     void approvalKeepsChangedDeliveryPrice() throws Exception {
-        MockHttpServletResponse response = requestWhileOwnerHoldsRow(true);
+        MockHttpServletResponse response = requestWhileOwnerHoldsRow(this::changeDeliveryPrice, true);
 
         assertThat(response.getStatus()).isEqualTo(200);
         assertThat(price("delivery_price")).isEqualTo(CHANGED_DELIVERY_PRICE);
@@ -56,21 +60,59 @@ class StorePriceApprovalRaceIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("V2 대조: 배달가 변경 대역이 롤백하면 잠금 대기 뒤 200이고, 원래 배달가와 승인된 매장가가 남는다")
     void approvalAfterRollbackKeepsSeededDeliveryPrice() throws Exception {
-        MockHttpServletResponse response = requestWhileOwnerHoldsRow(false);
+        MockHttpServletResponse response = requestWhileOwnerHoldsRow(this::changeDeliveryPrice, false);
 
         assertThat(response.getStatus()).isEqualTo(200);
         assertThat(price("delivery_price")).isEqualTo(SEEDED_DELIVERY_PRICE);
         assertThat(price("store_price")).isEqualTo(VERIFIED_STORE_PRICE);
     }
 
-    private MockHttpServletResponse requestWhileOwnerHoldsRow(boolean commit) throws Exception {
+    @Test
+    @DisplayName("V3 할인가 8,000원 저장 대역이 미커밋인 사이 픽업가를 7,000원으로 만드는 승인이 상품 잠금을 기다렸다가(LOCK WAIT 관측) 대역 커밋 뒤 400이고, 가격·가게 인증·신청이 그대로다")
+    void approvalBelowCommittedDiscountIsRejected() throws Exception {
+        applyPickupSamePrice();
+
+        MockHttpServletResponse response = requestWhileOwnerHoldsRow(this::changeDiscountPrice, true);
+
+        assertThat(response.getStatus()).isEqualTo(400);
+        assertThat(response.getContentAsString()).contains("\"errorCode\":\"PRODUCT_DISCOUNT_PRICE_EXCEEDS_SELLING_PRICE\"");
+        assertThat(price("store_price")).isNull();
+        assertThat(price("pickup_price")).isNull();
+        assertThat(isStorePriceVerified()).isFalse();
+        assertThat(jdbc.queryForObject(
+            "SELECT status FROM SHOP_STORE_PRICE_VERIFICATION WHERE id = ?", String.class, verificationId)).isEqualTo("PENDING");
+    }
+
+    @Test
+    @DisplayName("V4 V3의 대조: 할인가 저장 대역이 롤백하면 잠금 대기 뒤 200이고 픽업가가 7,000원이 된다")
+    void approvalAfterDiscountRollbackSucceeds() throws Exception {
+        applyPickupSamePrice();
+
+        MockHttpServletResponse response = requestWhileOwnerHoldsRow(this::changeDiscountPrice, false);
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(price("pickup_price")).isEqualTo(PICKUP_SAME_STORE_PRICE);
+        assertThat(isStorePriceVerified()).isTrue();
+    }
+
+    private void applyPickupSamePrice() {
+        jdbc.update(
+            "UPDATE SHOP_STORE_PRICE_VERIFICATION_ITEM SET store_price = ?, apply_pickup_same_price = 1 WHERE verification_id = ?",
+            PICKUP_SAME_STORE_PRICE, verificationId);
+    }
+
+    private boolean isStorePriceVerified() {
+        return jdbc.queryForObject("SELECT is_store_price_verified FROM SHOP WHERE id = ?", Boolean.class, shopId);
+    }
+
+    private MockHttpServletResponse requestWhileOwnerHoldsRow(OwnerChange change, boolean commit) throws Exception {
         ExecutorService executor = Executors.newSingleThreadExecutor();
         Connection owner = openAppUserConnection();
         Future<MockHttpServletResponse> pending = null;
         boolean finished = false;
         try {
             owner.setAutoCommit(false);
-            changeDeliveryPrice(owner);
+            change.apply(owner);
 
             pending = executor.submit(this::approve);
             try (Connection root = openRootConnection()) {
@@ -112,6 +154,14 @@ class StorePriceApprovalRaceIntegrationTest extends IntegrationTestSupport {
         }
     }
 
+    private void changeDiscountPrice(Connection connection) throws SQLException {
+        try (PreparedStatement update = connection.prepareStatement("UPDATE PRODUCT SET discount_price = ? WHERE id = ?")) {
+            update.setInt(1, DISCOUNT_PRICE);
+            update.setLong(2, productId);
+            assertThat(update.executeUpdate()).isEqualTo(1);
+        }
+    }
+
     private static void rollbackQuietly(Connection connection) {
         try {
             connection.rollback();
@@ -131,5 +181,11 @@ class StorePriceApprovalRaceIntegrationTest extends IntegrationTestSupport {
 
     private Integer price(String column) {
         return jdbc.queryForObject("SELECT " + column + " FROM PRODUCT_PRICE WHERE id = ?", Integer.class, priceId);
+    }
+
+    @FunctionalInterface
+    private interface OwnerChange {
+
+        void apply(Connection connection) throws SQLException;
     }
 }
