@@ -1311,7 +1311,7 @@ batch 주기 대사(`batch-application`의 `PaymentReconcileSchedulerService`)�
 - **`saveRetryScheduleIfDue`의 조건은 `retry_attempt_count = 읽은 값 AND (retry_next_at IS NULL OR retry_next_at <= dueAt) AND status = 'PENDING'`이다.** 횟수·시각 비교는 `saveReconcileScheduleIfDue`와 같은 이유로 둘 다 필요하고(하나라도 빼면 batch 여러 대가 같은 행을 두 번 선점한다), `status = 'PENDING'`은 선점 직전에 리스너가 이미 완료한 행을 건드리지 않게 한다. 영향 행이 1일 때만 `true`다.
 - **`findAllRetryDue`는 `status = ?`(호출부는 `PENDING`) 그리고 `created_at < createdBefore`(생성 5분 유예 — 리스너가 아직 처리 중일 수 있다) 그리고 `retry_next_at IS NULL OR retry_next_at <= dueAt`이며, `created_at ASC, id ASC`로 `limit`건만 읽는다.** 인덱스 `INDEX(status, created_at)`를 쓴다. 기간 상한(`from`)이 없다 — 정산은 결국 돼야 하므로 오래된 `PENDING`도 계속 대상이다. 잠그지 않는다.
 - **`findByPaymentIdAndTypeForUpdate`는 `PESSIMISTIC_WRITE`다**(`PaymentPersistenceAdapter`의 `*ForUpdate` 방식 그대로). 리스너·batch 재처리가 같은 행을 동시에 처리해도 잠금 뒤 `PENDING` 재판정으로 한쪽만 처리하게 하는 장치다. 같은 `(payment_id, settlement_type)` 행은 `UNIQUE`라 행이 없을 때만 gap lock이 생기므로, 호출부는 없는 행을 잠그지 않도록 조건(`earnedPoint > 0`)을 두고 부른다.
-- **`schema.sql`·엔티티를 함께 바꾼다.** 테이블이 로컬 DB에 없으면 4개 앱이 `ddl-auto: validate`로 부팅에 실패한다(`docs/tasks/*.sql`로 사람이 적용).
+- **`schema.sql`·엔티티를 함께 바꾼다.** 테이블이 로컬 DB에 없으면 4개 앱이 `ddl-auto: validate`로 부팅에 실패한다(`backend/migrations/0001-payment-benefit-settlement.sql`).
 
 ### `ProductQueryAdapter` — 쿼리 전략
 

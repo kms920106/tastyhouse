@@ -27,7 +27,7 @@ description: docs/tasks 스펙을 autopilot으로 구현한다(인자 없음/all
 - 커밋은 하지 말고, 끝나면 추천 커밋 메시지를 제시해.
 - 브라우저 검증·개발 서버 기동·frontend 빌드는 하지 않고, 완료 보고에 "브라우저 검증은 별도 세션 대상"이라고만 밝혀.
 - `frontend.md` 구현 전에는 스펙의 API가 실제 Java 컨트롤러·응답 record와 일치하는지 대조해. 스펙은 설계안이라 어긋날 수 있어.
-- 스키마 변경(`docs/tasks/**/schema.sql` 또는 `*.sql`)이 있으면 빌드가 통과한 뒤 루트 `CLAUDE.md`의 "로컬 DB 스키마 반영" 절에 따라 로컬 DB에 직접 적용하고 결과를 보고해.
+- 스펙에 SQL 초안(`docs/tasks/**/*.sql`)이 있으면 `backend/migrations/README.md`의 규칙대로 `backend/migrations/{순번}-{slug}.sql`로 옮겨 적고 `backend/schema.sql`도 함께 고쳐. 로컬 시드와 조회 전용 SQL은 옮기지 마. 빌드가 통과한 뒤 루트 `CLAUDE.md`의 "로컬 DB 스키마 반영" 절에 따라 로컬 DB에 직접 적용하고 결과를 보고해.
 - 응답은 한국어로 작성하고, 서브에이전트에도 한국어로 보고하라고 지시해.
 
 ## 다른 탭에서 실행할 명령

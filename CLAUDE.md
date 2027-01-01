@@ -38,6 +38,12 @@ NO_COMMIT_OR_ROLLBACK
 - 사용자가 명시적으로 commit·push를 요청하면 현재 브랜치에서 확인 질문 없이 바로 진행합니다. 요청 자체가 승인입니다.
 - **AI는 브랜치를 만들거나 바꾸지 않습니다**(`git switch`·`git checkout {브랜치}`). 같은 폴더를 여러 탭의 세션이 함께 쓰므로, 한 세션이 브랜치를 바꾸면 다른 탭의 작업 트리가 함께 바뀌어 깨집니다.
 - **AI는 git 훅을 건너뛰지 않습니다**(`git commit --no-verify`·`-n`, `git push --no-verify`). `.githooks/pre-commit`이 결제·인가 경로의 통합 테스트 통과 기록을 검사하는 유일한 커밋 전 관문이기 때문입니다. `.claude/settings.json`의 PreToolUse 훅이 이런 명령을 거절합니다. 훅이 커밋을 막으면 리포 루트에서 `python3 backend/scripts/integration_guard.py run`을 통과시킨 뒤 다시 커밋합니다.
+- **커밋이 성공하면 그 작업의 `docs/tasks` 문서를 `docs/tasks-archive/{YYYY-MM-DD}-{slug}/`로 옮깁니다.** 지난 스펙이 남아 있으면 다음 세션이 현재 스펙으로 잘못 읽기 때문입니다. 지우지 않는 이유는 두 폴더 모두 커밋되지 않아 복구할 수 없기 때문입니다.
+  - 리뷰나 검증이 남은 작업은 옮기지 않습니다. 통과했는지 대화에서 확인되지 않으면 선택지로 묻습니다(`/task-verify`는 통과 기록을 남기지 않습니다).
+  - 덩어리 작업은 `docs/tasks/{slug}/` 폴더를, 루트 작업은 그 작업의 문서(`backend.md`·`frontend.md`·`api-verify.md`·`playwright.md`·`README.md`·`*-issue-v*.md`·`*.sql`)를 옮깁니다. 여러 덩어리의 목록인 `README.md`는 마지막 덩어리와 함께 옮깁니다.
+  - `review-decisions.md`와 `review-latest.md`는 옮기지 않습니다. 다른 작업과 함께 쓰는 파일입니다.
+  - 어느 작업의 문서인지 불확실하면 그대로 두고 보고합니다. 다른 탭의 세션이 쓰는 문서일 수 있습니다. 대상 폴더가 이미 있으면 덮어쓰지 않고 이름 끝에 `-2`를 붙입니다.
+  - 경위는 [결정 0138](docs/workflow/README.md#decision-0138)에 있습니다.
 - push 뒤에는 GitHub Actions `backend-integration`이 backend 변경이 있을 때 build와 통합 테스트 전체를 돌립니다. merge를 막지 않는 사후 검사이므로, 실패와 복구를 Discord로 알리고(`docs/workflow/README.md`의 "커밋과 push" 절), 실패하면 다음 작업 전에 고치거나 되돌립니다.
 - 경위는 [결정 0103](docs/workflow/README.md#decision-0103)에 있습니다.
 
@@ -166,7 +172,9 @@ docs/tasks/README.md          ← 덩어리 목록·진행 순서·의존 관계
 
 **나누지 않아도 되는 경우**: 기능이 하나거나 서로 강하게 얽혀 함께 구현·검증해야 하면 기존대로 `docs/tasks/` 바로 아래에 3개 파일만 만듭니다.
 
-파일명이 고정이므로 **새 작업의 플랜을 작성하면 기존 문서를 덮어씁니다.** 이전 작업 문서를 보존해야 한다면 작성 전에 보존 여부를 확인합니다. `docs/tasks/*`는 `.gitignore`로 커밋 대상이 아니어서 git 히스토리에 남지 않으므로, 덮어쓰거나 지우면 복구할 수 없습니다.
+파일명이 고정이므로 **새 작업의 플랜을 작성하면 기존 문서를 덮어씁니다.** 이전 작업 문서를 보존해야 한다면 작성 전에 보존 여부를 확인합니다. `docs/tasks/*`는 `.gitignore`로 커밋 대상이 아니어서 git 히스토리에 남지 않으므로, 덮어쓰거나 지우면 복구할 수 없습니다. 커밋까지 끝난 작업의 문서는 `docs/tasks-archive/`로 옮깁니다(위 "GIT 규칙").
+
+**커밋되는 문서와 코드에는 `docs/tasks/{작업}` 경로를 근거로 적지 않습니다.** 커밋되지 않는 파일이라 다른 사람이 열 수 없고, 작업이 끝나면 옮겨지기 때문입니다. 필요한 내용은 그 문서에 직접 적습니다. `docs/tasks`의 사용법을 설명하는 문서(이 문서·`docs/workflow`·`.claude`)는 예외입니다.
 
 ## 네이밍 규칙
 
@@ -444,7 +452,7 @@ ls -la backend/ceo-api/build/libs/                 # jar가 만들어진 시각
 
 ### 로컬 DB 스키마 반영 (마이그레이션 도구 없음)
 
-**이 저장소에는 Flyway·Liquibase 같은 마이그레이션 도구가 없고 `backend/schema.sql` 한 벌만 있습니다.** 따라서 스키마를 바꾸는 기능을 구현해도 `schema.sql`만 갱신될 뿐 **로컬 DB에는 아무것도 반영되지 않습니다.** 접속 정보는 `backend/.env`에 있습니다. 앱 계정(`DB_USERNAME`·`DB_PASSWORD`)에는 `ALTER` 권한이 없으므로 스키마 변경에는 `DB_ADMIN_USERNAME`·`DB_ADMIN_PASSWORD`를 씁니다.
+**이 저장소에는 Flyway·Liquibase 같은 마이그레이션 도구가 없습니다.** 최종 상태는 `backend/schema.sql`에, 기존 DB를 그 상태로 옮기는 SQL은 `backend/migrations/`에 있습니다. 둘 다 파일일 뿐이라 스키마를 바꾸는 기능을 구현해도 **로컬 DB에는 저절로 반영되지 않습니다.** 접속 정보는 `backend/.env`에 있습니다. 앱 계정(`DB_USERNAME`·`DB_PASSWORD`)에는 `ALTER` 권한이 없으므로 스키마 변경에는 `DB_ADMIN_USERNAME`·`DB_ADMIN_PASSWORD`를 씁니다.
 
 `application-jpa.yml`(`infrastructure:jpa` 소유 — `infrastructure:persistence`의 `application-persistence.yml`이 import한다)이 `ddl-auto: validate`라서, 엔티티와 실제 테이블이 어긋나면 부팅이 다음과 같이 **정상적으로 거부됩니다**.
 
@@ -455,16 +463,17 @@ Schema-validation: missing column [boundary] in table [ADMIN_DONG]
 
 - **스키마 변경이 포함된 기능을 구현했거나, 남의 브랜치를 받아 backend 부팅이 실패하면 이 드리프트를 먼저 의심합니다.**
 - **에러에 찍힌 컬럼 하나만 고치지 말고 전수 대조합니다.** 하나를 추가하면 다음 컬럼에서 또 실패하므로, `schema.sql`의 `CREATE TABLE` 블록을 `information_schema.columns`와 통째로 비교해 누락 테이블·컬럼을 한 번에 뽑는 편이 빠릅니다.
-- **DDL은 `docs/tasks/*.sql`로 작성하고, 로컬 DB에는 AI가 직접 적용합니다.** 구현 세션은 빌드가 통과한 뒤 적용하고, 검증 세션은 미적용이면 적용합니다. 사용자에게 실행을 부탁하거나 비밀번호를 묻지 않습니다. 플랜 세션은 작성만 합니다. 경위는 [결정 0135](docs/workflow/README.md#decision-0135)에 있습니다.
+- **DDL과 운영에도 필요한 데이터 보정 SQL은 `backend/migrations/{순번}-{slug}.sql`로 커밋합니다.** 플랜 세션은 초안을 `docs/tasks/*.sql`에 쓰고, 구현 세션이 그 초안을 `backend/migrations/`로 옮겨 코드·`schema.sql`과 같은 커밋에 담습니다. 이름·머리말·적용 규칙은 `backend/migrations/README.md`에 있습니다.
+- **로컬 DB에는 AI가 직접 적용합니다.** 구현 세션은 빌드가 통과한 뒤 적용하고, 검증 세션은 미적용이면 적용합니다. 사용자에게 실행을 부탁하거나 비밀번호를 묻지 않습니다. 플랜 세션은 작성만 합니다. 경위는 [결정 0135](docs/workflow/README.md#decision-0135)에 있습니다.
   - 적용 전에 `DB_URL`의 호스트가 `localhost`·`127.0.0.1`인지 확인합니다. 로컬이 아니면 실행하지 않고 보고합니다.
   - `information_schema`로 이미 적용된 변경인지 먼저 확인하고, 적용 뒤에도 같은 방법으로 결과를 확인해 보고합니다.
-  - **기존 데이터를 잃는 작업은 실행 전에 선택지로 확인합니다**(`DROP TABLE`·`DROP COLUMN`·`TRUNCATE`, 기존 행의 `DELETE`·`UPDATE`, 값이 잘리는 타입 축소).
+  - **기존 데이터를 잃는 작업은 실행 전에 선택지로 확인합니다**(`DROP TABLE`·`DROP COLUMN`·`TRUNCATE`, 기존 행의 `DELETE`·`UPDATE`, 값이 잘리는 타입 축소). 파일에 그런 문장이 섞여 있으면 통째로 실행하지 않고 조회 단계부터 나눠 실행합니다.
   - 비밀번호 값은 커밋되는 문서·산출물에 적지 않습니다. 저장소가 공개이기 때문입니다.
 
   ```bash
   # 리포 루트에서 실행. DB 이름은 DB_URL의 것을 씁니다.
   MYSQL_PWD="$(grep '^DB_ADMIN_PASSWORD=' backend/.env | cut -d= -f2-)" \
     mysql -h 127.0.0.1 -u "$(grep '^DB_ADMIN_USERNAME=' backend/.env | cut -d= -f2-)" \
-    --default-character-set=utf8mb4 {DB 이름} < docs/tasks/{파일}.sql
+    --default-character-set=utf8mb4 {DB 이름} < backend/migrations/{파일}.sql
   ```
 - 컬럼을 추가해 부팅이 되더라도 **시드 데이터가 없으면 기능은 빈 상태로 동작합니다.** 좌표·경계처럼 NULL 허용 컬럼은 부팅을 막지 않으므로, 기능 검증까지 하려면 시드가 별도로 필요한지 확인합니다.

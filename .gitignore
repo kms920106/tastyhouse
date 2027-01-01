@@ -23,8 +23,9 @@ Thumbs.db
 # Playwright MCP
 .playwright-mcp/
 
-# docs/tasks 폴더의 파일들은 커밋하지 않음
+# 작업 문서(docs/tasks)와 끝난 작업의 보관본(docs/tasks-archive)은 커밋하지 않음
 docs/tasks/*
+docs/tasks-archive/
 
 # 개별 TODO 파일은 커밋하지 않음
 TODO.md

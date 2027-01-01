@@ -63,7 +63,7 @@ description: 요구사항·설계 질문을 받아 docs/tasks 플랜 문서(back
 - 가드·통합 테스트를 추가하거나 갱신하는 항목마다 3줄을 적어: **막는 사고**(이 테스트가 없으면 어떤 잘못이 운영에 나가는가) · **사용자 피해**(그 잘못이 고객·점주·운영자에게 무엇을 잃게 하는가) · **피해 등급**(돈 > 권한·개인정보 > 데이터 손상 > 개발 생산성 중 하나). 규칙 원문은 `backend/AGENTS.md`의 "가드·통합 테스트 추가 판단 기준 (사용자 피해 질문)" 규칙 1이야.
 
 ### 스키마 변경
-- `backend/schema.sql`에서 바뀔 부분과, 로컬 DB에 적용할 DDL을 `docs/tasks/*.sql`(덩어리면 `{slug}/schema.sql`)로 작성해. 직접 실행하지 마.
+- `backend/schema.sql`에서 바뀔 부분과, DB에 적용할 SQL 초안을 `docs/tasks/*.sql`(덩어리면 `{slug}/schema.sql`)로 작성해. 머리말은 `backend/migrations/README.md`의 형식(종류·적용 시점·실행)을 따르고, 구현 세션이 이 초안을 `backend/migrations/`로 옮긴다고 `backend.md`에 적어. 직접 실행하지 마.
 - 시드 데이터가 필요한지, NULL 허용 컬럼이라 부팅은 되지만 기능은 빈 상태로 동작하는지 적어.
 
 ### 문서 갱신 항목
