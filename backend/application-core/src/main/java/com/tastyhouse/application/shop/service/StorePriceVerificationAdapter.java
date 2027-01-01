@@ -22,6 +22,12 @@ class StorePriceVerificationAdapter implements StorePriceVerificationPort {
     }
 
     @Override
+    public void lockShop(Long shopId) {
+        shopLoadPort.findByIdForUpdate(ShopId.of(shopId))
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
+    }
+
+    @Override
     public boolean isStorePriceVerified(Long shopId) {
         return shopLoadPort.findById(ShopId.of(shopId))
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND))

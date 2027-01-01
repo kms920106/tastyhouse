@@ -59,8 +59,8 @@ class ProductPriceApiController {
     @Operation(summary = "메뉴 가격 등록/수정",
         description = "전체 교체입니다 — 요청에 담기지 않은 기존 가격 행은 삭제됩니다. 가격은 1개 이상이어야 "
             + "하고, 2개 이상이면 가격명이 필수이며 중복될 수 없습니다. 매장가·픽업가는 매장 가격 인증을 "
-            + "받은 가게만 설정할 수 있고, 할인이 진행 중인 메뉴는 가격을 변경할 수 없습니다. sort=0 행의 "
-            + "배달가가 메뉴 대표가로 동기화되며, 배달가가 매장가보다 높아지면 가게 인증이 즉시 해제됩니다.")
+            + "받은 가게만 설정할 수 있고, 할인이 진행 중인 메뉴는 가격을 변경할 수 없습니다. sort가 가장 작은 행"
+            + "(같으면 먼저 만들어진 행)의 배달가가 메뉴 대표가로 동기화되며, 배달가가 매장가보다 높아지면 가게 인증이 즉시 해제됩니다.")
     @PutMapping("/v1/{id}/prices")
     public ResponseEntity<ApiResponse<Void>> replacePrices(
         @AuthenticationPrincipal CeoUserDetails userDetails,

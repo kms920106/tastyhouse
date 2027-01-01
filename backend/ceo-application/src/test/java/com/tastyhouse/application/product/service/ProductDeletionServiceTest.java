@@ -206,6 +206,11 @@ class ProductDeletionServiceTest {
         }
 
         @Override
+        public Optional<ShopId> findShopIdById(ProductId id) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public List<Product> findAllActiveByShopIdAndIdInForUpdate(ShopId shopId, List<ProductId> ids) {
             return ids.stream()
                 .map(id -> products.get(id.value()))

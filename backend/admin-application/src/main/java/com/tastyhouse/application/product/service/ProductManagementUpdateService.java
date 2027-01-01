@@ -38,7 +38,7 @@ class ProductManagementUpdateService implements ProductManagementUpdateUseCase {
         ProductId productId = ProductId.of(id);
         productRegistrationService.updateProduct(
             productId,
-            ProductCategoryId.of(productCategoryId),
+            toProductCategoryId(productCategoryId),
             name,
             description,
             originalPrice,
@@ -50,5 +50,9 @@ class ProductManagementUpdateService implements ProductManagementUpdateUseCase {
             visible,
             sort
         );
+    }
+
+    private ProductCategoryId toProductCategoryId(Long productCategoryId) {
+        return productCategoryId != null ? ProductCategoryId.of(productCategoryId) : null;
     }
 }

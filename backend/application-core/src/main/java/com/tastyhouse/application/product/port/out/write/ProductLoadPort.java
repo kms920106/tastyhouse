@@ -15,6 +15,8 @@ public interface ProductLoadPort {
 
     Optional<Product> findActiveByIdForUpdate(ProductId id);
 
+    Optional<ShopId> findShopIdById(ProductId id);
+
     List<Product> findAllActiveByShopIdAndIdIn(ShopId shopId, List<ProductId> ids);
 
     List<Product> findAllActiveByShopIdAndIdInForUpdate(ShopId shopId, List<ProductId> ids);

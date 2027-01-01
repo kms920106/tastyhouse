@@ -355,6 +355,13 @@ public class Product {
         this.originalPrice = originalPrice;
     }
 
+    public void syncPrices(Integer originalPrice, Integer discountPrice, BigDecimal discountRate) {
+        validatePrices(originalPrice, discountPrice);
+
+        this.originalPrice = originalPrice;
+        this.discountInfo = ProductDiscountInfo.of(discountPrice, discountRate);
+    }
+
     public void updateReviewStats(Double rating, Integer reviewCount) {
         this.rating = rating;
         this.reviewCount = reviewCount;
@@ -393,22 +400,15 @@ public class Product {
         ProductCategoryId productCategoryId,
         String name,
         String description,
-        Integer originalPrice,
-        Integer discountPrice,
-        BigDecimal discountRate,
         boolean representative,
         Integer spiciness,
         boolean soldOut,
         boolean visible,
         Integer sort
     ) {
-        validatePrices(originalPrice, discountPrice);
-
         this.productCategoryId = productCategoryId;
         this.name = name;
         this.description = description;
-        this.originalPrice = originalPrice;
-        this.discountInfo = ProductDiscountInfo.of(discountPrice, discountRate);
         this.representative = representative;
         this.spiciness = spiciness;
         this.soldOut = soldOut;
@@ -458,7 +458,6 @@ public class Product {
         String name,
         String composition,
         String description,
-        Integer originalPrice,
         Integer discountPrice,
         BigDecimal discountRate,
         boolean singleServing,
@@ -467,14 +466,13 @@ public class Product {
         boolean ratingExcluded,
         String weightText
     ) {
-        validatePrices(originalPrice, discountPrice);
+        validatePrices(this.originalPrice, discountPrice);
         validateWeightText(weightText);
 
         this.productCategoryId = productCategoryId;
         this.name = name;
         this.composition = composition;
         this.description = description;
-        this.originalPrice = originalPrice;
         this.discountInfo = ProductDiscountInfo.of(discountPrice, discountRate);
         this.singleServing = singleServing;
         this.spiciness = spiciness;

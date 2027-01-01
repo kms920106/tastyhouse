@@ -20,6 +20,11 @@ public final class StubProductPersistence implements ProductLoadPort, ProductSav
     }
 
     @Override
+    public Optional<ShopId> findShopIdById(ProductId id) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
     public Optional<Product> findActiveById(ProductId id) {
         return Optional.ofNullable(products.get(id.value()));
     }

@@ -38,7 +38,7 @@ class ProductTest {
     }
 
     @Test
-    @DisplayName("update는 카테고리·이름·가격 등 필드를 변경한다")
+    @DisplayName("update는 카테고리·이름 등 필드를 변경하고 가격은 바꾸지 않는다")
     void update_changesFields() {
         Product product = Product.of(
             ShopId.of(1L), ProductCategoryId.of(2L), "떡볶이", "매운맛", 10000,
@@ -47,15 +47,14 @@ class ProductTest {
         );
 
         product.update(
-            ProductCategoryId.of(3L), "국물떡볶이", "순한맛", 12000,
-            9000, BigDecimal.valueOf(0.25), true, 1, true, false, 2
+            ProductCategoryId.of(3L), "국물떡볶이", "순한맛", true, 1, true, false, 2
         );
 
         assertThat(product.getProductCategoryId()).isEqualTo(ProductCategoryId.of(3L));
         assertThat(product.getName()).isEqualTo("국물떡볶이");
         assertThat(product.getDescription()).isEqualTo("순한맛");
-        assertThat(product.getOriginalPrice()).isEqualTo(12000);
-        assertThat(product.getDiscountPrice()).isEqualTo(9000);
+        assertThat(product.getOriginalPrice()).isEqualTo(10000);
+        assertThat(product.getDiscountPrice()).isNull();
         assertThat(product.isRepresentative()).isTrue();
         assertThat(product.isSoldOut()).isTrue();
         assertThat(product.isVisible()).isFalse();
@@ -175,20 +174,49 @@ class ProductTest {
     }
 
     @Test
-    @DisplayName("update도 of와 같은 가격 불변식을 강제한다(생성만 막고 변경을 열어두지 않는다)")
-    void update_enforcesSameInvariants() {
+    @DisplayName("syncPrices도 of와 같은 가격 불변식을 강제하고, 거부하면 가격이 그대로다")
+    void syncPrices_enforcesSameInvariants() {
         Product product = productWithPrices(10000, 8000);
 
-        assertThatThrownBy(() -> product.update(
-            ProductCategoryId.of(3L), "국물떡볶이", "순한맛", 10000,
-            20000, null, true, 1, true, false, 2
-        ))
+        assertThatThrownBy(() -> product.syncPrices(10000, 20000, null))
             .isInstanceOf(BusinessException.class)
             .extracting("errorCode")
             .isEqualTo(DomainErrorCode.PRODUCT_DISCOUNT_PRICE_EXCEEDS_ORIGINAL);
 
-        assertThat(product.getName()).isEqualTo("떡볶이");
+        assertThat(product.getOriginalPrice()).isEqualTo(10000);
         assertThat(product.getDiscountPrice()).isEqualTo(8000);
+    }
+
+    @Test
+    @DisplayName("syncPrices는 정가와 할인가를 함께 검증해 동시 인하와 동시 인상을 모두 허용한다")
+    void syncPrices_allowsSimultaneousChange() {
+        Product lowered = productWithPrices(10000, 9000);
+        Product raised = productWithPrices(10000, 9500);
+
+        lowered.syncPrices(8000, 7000, null);
+        raised.syncPrices(12000, 11000, null);
+
+        assertThat(lowered.getOriginalPrice()).isEqualTo(8000);
+        assertThat(lowered.getDiscountPrice()).isEqualTo(7000);
+        assertThat(raised.getOriginalPrice()).isEqualTo(12000);
+        assertThat(raised.getDiscountPrice()).isEqualTo(11000);
+    }
+
+    @Test
+    @DisplayName("changeDetails는 정가를 바꾸지 않고, 현재 정가보다 큰 할인가를 거부한다")
+    void changeDetails_keepsOriginalPrice() {
+        Product product = productWithPrices(10000, null);
+
+        product.changeDetails(
+            ProductCategoryId.of(3L), "국물떡볶이", null, "순한맛", 9000, null, false, 1, false, false, null);
+
+        assertThat(product.getOriginalPrice()).isEqualTo(10000);
+        assertThat(product.getDiscountPrice()).isEqualTo(9000);
+        assertThatThrownBy(() -> product.changeDetails(
+            ProductCategoryId.of(3L), "국물떡볶이", null, "순한맛", 10001, null, false, 1, false, false, null))
+            .isInstanceOf(BusinessException.class)
+            .extracting("errorCode")
+            .isEqualTo(DomainErrorCode.PRODUCT_DISCOUNT_PRICE_EXCEEDS_ORIGINAL);
     }
 
     @Test

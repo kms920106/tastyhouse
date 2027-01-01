@@ -176,7 +176,7 @@ class ProductQueryAdapter implements ProductQueryPort, ProductBbqSyncQueryPort, 
             ))
             .from(productPriceJpaEntity)
             .where(productPriceJpaEntity.productId.eq(productId))
-            .orderBy(productPriceJpaEntity.sort.asc())
+            .orderBy(productPriceJpaEntity.sort.asc(), productPriceJpaEntity.id.asc())
             .fetch();
     }
 
@@ -199,7 +199,7 @@ class ProductQueryAdapter implements ProductQueryPort, ProductBbqSyncQueryPort, 
             ))
             .from(productPriceJpaEntity)
             .where(productPriceJpaEntity.productId.in(productIds))
-            .orderBy(productPriceJpaEntity.productId.asc(), productPriceJpaEntity.sort.asc())
+            .orderBy(productPriceJpaEntity.productId.asc(), productPriceJpaEntity.sort.asc(), productPriceJpaEntity.id.asc())
             .fetch();
     }
 
@@ -224,7 +224,7 @@ class ProductQueryAdapter implements ProductQueryPort, ProductBbqSyncQueryPort, 
                 productShopLinkJpaEntity.shopId.eq(shopId)
             )
             .where(ProductQueryPredicates.notDeleted())
-            .orderBy(productShopLinkJpaEntity.sort.asc(), productPriceJpaEntity.sort.asc())
+            .orderBy(productShopLinkJpaEntity.sort.asc(), productPriceJpaEntity.sort.asc(), productPriceJpaEntity.id.asc())
             .fetch();
     }
 
@@ -449,7 +449,7 @@ class ProductQueryAdapter implements ProductQueryPort, ProductBbqSyncQueryPort, 
             ))
             .from(productPriceJpaEntity)
             .where(productPriceJpaEntity.productId.eq(productId))
-            .orderBy(productPriceJpaEntity.sort.asc())
+            .orderBy(productPriceJpaEntity.sort.asc(), productPriceJpaEntity.id.asc())
             .fetch();
     }
 

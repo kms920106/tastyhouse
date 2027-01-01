@@ -71,6 +71,7 @@ class RequiredLookupTranslationConventionTest {
         Map.entry("ProductLoadPort#findActiveById", "ApplicationErrorCode.PRODUCT_NOT_FOUND"),
         Map.entry("ProductLoadPort#findActiveByIdForUpdate", "ApplicationErrorCode.PRODUCT_NOT_FOUND"),
         Map.entry("ProductLoadPort#findByIdIncludingDeleted", "ApplicationErrorCode.PRODUCT_NOT_FOUND"),
+        Map.entry("ProductLoadPort#findShopIdById", "ApplicationErrorCode.PRODUCT_NOT_FOUND"),
         Map.entry("ProductNutritionLoadPort#findByProductId", "CeoErrorCode.PRODUCT_NUTRITION_NOT_FOUND"),
         Map.entry("ProductOptionGroupLinkLoadPort#findByProductIdAndOptionGroupId", "ApplicationErrorCode.PRODUCT_OPTION_GROUP_NOT_FOUND"),
         Map.entry("ProductOptionGroupLoadPort#findById", "ApplicationErrorCode.PRODUCT_OPTION_GROUP_NOT_FOUND"),

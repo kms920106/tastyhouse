@@ -2,7 +2,6 @@ package com.tastyhouse.application.product.service;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -22,7 +21,6 @@ import com.tastyhouse.application.product.port.out.StorePriceVerificationPort;
 import com.tastyhouse.application.product.port.out.write.ProductLoadPort;
 import com.tastyhouse.application.product.port.out.write.ProductPriceLoadPort;
 import com.tastyhouse.application.product.port.out.write.ProductPriceSavePort;
-import com.tastyhouse.application.product.port.out.write.ProductSavePort;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
 import com.tastyhouse.application.shared.exception.CeoErrorCode;
@@ -34,21 +32,21 @@ class ProductPriceService {
     private final ProductPriceLoadPort productPriceLoadPort;
     private final ProductPriceSavePort productPriceSavePort;
     private final ProductLoadPort productLoadPort;
-    private final ProductSavePort productSavePort;
     private final StorePriceVerificationPort storePriceVerificationPort;
+    private final ProductBasePriceService productBasePriceService;
 
     public ProductPriceService(
         ProductPriceLoadPort productPriceLoadPort,
         ProductPriceSavePort productPriceSavePort,
         ProductLoadPort productLoadPort,
-        ProductSavePort productSavePort,
-        StorePriceVerificationPort storePriceVerificationPort
+        StorePriceVerificationPort storePriceVerificationPort,
+        ProductBasePriceService productBasePriceService
     ) {
         this.productPriceLoadPort = productPriceLoadPort;
         this.productPriceSavePort = productPriceSavePort;
         this.productLoadPort = productLoadPort;
-        this.productSavePort = productSavePort;
         this.storePriceVerificationPort = storePriceVerificationPort;
+        this.productBasePriceService = productBasePriceService;
     }
 
     public void replacePrices(
@@ -66,8 +64,8 @@ class ProductPriceService {
         List<ProductPrice> existing = productPriceLoadPort.findAllByProductIdForUpdate(productId);
         List<ProductPrice> saved = applySpecs(productId, specs, existing, now);
 
-        syncOriginalPrice(product, saved);
-        refreshStorePriceVerification(shopId);
+        productBasePriceService.syncOriginalPrice(product, saved);
+        productBasePriceService.refreshStorePriceVerification(shopId);
     }
 
     private List<ProductPrice> applySpecs(
@@ -120,9 +118,7 @@ class ProductPriceService {
             productPriceSavePort.deleteAllByIdIn(removed);
         }
 
-        return saved.stream()
-            .sorted(Comparator.comparingInt(price -> orZero(price.getSort())))
-            .toList();
+        return saved;
     }
 
     private static void validateSpecs(List<ProductPriceSpec> specs) {
@@ -164,45 +160,11 @@ class ProductPriceService {
         }
     }
 
-    private void syncOriginalPrice(Product product, List<ProductPrice> saved) {
-        if (saved.isEmpty()) {
-            return;
-        }
-        Integer basePrice = saved.getFirst().getDeliveryPrice();
-        if (basePrice == null) {
-            return;
-        }
-        product.syncOriginalPrice(basePrice);
-        productSavePort.save(product);
-    }
-
-    private void refreshStorePriceVerification(ShopId shopId) {
-        if (!storePriceVerificationPort.isStorePriceVerified(shopId.value())) {
-            return;
-        }
-        List<ProductPrice> violated = productPriceLoadPort.findAllOfActiveProductsByShopIdForUpdate(shopId).stream()
-            .filter(ProductPrice::isDeliveryPriceHigherThanStorePrice)
-            .toList();
-        if (violated.isEmpty()) {
-            return;
-        }
-
-        for (ProductPrice price : violated) {
-            price.clearStoreAndPickupPrice();
-            productPriceSavePort.save(price);
-        }
-        storePriceVerificationPort.clearStorePriceVerification(shopId.value());
-    }
-
     private Product loadOwnedProductForUpdate(ShopId shopId, ProductId productId) {
         List<Product> found = productLoadPort.findAllActiveByShopIdAndIdInForUpdate(shopId, List.of(productId));
         if (found.isEmpty()) {
             throw new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND);
         }
         return found.getFirst();
-    }
-
-    private static int orZero(Integer value) {
-        return value != null ? value : 0;
     }
 }

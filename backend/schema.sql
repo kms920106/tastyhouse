@@ -498,10 +498,9 @@ CREATE TABLE PRODUCT_REPRESENTATIVE_REQUEST
 -- PRODUCT 에 store_price/pickup_price 컬럼을 붙이지 않는 이유: 그 방식으로는 가격명(보통/곱빼기)을
 -- 표현할 수 없다. 한 메뉴가 가격명을 가진 여러 가격 행을 갖는 구조가 요구사항이다.
 --
--- ★ 기존 PRODUCT.original_price / discount_price 는 지우지 않는다. 주문·검색·오늘의할인·목록 등
---   수십 곳이 읽고 있어 한 번에 걷어내면 회귀 범위가 통제 불가능하다. sort=0 행의 delivery_price 를
---   PRODUCT.original_price 에 동기화해 유지하므로 가격 행이 1개뿐인 메뉴는 기존 동작이 그대로다.
---   이 이중화는 의도된 과도기이며 단일화는 후속 과제다.
+-- ★ sort 가 가장 작은 행(같으면 id 가 작은 행)의 delivery_price 가 PRODUCT.original_price 의 원천이다.
+--   PRODUCT.original_price 는 목록·검색이 읽는 파생 캐시이며 ProductBasePriceService 만 쓴다.
+--   메뉴를 만들면 가격 행 1개가 함께 만들어진다.
 --
 -- 채널별 가격: delivery_price 는 배달·테이블·예약의 실제 결제 가격(상시 변경 가능),
 --   store_price 는 '매장과 같은 가격' 뱃지의 근거인 표시 전용 값(결제에 쓰이지 않음),
@@ -518,7 +517,7 @@ CREATE TABLE PRODUCT_PRICE
     delivery_price      INT         NOT NULL,                    -- 배달 가격 (배달·테이블·예약 결제 가격)
     store_price         INT,                                     -- 매장 가격 (표시 전용, 인증 후에만 설정)
     pickup_price        INT,                                     -- 픽업 가격 (포장 결제 가격, 인증 후에만 설정)
-    sort                INT         NOT NULL,                    -- 표시 순서 (0부터, sort=0 이 기본 가격)
+    sort                INT         NOT NULL,                    -- 표시 순서 (0부터, 가장 작은 행이 기본 가격)
     pickup_price_set_at DATETIME,                                -- 픽업가 설정 시각 ('매장가격 픽업' 뱃지의 익일 노출 판정 기준 / 미설정이면 NULL)
     created_at          DATETIME    NOT NULL,                    -- 생성 일시
     updated_at          DATETIME    NOT NULL,                    -- 수정 일시

@@ -23,6 +23,7 @@ class ProductPriceAuthzIntegrationTest extends IntegrationTestSupport {
     private static final String PRODUCT_PATH = "/api/products/v1/{id}";
     private static final String OPTION_PATH = "/api/products/v1/options/{id}";
     private static final String PRODUCT_NAME = "인가 통합 테스트 메뉴 A";
+    private static final String RENAMED_PRODUCT_NAME = "인가 통합 테스트 메뉴 A 개명";
     private static final String OPTION_NAME = "인가 통합 테스트 옵션 A";
     private static final int SEEDED_PRICE = 10000;
     private static final int SEEDED_ADDITIONAL_PRICE = 500;
@@ -69,24 +70,26 @@ class ProductPriceAuthzIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("P3 다른 점주가 자기 가게 id로 남의 메뉴 정가를 1원으로 바꾸면 404 PRODUCT_NOT_FOUND이고 메뉴가 그대로다")
+    @DisplayName("P3 다른 점주가 자기 가게 id로 남의 메뉴 이름을 바꾸면 404 PRODUCT_NOT_FOUND이고 메뉴가 그대로다")
     void otherOwnerCannotUpdateForeignProduct() throws Exception {
         send(PRODUCT_PATH, productId, tokens.ceo(otherCeoId), productBody(otherShopId, 1))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.errorCode").value("PRODUCT_NOT_FOUND"));
 
+        assertThat(productName()).isEqualTo(PRODUCT_NAME);
         assertThat(originalPrice()).isEqualTo(SEEDED_PRICE);
         assertThat(jdbc.queryForObject("SELECT shop_id FROM PRODUCT WHERE id = ?", Long.class, productId))
             .isEqualTo(ownerShopId);
     }
 
     @Test
-    @DisplayName("P4 가게 점주가 자기 메뉴 정가를 1원으로 바꾸면 200이고 정가가 1원이 된다")
+    @DisplayName("P4 가게 점주가 자기 메뉴 이름을 바꾸면 200이고 이름이 바뀌며, 함께 보낸 정가 1원은 무시된다")
     void ownerUpdatesProduct() throws Exception {
         send(PRODUCT_PATH, productId, tokens.ceo(ownerCeoId), productBody(ownerShopId, 1))
             .andExpect(status().isOk());
 
-        assertThat(originalPrice()).isEqualTo(1);
+        assertThat(productName()).isEqualTo(RENAMED_PRODUCT_NAME);
+        assertThat(originalPrice()).isEqualTo(SEEDED_PRICE);
     }
 
     @Test
@@ -119,12 +122,13 @@ class ProductPriceAuthzIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("P8 다른 점주가 남의 가게 id를 본문에 직접 실어 남의 메뉴 정가를 바꾸면 403 SHOP_ACCESS_DENIED이고 메뉴가 그대로다(허용 대조 P4)")
+    @DisplayName("P8 다른 점주가 남의 가게 id를 본문에 직접 실어 남의 메뉴 이름을 바꾸면 403 SHOP_ACCESS_DENIED이고 메뉴가 그대로다(허용 대조 P4)")
     void otherOwnerCannotUseForeignShopIdForProductUpdate() throws Exception {
         send(PRODUCT_PATH, productId, tokens.ceo(otherCeoId), productBody(ownerShopId, 1))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.errorCode").value("SHOP_ACCESS_DENIED"));
 
+        assertThat(productName()).isEqualTo(PRODUCT_NAME);
         assertThat(originalPrice()).isEqualTo(SEEDED_PRICE);
     }
 
@@ -151,7 +155,7 @@ class ProductPriceAuthzIntegrationTest extends IntegrationTestSupport {
     }
 
     private String productBody(long shopId, int originalPrice) {
-        return "{\"shopId\":" + shopId + ",\"name\":\"" + PRODUCT_NAME + "\",\"originalPrice\":" + originalPrice + "}";
+        return "{\"shopId\":" + shopId + ",\"name\":\"" + RENAMED_PRODUCT_NAME + "\",\"originalPrice\":" + originalPrice + "}";
     }
 
     private String optionBody(long shopId, int additionalPrice) {
@@ -170,6 +174,10 @@ class ProductPriceAuthzIntegrationTest extends IntegrationTestSupport {
     private List<Integer> deliveryPrices() {
         return jdbc.queryForList(
             "SELECT delivery_price FROM PRODUCT_PRICE WHERE product_id = ? ORDER BY sort", Integer.class, productId);
+    }
+
+    private String productName() {
+        return jdbc.queryForObject("SELECT name FROM PRODUCT WHERE id = ?", String.class, productId);
     }
 
     private int originalPrice() {

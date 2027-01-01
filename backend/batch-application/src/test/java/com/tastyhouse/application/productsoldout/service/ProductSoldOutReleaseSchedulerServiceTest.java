@@ -199,6 +199,11 @@ class ProductSoldOutReleaseSchedulerServiceTest {
         }
 
         @Override
+        public Optional<ShopId> findShopIdById(ProductId id) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public Optional<Product> findActiveById(ProductId id) {
             return Optional.empty();
         }

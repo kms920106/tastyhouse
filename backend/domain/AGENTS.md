@@ -275,13 +275,15 @@ backend 전체 `*.java`를 소스 파일로 읽어(`build`·`bin`·`.gradle` 제
 
 **`storePriceVerified`는 '매장과 같은 가격' 뱃지 노출과 매장가·픽업가 설정 가능 여부를 함께 가른다.** 관리자가 가격표 이미지와 실제 매장을 대조해 승인할 때만 켜지며(`StorePriceVerificationService`), 메뉴 가격이 바뀌어 **배달가 > 매장가**가 되면 가격 저장 시점에 **동기**로 내려간다 — 배치로 미루면 그 사이 손님이 잘못된 뱃지를 본다.
 
-### `ProductPrice` — 별도 애그리거트인 이유와 `original_price` 이중화
+### `ProductPrice` — 별도 애그리거트인 이유와 `original_price` 파생 캐시
 
 **대상**: `product/model/ProductPrice.java`, `backend/ceo-application/src/main/java/com/tastyhouse/application/product/service/ProductPriceService.java`
 
 **`PRODUCT`에 컬럼을 붙이지 않고 별도 애그리거트인 이유**: 컬럼 방식으로는 가격명(보통/곱빼기)을 표현할 수 없다. 한 메뉴가 가격명을 가진 여러 가격 행을 갖는 구조가 요구사항이므로 행으로 분리한다.
 
-**기존 `PRODUCT.original_price`는 지우지 않는다.** 주문·검색·오늘의할인·목록 등 수십 곳이 그 컬럼을 읽고 있어 한 번에 걷어내면 회귀 범위가 통제 불가능하다. `sort=0` 행의 배달가를 그 컬럼에 동기화해 유지하므로, **가격 행이 1개뿐인 메뉴(대부분)는 기존 동작이 완전히 그대로다** — 이 이중화가 이 설계의 안전장치이며, 단일화는 후속 과제로 남긴다.
+**기존 `PRODUCT.original_price`는 지우지 않는다.** 목록·검색 등 수십 곳이 읽는 파생 캐시다. 원천은 `sort`(같으면 `id`)가 가장 작은 가격 행의 배달가이고, `Product#syncOriginalPrice`·`#syncPrices`로만 바뀌며 `ProductBasePriceService`만 호출한다([결정 0121](../../docs/domain/product.md#decision-0121)). `Product#update`와 `#changeDetails`는 정가를 받지 않는다.
+
+**`syncPrices`가 정가와 할인가를 함께 받는 이유**: `syncOriginalPrice`는 새 정가를 **기존** 할인가와 비교한다. 10,000/9,000원을 8,000/7,000원으로 바꾸면 8,000이 기존 할인가 9,000보다 작아 거절된다. 두 값을 한 번에 검증해야 동시 인하·인상이 된다.
 
 **채널별 가격은 의미가 서로 다르다** — `deliveryPrice`는 배달·테이블·예약 주문의 실제 결제 가격(상시 변경 가능), `storePrice`는 '매장과 같은 가격' 뱃지의 근거일 뿐 **결제에 쓰이지 않는 표시 전용**, `pickupPrice`는 포장(`TAKEOUT`) 주문의 결제 가격(미설정이면 배달가를 쓴다).
 

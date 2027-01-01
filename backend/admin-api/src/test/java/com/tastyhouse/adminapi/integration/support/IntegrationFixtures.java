@@ -31,6 +31,7 @@ public final class IntegrationFixtures {
         "PRODUCT_IMAGE_CHANGE_REQUEST",
         "PRODUCT_IMAGE",
         "PRODUCT_PRICE",
+        "PRODUCT_SHOP_LINK",
         "PRODUCT",
         "SHOP",
         "MEMBER"
@@ -113,6 +114,14 @@ public final class IntegrationFixtures {
         return insert(
             "INSERT INTO PRODUCT_PRICE (product_id, delivery_price, sort, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
             productId, deliveryPrice, 0, now, now
+        );
+    }
+
+    public long insertProductShopLink(long productId, long shopId) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PRODUCT_SHOP_LINK (product_id, shop_id, sort, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+            productId, shopId, 0, now, now
         );
     }
 

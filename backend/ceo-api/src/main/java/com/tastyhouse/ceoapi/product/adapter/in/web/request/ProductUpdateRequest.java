@@ -33,7 +33,8 @@ public record ProductUpdateRequest(
 
     @NotNull(message = "가격은 필수입니다.")
     @Min(value = 0, message = "가격은 0원 이상이어야 합니다.")
-    @Schema(description = "정가", example = "12000", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "무시됨(호환용). 정가는 가격 목록 PUT의 첫 행 배달가로 정해진다.",
+        example = "12000", requiredMode = Schema.RequiredMode.REQUIRED)
     Integer originalPrice,
 
     @Min(value = 0, message = "할인가는 0원 이상이어야 합니다.")

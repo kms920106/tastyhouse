@@ -51,6 +51,16 @@ class ProductPersistenceAdapter implements ProductLoadPort, ProductSavePort {
     }
 
     @Override
+    public Optional<ShopId> findShopIdById(ProductId id) {
+        Long shopId = queryFactory
+            .select(productJpaEntity.shopId)
+            .from(productJpaEntity)
+            .where(productJpaEntity.id.eq(id.value()))
+            .fetchOne();
+        return Optional.ofNullable(shopId).map(ShopId::of);
+    }
+
+    @Override
     public Optional<Product> findByIdIncludingDeleted(ProductId id) {
         return productJpaRepository.findById(id.value()).map(ProductMapper::toDomain);
     }

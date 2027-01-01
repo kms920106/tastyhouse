@@ -113,6 +113,11 @@ class ProductReviewStatsServiceTest {
         }
 
         @Override
+        public Optional<ShopId> findShopIdById(ProductId id) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public Optional<Product> findActiveByIdForUpdate(ProductId id) {
             return Optional.ofNullable(product);
         }

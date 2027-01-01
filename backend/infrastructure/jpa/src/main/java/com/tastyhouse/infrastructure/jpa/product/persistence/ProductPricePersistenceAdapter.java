@@ -73,7 +73,7 @@ class ProductPricePersistenceAdapter implements ProductPriceLoadPort, ProductPri
         return queryFactory
             .selectFrom(productPriceJpaEntity)
             .where(productPriceJpaEntity.productId.eq(productId.value()))
-            .orderBy(productPriceJpaEntity.sort.asc())
+            .orderBy(productPriceJpaEntity.sort.asc(), productPriceJpaEntity.id.asc())
             .fetch()
             .stream()
             .map(ProductPriceMapper::toDomain)
@@ -105,7 +105,7 @@ class ProductPricePersistenceAdapter implements ProductPriceLoadPort, ProductPri
                 productShopLinkJpaEntity.shopId.eq(shopId.value()),
                 productJpaEntity.deleted.isFalse()
             )
-            .orderBy(productShopLinkJpaEntity.sort.asc(), productPriceJpaEntity.sort.asc())
+            .orderBy(productShopLinkJpaEntity.sort.asc(), productPriceJpaEntity.sort.asc(), productPriceJpaEntity.id.asc())
             .fetch()
             .stream()
             .map(ProductPriceMapper::toDomain)
@@ -123,7 +123,7 @@ class ProductPricePersistenceAdapter implements ProductPriceLoadPort, ProductPri
                 productShopLinkJpaEntity.shopId.eq(shopId.value()),
                 productJpaEntity.deleted.isFalse()
             )
-            .orderBy(productShopLinkJpaEntity.sort.asc(), productPriceJpaEntity.sort.asc())
+            .orderBy(productShopLinkJpaEntity.sort.asc(), productPriceJpaEntity.sort.asc(), productPriceJpaEntity.id.asc())
             .fetch();
         if (orderedIds.isEmpty()) {
             return List.of();

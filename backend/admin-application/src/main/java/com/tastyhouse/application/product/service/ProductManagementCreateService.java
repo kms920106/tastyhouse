@@ -40,7 +40,7 @@ class ProductManagementCreateService implements ProductManagementCreateUseCase {
 
         Product product = productRegistrationService.createProduct(
             ShopId.of(shopId),
-            ProductCategoryId.of(productCategoryId),
+            toProductCategoryId(productCategoryId),
             name,
             description,
             originalPrice,
@@ -58,5 +58,9 @@ class ProductManagementCreateService implements ProductManagementCreateUseCase {
             false
         );
         return product.getId();
+    }
+
+    private ProductCategoryId toProductCategoryId(Long productCategoryId) {
+        return productCategoryId != null ? ProductCategoryId.of(productCategoryId) : null;
     }
 }

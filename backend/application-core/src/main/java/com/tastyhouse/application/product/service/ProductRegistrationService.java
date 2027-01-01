@@ -20,6 +20,7 @@ import com.tastyhouse.domain.product.vo.ProductCategoryId;
 import com.tastyhouse.domain.product.vo.ProductId;
 import com.tastyhouse.domain.product.vo.ProductOptionGroupId;
 import com.tastyhouse.domain.shop.vo.ShopId;
+import com.tastyhouse.application.product.port.out.StorePriceVerificationPort;
 import com.tastyhouse.application.product.port.out.write.ProductBbqLoadPort;
 import com.tastyhouse.application.product.port.out.write.ProductBbqSavePort;
 import com.tastyhouse.application.product.port.out.write.ProductCategorySavePort;
@@ -48,6 +49,8 @@ public class ProductRegistrationService {
     private final ProductOptionGroupLinkLoadPort productOptionGroupLinkLoadPort;
     private final ProductOptionGroupLinkSavePort productOptionGroupLinkSavePort;
     private final ProductShopLinkSavePort productShopLinkSavePort;
+    private final ProductBasePriceService productBasePriceService;
+    private final StorePriceVerificationPort storePriceVerificationPort;
 
     public ProductRegistrationService(
         ProductLoadPort productLoadPort,
@@ -60,7 +63,9 @@ public class ProductRegistrationService {
         ProductBbqSavePort productBbqSavePort,
         ProductOptionGroupLinkLoadPort productOptionGroupLinkLoadPort,
         ProductOptionGroupLinkSavePort productOptionGroupLinkSavePort,
-        ProductShopLinkSavePort productShopLinkSavePort
+        ProductShopLinkSavePort productShopLinkSavePort,
+        ProductBasePriceService productBasePriceService,
+        StorePriceVerificationPort storePriceVerificationPort
     ) {
         this.productLoadPort = productLoadPort;
         this.productSavePort = productSavePort;
@@ -73,6 +78,8 @@ public class ProductRegistrationService {
         this.productOptionGroupLinkLoadPort = productOptionGroupLinkLoadPort;
         this.productOptionGroupLinkSavePort = productOptionGroupLinkSavePort;
         this.productShopLinkSavePort = productShopLinkSavePort;
+        this.productBasePriceService = productBasePriceService;
+        this.storePriceVerificationPort = storePriceVerificationPort;
     }
 
     public Product createProduct(
@@ -119,6 +126,7 @@ public class ProductRegistrationService {
         productShopLinkSavePort.save(
             ProductShopLink.of(saved.getProductId(), shopId, productCategoryId, sort)
         );
+        productBasePriceService.registerInitialPrice(saved.getProductId(), originalPrice);
         return saved;
     }
 
@@ -136,15 +144,17 @@ public class ProductRegistrationService {
         boolean visible,
         Integer sort
     ) {
+        ShopId shopId = productLoadPort.findShopIdById(productId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
+        storePriceVerificationPort.lockShop(shopId.value());
+
         Product product = productLoadPort.findActiveByIdForUpdate(productId)
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.PRODUCT_NOT_FOUND));
+        productBasePriceService.changeBasePrice(product, originalPrice, discountPrice, discountRate);
         product.update(
             productCategoryId,
             name,
             description,
-            originalPrice,
-            discountPrice,
-            discountRate,
             representative,
             spiciness,
             soldOut,

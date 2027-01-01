@@ -7,6 +7,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import com.tastyhouse.domain.file.vo.UploadedFileId;
 import com.tastyhouse.domain.product.model.Product;
@@ -17,6 +18,7 @@ import com.tastyhouse.domain.product.model.ProductOption;
 import com.tastyhouse.domain.product.model.ProductOptionGroup;
 import com.tastyhouse.domain.product.model.ProductOptionGroupLink;
 import com.tastyhouse.domain.product.model.ProductOptionGroupType;
+import com.tastyhouse.domain.product.model.ProductPrice;
 import com.tastyhouse.domain.product.vo.BbqCategoryId;
 import com.tastyhouse.domain.product.vo.BbqMenuId;
 import com.tastyhouse.domain.product.vo.ProductCategoryId;
@@ -25,6 +27,7 @@ import com.tastyhouse.domain.product.vo.ProductId;
 import com.tastyhouse.domain.product.vo.ProductOptionGroupId;
 import com.tastyhouse.domain.product.vo.ProductOptionId;
 import com.tastyhouse.domain.shop.vo.ShopId;
+import com.tastyhouse.application.product.port.out.StorePriceVerificationPort;
 import com.tastyhouse.application.product.port.out.write.ProductBbqLoadPort;
 import com.tastyhouse.application.product.port.out.write.ProductBbqSavePort;
 import com.tastyhouse.application.product.port.out.write.ProductCategoryLoadPort;
@@ -38,12 +41,18 @@ import com.tastyhouse.application.product.port.out.write.ProductOptionGroupLoadP
 import com.tastyhouse.application.product.port.out.write.ProductOptionGroupSavePort;
 import com.tastyhouse.application.product.port.out.write.ProductOptionLoadPort;
 import com.tastyhouse.application.product.port.out.write.ProductOptionSavePort;
+import com.tastyhouse.application.product.port.out.write.ProductPriceLoadPort;
+import com.tastyhouse.application.product.port.out.write.ProductPriceSavePort;
 import com.tastyhouse.application.product.port.out.write.ProductSavePort;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
 import com.tastyhouse.testsupport.product.service.FakeProductShopLinkPersistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class ProductRegistrationServiceTest {
 
@@ -66,6 +75,23 @@ class ProductRegistrationServiceTest {
     }
 
     @Test
+    @DisplayName("상품을 만들면 배달가가 정가와 같은 기본 가격 행 1개를 함께 저장한다")
+    void createProduct_registersBasePriceRow() {
+        Fixture fixture = new Fixture(null);
+
+        fixture.service.createProduct(
+            SHOP_ID, ProductCategoryId.of(2L), "황금올리브치킨", "바삭한 치킨",
+            20000, null, null, null, 0, true, 1, false, true, 0, false, null, false
+        );
+
+        ArgumentCaptor<ProductPrice> saved = ArgumentCaptor.forClass(ProductPrice.class);
+        verify(fixture.priceSavePort).save(saved.capture());
+        assertThat(saved.getValue().getProductId()).isEqualTo(ProductId.of(PRODUCT_ID));
+        assertThat(saved.getValue().getDeliveryPrice()).isEqualTo(20000);
+        assertThat(saved.getValue().getSort()).isZero();
+    }
+
+    @Test
     @DisplayName("상품 정보를 변경한 뒤 명시적으로 저장한다")
     void updateProduct_savesExplicitly() {
         Fixture fixture = new Fixture(product());
@@ -75,8 +101,23 @@ class ProductRegistrationServiceTest {
             25000, 20000, null, false, 2, false, true, 1
         );
 
-        assertThat(fixture.productPersistence.saved).hasSize(1);
-        assertThat(fixture.productPersistence.saved.getFirst().getName()).isEqualTo("변경된 이름");
+        Product saved = fixture.productPersistence.saved.getLast();
+        assertThat(saved.getName()).isEqualTo("변경된 이름");
+        assertThat(saved.getOriginalPrice()).isEqualTo(25000);
+        assertThat(saved.getDiscountPrice()).isEqualTo(20000);
+    }
+
+    @Test
+    @DisplayName("상품 수정은 가게, 상품, 가격 행 순서로 잠근다")
+    void updateProduct_locksShopThenProductThenPrices() {
+        Fixture fixture = new Fixture(product());
+
+        fixture.service.updateProduct(
+            ProductId.of(PRODUCT_ID), ProductCategoryId.of(3L), "변경된 이름", "변경된 설명",
+            25000, null, null, false, 2, false, true, 1
+        );
+
+        assertThat(fixture.lockOrder).containsExactly("shop", "product", "price");
     }
 
     @Test
@@ -164,16 +205,26 @@ class ProductRegistrationServiceTest {
 
     private static final class Fixture {
 
+        private final List<String> lockOrder = new ArrayList<>();
         private final ProductPersistenceStub productPersistence;
         private final ProductCategoryPersistenceStub categoryPersistence = new ProductCategoryPersistenceStub();
         private final ProductOptionGroupPersistenceStub optionGroupPersistence = new ProductOptionGroupPersistenceStub();
         private final ProductOptionPersistenceStub optionPersistence = new ProductOptionPersistenceStub();
         private final ProductImagePersistenceStub imagePersistence = new ProductImagePersistenceStub();
         private final ProductBbqPersistenceStub bbqPersistence = new ProductBbqPersistenceStub();
+        private final ProductPriceLoadPort priceLoadPort = mock(ProductPriceLoadPort.class);
+        private final ProductPriceSavePort priceSavePort = mock(ProductPriceSavePort.class);
+        private final StorePriceVerificationPort storePriceVerificationPort = mock(StorePriceVerificationPort.class);
         private final ProductRegistrationService service;
 
         private Fixture(Product existing) {
-            this.productPersistence = new ProductPersistenceStub(existing);
+            this.productPersistence = new ProductPersistenceStub(existing, lockOrder);
+            doAnswer(invocation -> lockOrder.add("shop"))
+                .when(storePriceVerificationPort).lockShop(SHOP_ID.value());
+            when(priceLoadPort.findAllByProductIdForUpdate(ProductId.of(PRODUCT_ID))).thenAnswer(invocation -> {
+                lockOrder.add("price");
+                return List.of();
+            });
             ProductOptionGroupLinkPersistenceStub optionGroupLinkPersistence = new ProductOptionGroupLinkPersistenceStub();
 
             this.service = new ProductRegistrationService(
@@ -187,7 +238,10 @@ class ProductRegistrationServiceTest {
                 bbqPersistence,
                 optionGroupLinkPersistence,
                 optionGroupLinkPersistence,
-                new FakeProductShopLinkPersistence()
+                new FakeProductShopLinkPersistence(),
+                new ProductBasePriceService(
+                    priceLoadPort, priceSavePort, productPersistence, storePriceVerificationPort),
+                storePriceVerificationPort
             );
         }
     }
@@ -195,14 +249,22 @@ class ProductRegistrationServiceTest {
     private static final class ProductPersistenceStub implements ProductLoadPort, ProductSavePort {
 
         private final Product existing;
+        private final List<String> lockOrder;
         private final List<Product> saved = new ArrayList<>();
 
-        private ProductPersistenceStub(Product existing) {
+        private ProductPersistenceStub(Product existing, List<String> lockOrder) {
             this.existing = existing;
+            this.lockOrder = lockOrder;
+        }
+
+        @Override
+        public Optional<ShopId> findShopIdById(ProductId id) {
+            return Optional.ofNullable(existing).map(Product::getShopId);
         }
 
         @Override
         public Optional<Product> findActiveByIdForUpdate(ProductId id) {
+            lockOrder.add("product");
             return Optional.ofNullable(existing);
         }
 

@@ -488,6 +488,11 @@ class ProductAvailabilityServiceTest {
     ) implements ProductLoadPort, ProductSavePort {
 
         @Override
+        public Optional<ShopId> findShopIdById(ProductId id) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public Optional<Product> findActiveById(ProductId id) {
             return products.stream().filter(product -> product.getId().equals(id.value())).findFirst();
         }

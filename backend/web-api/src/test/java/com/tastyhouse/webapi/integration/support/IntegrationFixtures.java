@@ -37,6 +37,7 @@ public final class IntegrationFixtures {
         "PRODUCT_OPTION",
         "PRODUCT_OPTION_GROUP",
         "PRODUCT_PRICE",
+        "PRODUCT_SHOP_LINK",
         "PRODUCT",
         "RESERVATION",
         "RESERVATION_SLOT",

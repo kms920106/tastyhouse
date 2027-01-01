@@ -54,6 +54,21 @@ class ProductPriceServiceTest {
         }
 
         @Test
+        @DisplayName("sort가 같으면 요청 순서와 관계없이 id가 작은 행의 배달가가 반영된다")
+        void syncsLowestIdRowWhenSortTies() {
+            Fixture fixture = new Fixture();
+            fixture.prices.seed(ProductPrice.reconstitute(
+                500L, PRODUCT_ID, "보통", 9000, null, null, 0, null, null, null));
+
+            fixture.replace(List.of(
+                spec(null, "곱빼기", 12000, null, null, 0),
+                spec(500L, "보통", 9000, null, null, 0)
+            ));
+
+            assertThat(fixture.product().getOriginalPrice()).isEqualTo(9000);
+        }
+
+        @Test
         @DisplayName("가격이 여러 개면 sort가 가장 작은 행의 배달가가 반영된다")
         void syncsLowestSortRow() {
             Fixture fixture = new Fixture();
@@ -311,8 +326,8 @@ class ProductPriceServiceTest {
             ));
             OwnedProductPersistence ownedProductPersistence = new OwnedProductPersistence(products);
             this.service = new ProductPriceService(
-                prices,
-                prices, ownedProductPersistence, ownedProductPersistence, verificationPort);
+                prices, prices, ownedProductPersistence, verificationPort,
+                new ProductBasePriceService(prices, prices, ownedProductPersistence, verificationPort));
         }
 
         private void replace(List<ProductPriceSpec> specs) {
@@ -330,6 +345,11 @@ class ProductPriceServiceTest {
 
         private OwnedProductPersistence(Map<Long, Product> products) {
             this.products = products;
+        }
+
+        @Override
+        public Optional<ShopId> findShopIdById(ProductId id) {
+            throw new UnsupportedOperationException();
         }
 
         @Override
@@ -510,6 +530,11 @@ class ProductPriceServiceTest {
     private static final class RecordingVerificationPort implements StorePriceVerificationPort {
 
         private boolean verified;
+
+        @Override
+        public void lockShop(Long shopId) {
+            throw new UnsupportedOperationException();
+        }
 
         @Override
         public boolean isStorePriceVerified(Long shopId) {

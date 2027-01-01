@@ -248,6 +248,11 @@ class ProductSortServiceTest {
     private record StubProductPersistence(Map<Long, Product> products) implements ProductLoadPort, ProductSavePort {
 
         @Override
+        public Optional<ShopId> findShopIdById(ProductId id) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public List<Product> findAllActiveByShopIdAndCategoryIdForUpdate(ShopId shopId, ProductCategoryId productCategoryId) {
             Long target = productCategoryId == null ? null : productCategoryId.value();
             return products.values().stream()

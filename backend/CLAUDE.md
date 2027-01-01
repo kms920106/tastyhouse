@@ -94,6 +94,7 @@
 - [도메인 모델 / JPA 엔티티 분리 규칙 (선별 적용, persistence는 `infrastructure-module`로)](docs/conventions/persistence.md#도메인-모델--jpa-엔티티-분리-규칙-선별-적용-persistence는-infrastructure-module로)
 - [낙관적 락 재시도 배치 규칙 (재시도 루프는 트랜잭션 경계 **밖**, 별도 Executor 빈)](docs/conventions/persistence.md#낙관적-락-재시도-배치-규칙-재시도-루프는-트랜잭션-경계-밖-별도-executor-빈)
 - [경합 값 쓰기 규칙 (읽고 판정한 뒤 쓰는 값은 잠금·조건부 UPDATE·`@Version` 중 하나를 거친다)](docs/conventions/persistence.md#경합-값-쓰기-규칙-읽고-판정한-뒤-쓰는-값은-잠금조건부-updateversion-중-하나를-거친다)
+- [파생 캐시 컬럼 단일 writer 규칙 (원천 하나 · 쓰는 곳 하나)](docs/conventions/persistence.md#파생-캐시-컬럼-단일-writer-규칙-원천-하나--쓰는-곳-하나)
 
 ### [api-layer.md](docs/conventions/api-layer.md) — api 계층(컨트롤러·Request·Response)
 

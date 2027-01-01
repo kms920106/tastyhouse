@@ -209,3 +209,18 @@ reference 구현: `reservation` 도메인 — `backend/web-application/src/main/
 
 경위는 [결정 0115](../../AGENTS.md#decision-0115), 상품·가게·리뷰·심사요청·쿠폰·점주 콘텐츠·버그 신고와 "여러 행 중 하나만" 규칙(약관·배송지·전화번호)에 적용한 경위는 [결정 0117](../../AGENTS.md#decision-0117).
 
+## 파생 캐시 컬럼 단일 writer 규칙 (원천 하나 · 쓰는 곳 하나)
+
+**다른 테이블에서 계산할 수 있는 값을 읽기 편의로 복제해 둔 컬럼(파생 캐시)은 원천 하나와 쓰는 클래스 하나를 정한다.** 쓰는 곳이 여럿이면 한 곳이 원천을 거치지 않고 값을 덮어, 두 값이 오류 없이 어긋난다.
+
+| 파생 캐시 | 원천 | 봉인 메서드 | 쓰는 클래스 |
+|---|---|---|---|
+| `PRODUCT.original_price` | `PRODUCT_PRICE` 중 `sort`(같으면 `id`)가 가장 작은 행의 `delivery_price` | `Product#syncOriginalPrice` · `Product#syncPrices` | `ProductBasePriceService` |
+| `PRODUCT.rating` · `review_count` | 노출 중인 메뉴 평가의 집계 | `Product#updateReviewStats` | `ProductReviewStatsService` |
+
+- **값을 바꾸려면 원천을 바꾼다.** 원천을 바꾼 트랜잭션에서 쓰는 클래스가 캐시를 맞춘다. 컬럼을 직접 바꾸는 도메인 메서드나 포트 메서드를 새로 만들지 않는다.
+- **생성 시점은 예외다.** `Product.of`가 정가를 채우지만 `ProductRegistrationService#createProduct`가 같은 값으로 가격 행을 함께 만들어 일치한다.
+- **가드**: `backend/application-core/src/test/java/com/tastyhouse/application/architecture/DerivedColumnWriterRulesTest.java`의 `WRITERS` 맵(봉인 메서드 → 허용 클래스). `derivedColumnWritersShouldBeSealed`가 다른 클래스의 호출을 막고, `sealedDerivedColumnWritersShouldExist`가 시그니처 변경이나 쓰이지 않는 항목을 잡는다. 새 파생 캐시를 만들면 이 맵과 위 표에 함께 추가한다.
+- **한계**: 가드는 도메인 메서드 호출만 본다. QueryDSL bulk UPDATE나 SQL로 컬럼을 직접 바꾸는 코드는 잡지 못한다.
+
+경위는 [결정 0120](../../AGENTS.md#decision-0120).

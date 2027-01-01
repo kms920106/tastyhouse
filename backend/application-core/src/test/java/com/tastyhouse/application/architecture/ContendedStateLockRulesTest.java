@@ -101,7 +101,8 @@ class ContendedStateLockRulesTest {
         "com.tastyhouse.application.shop.service.ShopContentBoardOwnerCreateService.createContentBoard(com.tastyhouse.application.shop.port.in.ShopContentBoardCreateCommand, org.springframework.web.multipart.MultipartFile)",
         "com.tastyhouse.application.shop.service.ShopNoticeOwnerCreateService.createNotice(com.tastyhouse.application.shop.port.in.ShopNoticeCreateCommand, java.util.List)",
         "com.tastyhouse.application.shop.service.ShopPhoneNumberRegistryService.addPhoneNumber(java.lang.Long, java.lang.String, boolean, com.tastyhouse.domain.shop.model.ShopChangeActor)",
-        "com.tastyhouse.application.bug.service.BugReportRegistrationService.register(com.tastyhouse.domain.member.vo.MemberId, java.lang.String, java.lang.String, java.lang.String, java.lang.String, com.tastyhouse.domain.bug.model.BugReportPlatform, java.lang.String, java.util.List)"
+        "com.tastyhouse.application.bug.service.BugReportRegistrationService.register(com.tastyhouse.domain.member.vo.MemberId, java.lang.String, java.lang.String, java.lang.String, java.lang.String, com.tastyhouse.domain.bug.model.BugReportPlatform, java.lang.String, java.util.List)",
+        "com.tastyhouse.application.product.service.ProductBasePriceService.registerInitialPrice(com.tastyhouse.domain.product.vo.ProductId, java.lang.Integer)"
     );
 
     private static final Set<String> CALLER_LOCKED = Set.of(
@@ -111,7 +112,9 @@ class ContendedStateLockRulesTest {
         "com.tastyhouse.application.payment.service.PaymentBenefitSettlementService.complete(com.tastyhouse.domain.payment.model.PaymentBenefitSettlement, java.time.LocalDateTime)",
         "com.tastyhouse.application.payment.service.PaymentBenefitSettlementService.voidEarn(com.tastyhouse.domain.payment.model.PaymentBenefitSettlement, java.time.LocalDateTime)",
         "com.tastyhouse.application.member.referral.service.ReferralRewardCompletionService.complete(com.tastyhouse.domain.member.referral.vo.ReferralId)",
-        "com.tastyhouse.application.shop.service.ShopNoticeExposureService.unexpose(com.tastyhouse.domain.shop.model.ShopNotice)"
+        "com.tastyhouse.application.shop.service.ShopNoticeExposureService.unexpose(com.tastyhouse.domain.shop.model.ShopNotice)",
+        "com.tastyhouse.application.product.service.ProductBasePriceService.changeBasePrice(com.tastyhouse.domain.product.model.Product, java.lang.Integer, java.lang.Integer, java.math.BigDecimal)",
+        "com.tastyhouse.application.product.service.ProductBasePriceService.syncOriginalPrice(com.tastyhouse.domain.product.model.Product, java.util.List)"
     );
 
     private static final Map<String, UnlockedSaveReason> UNLOCKED_READ_MODIFY_SAVES = Map.ofEntries(

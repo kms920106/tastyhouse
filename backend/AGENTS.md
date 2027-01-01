@@ -2403,7 +2403,7 @@ backend 고유 컨벤션의 상세판은 전부 `backend/CLAUDE.md` 한 파일�
 - 0102가 감수한 "파일명 규칙이 덮지 않는 배달팁 입력 경로" 중 `MemberDeliveryAddress*`는 이번에 덮었고, `ShopDeliveryResolution`과 공휴일 데이터 공급 포트(`application/holiday/port/out/write/PublicHolidayLoadPort.java`와 그 JPA 어댑터)는 여전히 대상이 아닙니다.
 - 기대 상태코드는 product 컨텍스트의 현행(404)을 따릅니다. shop(403)과의 이원화는 [결정 0104](#decision-0104)의 감수 항목이라 바꾸지 않았습니다.
 - 메뉴 소유권 테스트 범위 밖: 메뉴 삭제·노출·품절, 옵션 묶음 수정·연결, 대표 메뉴 등 같은 검증기 패턴의 다른 product 엔드포인트.
-- 가격 행 `priceName`이 null이면 `ProductPriceItemCommand`가 `INVALID_INPUT`(400)으로 거절합니다. Request의 `@Schema`는 "가격 행이 2개 이상이면 필수"라고 적어 1개일 때 생략할 수 있는 것처럼 보이지만 실제로는 항상 필수입니다. 운영 코드를 바꾸지 않는 작업이라 테스트 본문에 가격명을 넣고 불일치는 기록만 했습니다.
+- 가격 행 `priceName`이 null이면 `ProductPriceItemCommand`가 `INVALID_INPUT`(400)으로 거절합니다. Request의 `@Schema`는 "가격 행이 2개 이상이면 필수"라고 적어 1개일 때 생략할 수 있는 것처럼 보이지만 실제로는 항상 필수입니다. 운영 코드를 바꾸지 않는 작업이라 테스트 본문에 가격명을 넣고 불일치는 기록만 했습니다. 이 불일치는 [결정 0121](../docs/domain/product.md#decision-0121) 작업에서 Command의 null 검사를 없애 해소했습니다.
 
 <a id="decision-0114"></a>
 
@@ -2683,3 +2683,45 @@ backend 고유 컨벤션의 상세판은 전부 `backend/CLAUDE.md` 한 파일�
 - 가드는 `find…(…)` 바로 뒤에 `orElseThrow`가 오는 형태만 본다. 변수에 담은 `Optional`, `isEmpty()` 분기, `filter`·`map`을 거친 `orElseThrow`는 놓친다.
 - 404만 던지는 private 헬퍼 중 이름이 `find…`가 아닌 것(`load…`·`get…`)은 `LookupHelperNamingRulesTest`가 막지 못한다. 결정 시점에 11개가 남아 있다(결제 3·회원 5·리뷰 2·예약 1). 번역 코드는 새 가드가 똑같이 검사하므로 남겨 두고, 새로 만들지 않는 것은 문서와 리뷰가 지킨다.
 - 포트에 번역이 되돌아오는 것은 `application-core`의 `LayerRulesTest`가 막는다: 쓰기 포트의 예외·에러코드 의존 금지(`writePortsShouldOnlyDependOnDomainAndPortOut`), `load` 접두어 금지(`loadPortsShouldOnlyQuery`), default 메서드 금지(`writePortsShouldNotHaveDefaultMethods`).
+
+<a id="decision-0120"></a>
+
+### 0120. 파생 캐시 컬럼은 단일 writer로 봉인한다
+
+- 상태: 채택
+- 결정 커밋: 미정
+- 대체한 결정: —
+
+#### 맥락
+
+같은 사실을 DB 두 곳에 저장하면서 쓰는 경로가 여럿인 컬럼이 셋 있었다: 메뉴 정가(`PRODUCT.original_price` ↔ `PRODUCT_PRICE`), 가게 평점(`SHOP.rating` ↔ `REVIEW`), 가게 대표번호(`SHOP.phone_number` ↔ `SHOP_PHONE_NUMBER`). 원천을 거치지 않는 쓰기가 섞이면 오류 없이 값이 갈라진다. 메뉴 정가는 표시 가격과 결제 가격이 달라지는 돈 문제다.
+
+#### 이전 규칙
+
+없음. 복제 컬럼을 누가 쓸 수 있는지 정하지 않았다.
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| 쓰는 곳 | 제한 없음 | 파생 캐시마다 원천 하나·쓰는 클래스 하나 |
+| 강제 | 없음 | `DerivedColumnWriterRulesTest`가 봉인 메서드의 호출 클래스를 검사 |
+| 읽는 쪽 | 복제 컬럼을 읽음 | 같음 |
+
+#### 근거
+
+| 기준 | A. 현행 유지 | **B. 파생 캐시 + 단일 writer (채택)** | C. 복제 컬럼 삭제 + 읽기 join |
+|---|---|---|---|
+| 정합성 | 어긋남이 계속 생긴다 | 봉인을 지키는 한 일치한다 | 어긋날 수 없다 |
+| 구현 비용 | 0 | 중간 — 쓰기 경로만 바꾼다 | 큼 — 읽기 쿼리 10곳 이상·검색 정렬·DDL |
+| 테스트 가능성 | — | ArchUnit 가드 + 통합 테스트 | 쿼리 회귀 테스트가 넓게 필요 |
+| 되돌리기 | — | 쉬움(DDL 없음) | 어려움(컬럼 삭제) |
+
+- A 기각: 돈과 관련된 불일치를 방치한다.
+- C 기각: 같은 정합성을 얻는 비용이 훨씬 크고 되돌리기 어렵다.
+
+#### 결과·감수한 손실
+
+- 메뉴 정가와 메뉴 평점을 먼저 봉인했다. 메뉴 정가에 적용한 내용은 [결정 0121](../docs/domain/product.md#decision-0121)이 소유한다.
+- 가드는 도메인 메서드 호출만 본다. bulk UPDATE·SQL로 컬럼을 직접 바꾸는 코드는 리뷰가 잡아야 한다.
+- 이미 어긋난 데이터는 코드가 고치지 않는다. 사람이 보정 SQL을 적용한다.

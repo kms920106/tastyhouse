@@ -49,7 +49,6 @@ class ProductOwnerUpdateService implements ProductOwnerUpdateUseCase {
         String name = command.name();
         String composition = command.composition();
         String description = command.description();
-        Integer originalPrice = command.originalPrice();
         Integer discountPrice = command.discountPrice();
         Boolean singleServing = command.singleServing();
         Integer spiciness = command.spiciness();
@@ -70,7 +69,6 @@ class ProductOwnerUpdateService implements ProductOwnerUpdateUseCase {
             name,
             composition,
             description,
-            originalPrice,
             discountPrice,
             null,
             Boolean.TRUE.equals(singleServing),

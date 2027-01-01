@@ -31,7 +31,7 @@ public record ProductPriceItemRequest(
 
     @NotNull(message = "표시 순서는 필수입니다.")
     @PositiveOrZero(message = "표시 순서는 0 이상이어야 합니다.")
-    @Schema(description = "표시 순서(0부터). sort=0 행의 배달가가 메뉴 대표가로 동기화됩니다", example = "0", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "표시 순서(0부터). sort가 가장 작은 행(같으면 먼저 만들어진 행)의 배달가가 메뉴 대표가로 동기화됩니다", example = "0", requiredMode = Schema.RequiredMode.REQUIRED)
     Integer sort
 ) {
 
