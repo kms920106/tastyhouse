@@ -26,7 +26,7 @@ class MemberVerifiedPersonalInfoUpdateService implements MemberVerifiedPersonalI
         String phoneNumber = command.phoneNumber();
         memberAuthService.verifyPersonalInfoToken(memberId, verifyToken);
         if (phoneNumber != null) {
-            memberAuthService.verifyPhoneToken(memberId, smsVerifyToken, phoneNumber);
+            memberAuthService.verifyPhoneToken(smsVerifyToken, phoneNumber);
         }
         memberPersonalInfoUpdateUseCase.updatePersonalInfo(command);
     }

@@ -7,7 +7,6 @@ public enum WebErrorCode implements ApplicationErrorCodeSpec {
     AUTH_REFRESH_TOKEN_INVALID(401, "AUTH_REFRESH_TOKEN_INVALID", "유효하지 않은 Refresh Token입니다."),
     AUTH_REFRESH_TOKEN_EXPIRED(401, "AUTH_REFRESH_TOKEN_EXPIRED", "만료되었거나 이미 로그아웃된 Refresh Token입니다."),
     AUTH_VERIFICATION_MISMATCH(401, "AUTH_VERIFICATION_MISMATCH", "인증 정보가 일치하지 않습니다."),
-    AUTH_PHONE_VERIFICATION_MISMATCH(401, "AUTH_PHONE_VERIFICATION_MISMATCH", "휴대폰 인증 정보가 일치하지 않습니다."),
 
     ORDER_PRODUCT_NOT_FOUND(404, "ORDER_PRODUCT_NOT_FOUND", "상품을 찾을 수 없습니다."),
     ORDER_OPTION_GROUP_NOT_FOUND(404, "ORDER_OPTION_GROUP_NOT_FOUND", "옵션 그룹을 찾을 수 없습니다."),

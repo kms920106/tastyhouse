@@ -56,18 +56,13 @@ public class MemberAuthService {
         }
     }
 
-    public void verifyPhoneToken(Long memberId, String smsVerifyToken, String phoneNumber) {
+    public void verifyPhoneToken(String smsVerifyToken, String phoneNumber) {
         if (!StringUtils.hasText(smsVerifyToken)) {
             throw new ApplicationException(WebErrorCode.MEMBER_PHONE_SMS_REQUIRED);
         }
 
         if (jwtTokenProvider.isInvalidSmsVerifyToken(smsVerifyToken)) {
             throw new ApplicationException(WebErrorCode.MEMBER_PHONE_AUTH_EXPIRED);
-        }
-
-        Long phoneVerifiedMemberId = jwtTokenProvider.getMemberIdFromSmsVerifyToken(smsVerifyToken);
-        if (!phoneVerifiedMemberId.equals(memberId)) {
-            throw new ApplicationException(WebErrorCode.AUTH_PHONE_VERIFICATION_MISMATCH);
         }
 
         String verifiedPhoneNumber = jwtTokenProvider.getPhoneNumberFromSmsVerifyToken(smsVerifyToken);

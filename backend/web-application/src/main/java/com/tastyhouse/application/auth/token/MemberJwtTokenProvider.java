@@ -89,16 +89,6 @@ public class MemberJwtTokenProvider extends com.tastyhouse.security.jwt.JwtToken
         return claims.get("phoneNumber", String.class);
     }
 
-    public Long getMemberIdFromSmsVerifyToken(String token) {
-        Claims claims = parseClaims(token);
-
-        if (!TokenType.PHONE_VERIFY.name().equals(claims.get("type", String.class))) {
-            throw new JwtException("유효하지 않은 휴대폰 인증 토큰입니다.");
-        }
-
-        return Long.parseLong(claims.getSubject());
-    }
-
     public String createMailVerifyToken(String email) {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + 10 * 60 * 1000L);

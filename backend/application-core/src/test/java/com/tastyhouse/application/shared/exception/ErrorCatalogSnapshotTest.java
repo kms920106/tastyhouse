@@ -37,7 +37,8 @@ class ErrorCatalogSnapshotTest {
         "SHOP_DELIVERY_AREA_POLYGON_NOT_FOUND",
         "PRODUCT_REPRESENTATIVE_REQUEST_ALREADY_PENDING",
         "FOLLOWER_REMOVE_ACCESS_DENIED",
-        "SOCIAL_EMAIL_REQUIRED"
+        "SOCIAL_EMAIL_REQUIRED",
+        "AUTH_PHONE_VERIFICATION_MISMATCH"
     );
 
     @Test
@@ -58,7 +59,7 @@ class ErrorCatalogSnapshotTest {
             .map(entry -> entry.name() + "|" + entry.code() + "|" + entry.status() + "|" + entry.message())
             .collect(Collectors.toSet());
 
-        assertThat(before).hasSize(439);
+        assertThat(before).hasSize(438);
         assertThat(after).isEqualTo(before);
     }
 }

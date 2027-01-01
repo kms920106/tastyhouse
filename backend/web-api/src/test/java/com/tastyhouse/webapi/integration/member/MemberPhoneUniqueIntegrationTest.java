@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.tastyhouse.application.auth.token.MemberJwtTokenProvider;
 import com.tastyhouse.application.member.port.in.MemberPersonalInfoUpdateCommand;
@@ -31,10 +32,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 class MemberPhoneUniqueIntegrationTest extends IntegrationTestSupport {
 
     private static final String SIGN_UP_PATH = "/api/auth/v1/signup";
+    private static final String PERSONAL_INFO_PATH = "/api/members/v1/me/personal-info";
     private static final String UNIQUE_KEY = "uk_member_phone_number_active";
     private static final String INSERT_MEMBER_SQL =
         "INSERT INTO MEMBER (username, nickname, full_name, gender, phone_number, member_status, created_at, updated_at) "
@@ -155,6 +158,98 @@ class MemberPhoneUniqueIntegrationTest extends IntegrationTestSupport {
             .isEqualTo(WebErrorCode.MEMBER_PHONE_ALREADY_REGISTERED);
         assertThat(phoneNumberOf(memberId)).isEqualTo(before);
         assertThat(activeMemberCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("P4 두 인증 토큰과 함께 안 쓰는 번호로 개인정보 수정 API를 호출하면 200이고 번호가 바뀐다")
+    void updateRequestWithVerifiedUnusedPhoneNumberIsSaved() throws Exception {
+        long memberId = fixtures.insertMember("phone-changer");
+
+        MockHttpServletResponse response = requestPhoneUpdate(
+            memberId, personalInfoToken(memberId), smsToken(OTHER_PHONE_NUMBER), OTHER_PHONE_NUMBER);
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(phoneNumberOf(memberId)).isEqualTo(OTHER_PHONE_NUMBER);
+    }
+
+    @Test
+    @DisplayName("P5 두 인증 토큰이 정상이어도 다른 회원이 쓰는 번호면 409 MEMBER_PHONE_ALREADY_REGISTERED이고 내 번호는 그대로다")
+    void updateRequestWithOtherMembersPhoneNumberIsConflict() throws Exception {
+        insertMember("phone-owner", "ACTIVE");
+        long memberId = fixtures.insertMember("phone-changer");
+
+        assertPhoneUpdateRejected(
+            memberId, personalInfoToken(memberId), smsToken(PHONE_NUMBER), PHONE_NUMBER,
+            409, "MEMBER_PHONE_ALREADY_REGISTERED");
+    }
+
+    @Test
+    @DisplayName("P6 인증한 번호와 바꾸려는 번호가 다르면 400 MEMBER_PHONE_MISMATCH이고 내 번호는 그대로다")
+    void updateRequestWithTokenOfDifferentPhoneNumberIsRejected() throws Exception {
+        long memberId = fixtures.insertMember("phone-changer");
+
+        assertPhoneUpdateRejected(
+            memberId, personalInfoToken(memberId), smsToken(PHONE_NUMBER), OTHER_PHONE_NUMBER,
+            400, "MEMBER_PHONE_MISMATCH");
+    }
+
+    @Test
+    @DisplayName("P7 휴대폰 인증 토큰 없이 번호를 바꾸면 400 MEMBER_PHONE_SMS_REQUIRED이고 내 번호는 그대로다")
+    void updateRequestWithoutSmsTokenIsRejected() throws Exception {
+        long memberId = fixtures.insertMember("phone-changer");
+
+        assertPhoneUpdateRejected(
+            memberId, personalInfoToken(memberId), null, OTHER_PHONE_NUMBER,
+            400, "MEMBER_PHONE_SMS_REQUIRED");
+    }
+
+    @Test
+    @DisplayName("P8 다른 회원의 비밀번호 확인 토큰으로 번호를 바꾸면 401 AUTH_VERIFICATION_MISMATCH이고 내 번호는 그대로다")
+    void updateRequestWithOtherMembersPersonalInfoTokenIsRejected() throws Exception {
+        long memberId = fixtures.insertMember("phone-changer");
+        long otherMemberId = fixtures.insertMember("phone-other");
+
+        assertPhoneUpdateRejected(
+            memberId, personalInfoToken(otherMemberId), smsToken(OTHER_PHONE_NUMBER), OTHER_PHONE_NUMBER,
+            401, "AUTH_VERIFICATION_MISMATCH");
+    }
+
+    private void assertPhoneUpdateRejected(
+        long memberId, String personalInfoToken, String smsToken, String phoneNumber, int status, String errorCode
+    ) throws Exception {
+        String before = phoneNumberOf(memberId);
+
+        MockHttpServletResponse response = requestPhoneUpdate(memberId, personalInfoToken, smsToken, phoneNumber);
+
+        assertThat(response.getContentAsString()).contains("\"errorCode\":\"" + errorCode + "\"");
+        assertThat(response.getStatus()).isEqualTo(status);
+        assertThat(phoneNumberOf(memberId)).isEqualTo(before);
+    }
+
+    private MockHttpServletResponse requestPhoneUpdate(
+        long memberId, String personalInfoToken, String smsToken, String phoneNumber
+    ) throws Exception {
+        String body = """
+            {"fullName":"번호시험","phoneNumber":"%s","birthDate":19900101,"gender":"MALE",
+            "pushNotificationEnabled":false,"marketingInfoEnabled":false,"eventInfoEnabled":false}
+            """.formatted(phoneNumber);
+        MockHttpServletRequestBuilder request = put(PERSONAL_INFO_PATH)
+            .header("Authorization", tokens.bearer(tokens.member(memberId)))
+            .header("X-Verify-Token", personalInfoToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body);
+        if (smsToken != null) {
+            request.header("X-Sms-Verify-Token", smsToken);
+        }
+        return mockMvc.perform(request).andReturn().getResponse();
+    }
+
+    private String personalInfoToken(long memberId) {
+        return memberJwtTokenProvider.createPersonalInfoVerifyToken(memberId);
+    }
+
+    private String smsToken(String phoneNumber) {
+        return memberJwtTokenProvider.createSmsVerifyToken(phoneNumber);
     }
 
     private <T> T callWhileSamePhoneInsertIsUncommitted(Callable<T> call, boolean commit) throws Exception {
