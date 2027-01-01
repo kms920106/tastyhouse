@@ -6,5 +6,7 @@ public interface MemberDeliveryAddressSavePort {
 
     MemberDeliveryAddress save(MemberDeliveryAddress memberDeliveryAddress);
 
+    void saveImmediately(MemberDeliveryAddress memberDeliveryAddress);
+
     void deleteById(Long addressId);
 }

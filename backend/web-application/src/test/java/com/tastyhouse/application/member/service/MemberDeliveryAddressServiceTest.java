@@ -131,6 +131,7 @@ class MemberDeliveryAddressServiceTest {
             FakeMemberDeliveryAddressPersistence addressPersistence = new FakeMemberDeliveryAddressPersistence();
             addressPersistence.save(newAddress(MEMBER_ID, true));
             addressPersistence.save(newAddress(MEMBER_ID, true));
+            addressPersistence.calls.clear();
             MemberDeliveryAddressService service = new MemberDeliveryAddressService(
                 lockingMemberLoadPort(),
                 addressPersistence,
@@ -139,6 +140,7 @@ class MemberDeliveryAddressServiceTest {
 
             Long createdId = create(service, true);
 
+            assertThat(addressPersistence.calls).containsSubsequence("saveImmediately", "saveImmediately", "save");
             assertThat(defaultAddressCount(addressPersistence)).isEqualTo(1);
             assertThat(addressPersistence.findById(createdId).orElseThrow().isDefaultAddress()).isTrue();
         }
@@ -327,6 +329,7 @@ class MemberDeliveryAddressServiceTest {
             addressPersistence.save(newAddress(MEMBER_ID, true));
             addressPersistence.save(newAddress(MEMBER_ID, true));
             MemberDeliveryAddress target = addressPersistence.save(newAddress(MEMBER_ID, false));
+            addressPersistence.calls.clear();
             MemberDeliveryAddressService service = new MemberDeliveryAddressService(
                 lockingMemberLoadPort(),
                 addressPersistence,
@@ -335,6 +338,7 @@ class MemberDeliveryAddressServiceTest {
 
             service.changeDefault(MEMBER_ID, target.getId());
 
+            assertThat(addressPersistence.calls).containsSubsequence("saveImmediately", "saveImmediately", "save");
             assertThat(defaultAddressCount(addressPersistence)).isEqualTo(1);
             assertThat(addressPersistence.findById(target.getId()).orElseThrow().isDefaultAddress()).isTrue();
         }
@@ -560,6 +564,12 @@ class MemberDeliveryAddressServiceTest {
             );
             store.put(id, persisted);
             return persisted;
+        }
+
+        @Override
+        public void saveImmediately(MemberDeliveryAddress memberDeliveryAddress) {
+            calls.add("saveImmediately");
+            store.put(memberDeliveryAddress.getId(), memberDeliveryAddress);
         }
 
         @Override

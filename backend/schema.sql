@@ -1759,7 +1759,11 @@ CREATE TABLE MEMBER_DELIVERY_ADDRESS
     is_default     TINYINT(1)    NOT NULL DEFAULT 0,             -- 기본 배송지 여부
     created_at     DATETIME      NOT NULL,                       -- 생성 일시
     updated_at     DATETIME      NOT NULL,                       -- 수정 일시
-    INDEX idx_member_delivery_address_member_id (member_id)      -- 인덱스: 회원별 조회
+    default_flag   TINYINT GENERATED ALWAYS AS (
+        CASE WHEN is_default = 1 THEN 1 ELSE NULL END
+    ) VIRTUAL,                                                   -- 기본이면 1, 아니면 NULL (엔티티 미매핑)
+    INDEX idx_member_delivery_address_member_id (member_id),     -- 인덱스: 회원별 조회
+    UNIQUE KEY uk_member_delivery_address_default (member_id, default_flag) -- 유니크: 회원당 기본 배송지 1건
 );
 
 CREATE TABLE SHOP_DELIVERY_TIP_SETTING

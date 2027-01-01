@@ -69,6 +69,12 @@ class MemberDeliveryAddressPersistenceAdapter implements MemberDeliveryAddressLo
     }
 
     @Override
+    public void saveImmediately(MemberDeliveryAddress memberDeliveryAddress) {
+        save(memberDeliveryAddress);
+        memberDeliveryAddressJpaRepository.flush();
+    }
+
+    @Override
     public void deleteById(Long addressId) {
         memberDeliveryAddressJpaRepository.deleteById(addressId);
     }

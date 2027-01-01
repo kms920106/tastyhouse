@@ -138,7 +138,7 @@ public class MemberDeliveryAddressService {
     private void unmarkExistingDefault(MemberId memberId) {
         for (MemberDeliveryAddress existing : memberDeliveryAddressLoadPort.findAllDefaultsByMemberId(memberId)) {
             existing.unmarkDefault();
-            memberDeliveryAddressSavePort.save(existing);
+            memberDeliveryAddressSavePort.saveImmediately(existing);
         }
     }
 

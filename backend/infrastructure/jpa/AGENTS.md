@@ -1143,6 +1143,16 @@ VO 매핑을 하면 QueryDSL이 `NumberPath<Long>` 대신 VO path를 생성해 *
 
 **옛 대표의 해제와 번호 삭제는 `saveImmediately`·`deleteByIdImmediately`로 즉시 flush한 뒤 새 대표를 저장한다.** Hibernate는 한 번의 flush에서 UPDATE를 DELETE보다 먼저 보내고 UPDATE끼리의 순서도 `save` 호출 순서와 다를 수 있는데, MySQL은 UNIQUE를 문장마다 검사한다. 위반은 코드 결함이므로 `UniqueConstraintConflictException`으로 번역하지 않는다. 가드: ceo-api `ShopPhoneNumberPrimaryUniqueIntegrationTest` U1~U3(제약), `ShopPhoneNumberLastDeleteIntegrationTest` L2와 `ShopPhoneNumberPrimaryRaceIntegrationTest` T1·T2(저장 순서). 경위는 [결정 0126](../../../docs/domain/shop.md#decision-0126).
 
+#### `MEMBER_DELIVERY_ADDRESS.default_flag` 생성 컬럼은 매핑하지 않고, 해제를 새 기본보다 먼저 반영한다
+
+**대상**: `backend/schema.sql` → `CREATE TABLE MEMBER_DELIVERY_ADDRESS`의 `default_flag`·`uk_member_delivery_address_default` · `.../member/persistence/MemberDeliveryAddressPersistenceAdapter.java` → `saveImmediately` · `.../member/persistence/MemberDeliveryAddressJpaEntity.java`
+
+기본이면 1, 아니면 NULL인 컬럼에 UNIQUE를 걸어 회원당 기본 배송지를 최대 1건으로 막는다. `is_default`를 그대로 UNIQUE에 넣으면 기본이 아닌 주소(0)도 회원당 하나로 제한되므로 넣지 않는다.
+
+**`default_flag`를 `MemberDeliveryAddressJpaEntity`에 매핑하지 않는다.** 이유는 위 `blocking_flag`와 같다.
+
+**옛 기본의 해제는 `saveImmediately`로 즉시 flush한 뒤 새 기본을 저장한다.** 새 주소의 INSERT는 IDENTITY 키라 `save` 즉시 나가고, `MemberDeliveryAddressService#changeDefault`는 대상 주소를 먼저 읽으므로 한 번의 flush에 맡기면 대상의 UPDATE가 해제보다 먼저 나간다. MySQL은 UNIQUE를 문장마다 검사해 둘 다 위반이 된다. 위반은 코드 결함이므로 `UniqueConstraintConflictException`으로 번역하지 않는다. 가드: web-api `MemberDeliveryAddressDefaultUniqueIntegrationTest` U1~U3(제약)·U4(등록의 저장 순서)·U5(같은 주소 재지정), `MemberDeliveryAddressDefaultRaceIntegrationTest` D1·D2와 `MemberDeliveryAddressAuthzIntegrationTest` W6(변경의 저장 순서). 경위는 [결정 0127](../../../docs/domain/member.md#decision-0127).
+
 #### `JpaModuleConfig`의 위치를 옮기지 않는다
 
 **대상**: `.../JpaModuleConfig.java` → `@EnableJpaRepositories`·`@EntityScan`의 `basePackageClasses`
