@@ -314,5 +314,10 @@ class MailVerificationServiceTest {
         public Member save(Member member) {
             throw new UnsupportedOperationException();
         }
+
+        @Override
+        public Member saveImmediately(Member member) {
+            throw new UnsupportedOperationException();
+        }
     }
 }

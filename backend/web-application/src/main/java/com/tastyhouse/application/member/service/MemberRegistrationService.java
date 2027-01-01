@@ -14,6 +14,7 @@ import com.tastyhouse.application.member.referral.service.ReferralRegistrationSe
 import com.tastyhouse.application.shared.event.DomainEventPublisher;
 import com.tastyhouse.application.shared.exception.ApplicationException;
 import com.tastyhouse.application.shared.exception.WebErrorCode;
+import com.tastyhouse.application.shared.port.out.UniqueConstraintConflictException;
 
 @Service
 public class MemberRegistrationService {
@@ -54,11 +55,9 @@ public class MemberRegistrationService {
         if (memberLoadPort.existsByNickname(nickname)) {
             throw new ApplicationException(WebErrorCode.MEMBER_NICKNAME_DUPLICATED);
         }
-        if (memberLoadPort.existsByPhoneNumberAndStatusNot(phoneNumber, MemberStatus.DELETED)) {
-            throw new ApplicationException(WebErrorCode.MEMBER_PHONE_ALREADY_REGISTERED);
-        }
+        validatePhoneNumberAvailable(phoneNumber);
 
-        Member member = memberSavePort.save(Member.of(
+        Member member = saveNewMember(Member.of(
             username, encodedPassword, nickname, fullName, gender, birthDate, phoneNumber,
             pushNotificationEnabled, marketingInfoEnabled, eventInfoEnabled
         ));
@@ -81,7 +80,9 @@ public class MemberRegistrationService {
         boolean eventInfoEnabled,
         String referrerNickname
     ) {
-        Member member = memberSavePort.save(Member.ofSocial(
+        validatePhoneNumberAvailable(phoneNumber);
+
+        Member member = saveNewMember(Member.ofSocial(
             username, nickname, fullName, gender, birthDate, phoneNumber,
             pushNotificationEnabled, marketingInfoEnabled, eventInfoEnabled
         ));
@@ -90,6 +91,20 @@ public class MemberRegistrationService {
         publishRegistered(member);
 
         return member;
+    }
+
+    private void validatePhoneNumberAvailable(String phoneNumber) {
+        if (phoneNumber != null && memberLoadPort.existsByPhoneNumberAndStatusNot(phoneNumber, MemberStatus.DELETED)) {
+            throw new ApplicationException(WebErrorCode.MEMBER_PHONE_ALREADY_REGISTERED);
+        }
+    }
+
+    private Member saveNewMember(Member member) {
+        try {
+            return memberSavePort.saveImmediately(member);
+        } catch (UniqueConstraintConflictException e) {
+            throw new ApplicationException(WebErrorCode.MEMBER_PHONE_ALREADY_REGISTERED, e);
+        }
     }
 
     private void registerReferralIfPresent(Member member, String nickname, String referrerNickname) {

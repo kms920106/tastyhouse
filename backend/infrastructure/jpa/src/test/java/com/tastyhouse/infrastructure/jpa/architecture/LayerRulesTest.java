@@ -189,6 +189,7 @@ class LayerRulesTest {
         "com.tastyhouse.infrastructure.jpa.menureview.query.MenuReviewStatisticsQueryAdapter",
         "com.tastyhouse.infrastructure.jpa.review.query.MemberReviewCountQueryAdapter",
         "com.tastyhouse.infrastructure.jpa.search.query.SearchQueryAdapter",
+        "com.tastyhouse.infrastructure.jpa.shared.persistence.UniqueConstraintViolations",
         "com.tastyhouse.infrastructure.jpa.shop.persistence.ShopJpaEntity"
     );
 

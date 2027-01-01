@@ -10,4 +10,6 @@ public interface MemberSavePort {
     long bulkUpdateGrade(List<Long> memberIds, MemberGrade grade);
 
     Member save(Member member);
+
+    Member saveImmediately(Member member);
 }

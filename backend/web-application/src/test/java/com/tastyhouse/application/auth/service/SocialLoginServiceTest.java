@@ -34,6 +34,7 @@ import com.tastyhouse.application.member.port.out.write.MemberLoadPort;
 import com.tastyhouse.application.member.port.out.write.MemberSocialAccountLoadPort;
 import com.tastyhouse.application.member.port.out.write.MemberSocialAccountSavePort;
 import com.tastyhouse.application.member.service.MemberRegistrationService;
+import com.tastyhouse.application.shared.exception.ApplicationException;
 import com.tastyhouse.application.shared.exception.WebErrorCode;
 import com.tastyhouse.security.token.SocialTempTokenProvider;
 import com.tastyhouse.security.token.SocialTempTokenRepository;
@@ -264,6 +265,22 @@ class SocialLoginServiceTest {
             .hasFieldOrPropertyWithValue("errorCode", WebErrorCode.SOCIAL_ACCOUNT_ALREADY_REGISTERED);
         verify(memberRegistrationService, never()).signUpSocial(any(), any(), any(), any(), any(), any(),
             anyBoolean(), anyBoolean(), anyBoolean(), any());
+    }
+
+    @Test
+    @DisplayName("signUp: 이미 쓰는 휴대폰 번호로 거절되면 소셜 계정을 연결하지 않고 임시토큰을 남겨 다시 시도할 수 있게 한다")
+    void signUp_phoneAlreadyRegistered_keepsTempToken() {
+        tempTokens.save(SocialTempTokenProvider.KAKAO, "temp", "credential");
+        when(memberRegistrationService.signUpSocial(anyString(), anyString(), anyString(), any(), any(), anyString(),
+            anyBoolean(), anyBoolean(), anyBoolean(), any()))
+            .thenThrow(new ApplicationException(WebErrorCode.MEMBER_PHONE_ALREADY_REGISTERED));
+
+        assertThatThrownBy(() -> service.signUp(SocialProvider.KAKAO, "temp", "user@tastyhouse.com", "nick", "홍길동",
+            null, 19900101, "01012345678", true, false, false, null))
+            .isInstanceOf(BusinessException.class)
+            .hasFieldOrPropertyWithValue("errorCode", WebErrorCode.MEMBER_PHONE_ALREADY_REGISTERED);
+        verify(memberSocialAccountSavePort, never()).save(any());
+        assertThat(tempTokens.findCredential(SocialTempTokenProvider.KAKAO, "temp")).isEqualTo("credential");
     }
 
     @Test

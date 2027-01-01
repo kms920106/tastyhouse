@@ -5,6 +5,7 @@ import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -41,6 +42,7 @@ public final class IntegrationFixtures {
         "STATION",
         "MEMBER"
     );
+    private static final AtomicInteger PHONE_NUMBER_SEQUENCE = new AtomicInteger();
 
     private final JdbcTemplate jdbc;
 
@@ -92,7 +94,7 @@ public final class IntegrationFixtures {
         return insert(
             "INSERT INTO MEMBER (username, nickname, full_name, gender, phone_number, created_at, updated_at) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            username, username, username, "MALE", "01012345678", now, now
+            username, username, username, "MALE", nextPhoneNumber(), now, now
         );
     }
 
@@ -314,6 +316,10 @@ public final class IntegrationFixtures {
                 + "earned_point, settled_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             paymentId, "ON_SITE_EARN", "COMPLETED", memberId, 0, earnedPoint, now, now, now
         );
+    }
+
+    private static String nextPhoneNumber() {
+        return String.format("010%08d", PHONE_NUMBER_SEQUENCE.incrementAndGet());
     }
 
     private long insert(String sql, Object... args) {

@@ -165,7 +165,11 @@ CREATE TABLE MEMBER
     event_info_enabled        TINYINT(1)   NOT NULL DEFAULT 0,  -- 이벤트 정보 수신 여부 (1: 허용)
     member_status             VARCHAR(20)  NOT NULL DEFAULT 'ACTIVE', -- 회원 상태 (ACTIVE, DELETED 등)
     created_at                DATETIME     NOT NULL,             -- 생성 일시
-    updated_at                DATETIME     NOT NULL              -- 수정 일시
+    updated_at                DATETIME     NOT NULL,             -- 수정 일시
+    active_flag               TINYINT GENERATED ALWAYS AS (
+        CASE WHEN member_status <> 'DELETED' THEN 1 ELSE NULL END
+    ) VIRTUAL,                                                   -- 탈퇴하지 않았으면 1, 탈퇴면 NULL (엔티티 미매핑)
+    UNIQUE KEY uk_member_phone_number_active (phone_number, active_flag) -- 유니크: 탈퇴하지 않은 회원끼리 휴대폰 번호 중복 방지
 );
 
 CREATE TABLE ADMIN

@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import jakarta.persistence.LockModeType;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 
 import com.tastyhouse.domain.member.model.Member;
@@ -13,11 +14,15 @@ import com.tastyhouse.domain.member.model.MemberStatus;
 import com.tastyhouse.domain.member.vo.MemberId;
 import com.tastyhouse.application.member.port.out.write.MemberLoadPort;
 import com.tastyhouse.application.member.port.out.write.MemberSavePort;
+import com.tastyhouse.application.shared.port.out.UniqueConstraintConflictException;
+import com.tastyhouse.infrastructure.jpa.shared.persistence.UniqueConstraintViolations;
 
 import static com.tastyhouse.infrastructure.jpa.member.persistence.QMemberJpaEntity.memberJpaEntity;
 
 @Repository
 class MemberPersistenceAdapter implements MemberLoadPort, MemberSavePort {
+
+    private static final String PHONE_NUMBER_UNIQUE_CONSTRAINT = "uk_member_phone_number_active";
 
     private final JPAQueryFactory queryFactory;
     private final MemberJpaRepository memberJpaRepository;
@@ -130,5 +135,19 @@ class MemberPersistenceAdapter implements MemberLoadPort, MemberSavePort {
             .orElseThrow(() -> new IllegalStateException("존재하지 않는 회원입니다: " + member.getId()));
         MemberMapper.applyChanges(entity, member);
         return MemberMapper.toDomain(entity);
+    }
+
+    @Override
+    public Member saveImmediately(Member member) {
+        try {
+            Member saved = save(member);
+            memberJpaRepository.flush();
+            return saved;
+        } catch (DataIntegrityViolationException e) {
+            if (UniqueConstraintViolations.isViolationOf(e, PHONE_NUMBER_UNIQUE_CONSTRAINT)) {
+                throw new UniqueConstraintConflictException("회원 휴대폰 번호 유니크 제약 충돌", e);
+            }
+            throw e;
+        }
     }
 }

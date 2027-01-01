@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -26,6 +27,7 @@ public final class CrossAppFixtures {
     );
     private static final Duration POLL_INTERVAL = Duration.ofMillis(100);
     private static final Duration QUIET_PERIOD = Duration.ofSeconds(1);
+    private static final AtomicInteger PHONE_NUMBER_SEQUENCE = new AtomicInteger();
 
     private final JdbcTemplate jdbc;
 
@@ -44,7 +46,7 @@ public final class CrossAppFixtures {
         return insert(
             "INSERT INTO MEMBER (username, password, nickname, full_name, gender, phone_number, created_at, updated_at) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            username, encodedPassword, username, username, "MALE", "01012345678", now, now
+            username, encodedPassword, username, username, "MALE", nextPhoneNumber(), now, now
         );
     }
 
@@ -186,6 +188,10 @@ public final class CrossAppFixtures {
         throw new AssertionError(
             "결제 " + paymentId + "의 CANCELLATION 정산 행이 " + timeout.toSeconds() + "초 안에 COMPLETED가 되지 않았다. 현재: "
                 + settlements(paymentId));
+    }
+
+    private static String nextPhoneNumber() {
+        return String.format("010%08d", PHONE_NUMBER_SEQUENCE.incrementAndGet());
     }
 
     private long insert(String sql, Object... args) {
