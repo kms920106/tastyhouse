@@ -57,8 +57,8 @@ plan 계열 명령과 `/task-*` 명령으로 시작한 세션은 응답 **맨 �
 | 세션 | 결과 | 다음 명령 |
 |---|---|---|
 | plan 계열(`/task-plan` 포함) | `docs/tasks` 문서 작성 완료 | `/task-autopilot` (덩어리면 `/task-autopilot {slug}`) |
-| `/task-autopilot` (스펙) | 구현·빌드·통합 테스트 성공(대상 없음 포함), **리뷰 대상 경로 변경 있음** | `/task-review-loop` (덩어리면 기준 스펙 경로를 붙임). `*.sql`이 있으면 블록 위에 "DB 적용 후 실행" |
-| `/task-autopilot` (스펙) | 구현·빌드·통합 테스트 성공(대상 없음 포함), 리뷰 대상 경로 변경 없음 | `/task-verify` (덩어리면 `/task-verify {slug}`). `*.sql`이 있으면 블록 위에 "DB 적용 후 실행" |
+| `/task-autopilot` (스펙) | 구현·빌드·통합 테스트 성공(대상 없음 포함), **리뷰 대상 경로 변경 있음** | `/task-review-loop` (덩어리면 기준 스펙 경로를 붙임). `*.sql`을 적용하지 못했으면 블록 위에 "DB 적용 후 실행" |
+| `/task-autopilot` (스펙) | 구현·빌드·통합 테스트 성공(대상 없음 포함), 리뷰 대상 경로 변경 없음 | `/task-verify` (덩어리면 `/task-verify {slug}`). `*.sql`을 적용하지 못했으면 블록 위에 "DB 적용 후 실행" |
 | `/task-autopilot` (스펙) | 구현·빌드·통합 테스트 성공(대상 없음 포함), 리뷰 대상 경로 변경 없음, **검증 문서 둘 다 없음** | `다음 명령 없음: 검증 문서 없음(의도된 생략), 커밋 가능` |
 | `/task-autopilot` (스펙) | backend 빌드 실패로 중단 | `다음 명령 없음: 빌드 실패` |
 | `/task-autopilot` (이슈 파일) | 수정·빌드·통합 테스트 성공(대상 없음 포함) | `/task-verify` |
@@ -84,7 +84,7 @@ plan 계열 명령과 `/task-*` 명령으로 시작한 세션은 응답 **맨 �
 | `/task-review-loop` | 테스트 도중 대상 파일 변경(종료 3) | `다음 명령 없음: 통합 테스트 도중 대상 파일 변경, run 재실행 필요` |
 | `/task-review-item` | 큰 항목이라 `플랜 진행`으로 바꿈 | `/task-plan {slug}: {리뷰 문서}의 {ID} 항목` |
 | `/task-review-item` | `검증 대기`, 리뷰 남음 | `/task-review-loop docs/tasks/{slug}/{backend 또는 frontend}.md` |
-| `/task-review-item` | `검증 대기`, 검증만 남음 | `/task-verify {slug}`. `*.sql`이 있으면 블록 위에 "DB 적용 후 실행" |
+| `/task-review-item` | `검증 대기`, 검증만 남음 | `/task-verify {slug}`. `*.sql`을 적용하지 못했으면 블록 위에 "DB 적용 후 실행" |
 | `/task-review-item` | `완료`·`안 함`·`보류`, 또는 일부만 고쳐 `대기`로 되돌림 | `/task-review-item` (수정이 있으면 커밋한 뒤 실행). 대기 항목이 없으면 `다음 명령 없음: 남은 대기 항목 없음` |
 | `/task-review-item` | 재실행: 스펙은 있고 구현 전 | `/task-autopilot {slug}` |
 | `/task-review-item` | 재실행: 조치가 끝나지 않은 이슈 파일이 있음 | `/task-autopilot docs/tasks/{slug}/…-issue-v{N}.md` |
@@ -157,7 +157,7 @@ plan 계열 명령과 `/task-*` 명령으로 시작한 세션은 응답 **맨 �
 | `frontend.md` | 대상 앱·라우트·컴포넌트·폼 스키마·API 대응 |
 | `playwright.md` | e2e 검증 시나리오 (검증 대상 화면 / 정상 플로우 / 예외 케이스) |
 | `api-verify.md` | backend API 실호출 검증 시나리오 (사전 조건 / 요청 → 기대 응답 / 에러 케이스). backend API 변경이 있을 때만 |
-| `*.sql` | DB 스키마 변경이 있을 때 (직접 실행하지 않고 사람에게 적용 요청) |
+| `*.sql` | DB 스키마 변경이 있을 때 (플랜 세션은 작성만 하고, 구현·검증 세션이 로컬 DB에 적용) |
 
 해당 영역 변경이 없으면 그 문서는 만들지 않고, 무엇을 왜 생략했는지 보고에 나옵니다.
 
@@ -212,14 +212,14 @@ docs/tasks/
 
 덩어리 폴더 작업이면 `/task-autopilot {덩어리-slug}/backend`, 경로를 직접 줘도 됩니다(`/task-autopilot docs/tasks/backend.md`). 이 명령은 `.claude/commands/task-autopilot.md`에 있으며, 인자를 `docs/tasks/…` 경로로 바꿔 `/oh-my-claudecode:autopilot`에 넘기고 커밋 금지·브라우저 검증 제외 같은 공통 규칙을 함께 전달합니다. 규칙 본문은 `CLAUDE.md`가 소유합니다.
 
-**스키마 변경이 있으면 이 단계 전에 SQL을 먼저 적용합니다.** 이 저장소에는 마이그레이션 도구가 없고 `ddl-auto: validate`라, 미적용 상태면 backend가 부팅 자체를 거부합니다.
+**스키마 변경이 있으면 구현 세션이 빌드 뒤 로컬 DB에 SQL을 적용합니다.** 이 저장소에는 마이그레이션 도구가 없고 `ddl-auto: validate`라, 미적용 상태면 backend가 부팅 자체를 거부합니다.
 
 ```
 Schema-validation: missing table [CEO_LOGIN_HISTORY]
 → APPLICATION FAILED TO START
 ```
 
-DDL은 AI가 실행하지 않고 `docs/tasks/*.sql`로 작성만 하므로, **사람이 직접 DB에 적용**합니다. 접속 정보는 `backend/.env`에 있습니다.
+적용에는 `backend/.env`의 `DB_ADMIN_USERNAME`·`DB_ADMIN_PASSWORD`를 씁니다. 이 키가 없는 환경이면 각자 로컬 계정으로 채웁니다. 기존 데이터를 잃는 작업은 AI가 실행 전에 확인을 받습니다. 규칙은 루트 `CLAUDE.md`의 "로컬 DB 스키마 반영" 절에 있습니다.
 
 ---
 
@@ -251,7 +251,7 @@ DDL은 AI가 실행하지 않고 `docs/tasks/*.sql`로 작성만 하므로, **�
 ### 실행 전 확인
 
 - **UI 검증은 MCP Playwright가 연결된 대화형 세션에서 실행합니다.** headless(`claude -p`) 세션에는 프로젝트 스코프 MCP 서버의 신뢰 승인이 적용되지 않아 `mcp__playwright__*` 도구가 없고, 그 상태로는 검증이 "도구가 없어 못 함"으로 조용히 끝납니다. 도구가 안 보이면 `claude mcp list`로 `playwright` 상태를 확인하고, `⏸ Pending approval`이면 최초 신뢰 승인 후 세션을 재시작합니다.
-- **DB 스키마 적용은 사람 몫입니다**(2단계 참조). 개발 서버·backend 기동은 AI가 합니다.
+- **로컬 DB 스키마 적용(2단계 참조)과 개발 서버·backend 기동은 AI가 합니다.**
 - **API 검증은 쓰기 요청을 보냅니다.** `backend/.env`의 `DB_URL`이 **로컬 DB**여야 하며, 아니면 AI가 쓰기 시나리오를 실행하지 않고 멈춥니다.
 
 ### 4-1. 기본 — 검증 + 이슈 문서
@@ -1101,3 +1101,39 @@ backend와 frontend 구현을 각각 새 탭에서 `/task-autopilot backend`, `/
 - **고치지 않은 취약점의 설명이 공개되고, 나중에 지워도 이력에 남습니다.** 서비스 오픈 전에 악용될 수 있는 항목을 모두 고치거나 저장소를 비공개로 바꿔야 합니다. 오픈 뒤의 보안 리뷰를 계속 공개할지는 그때 다시 정합니다.
 - `/task-verify`가 통과 기록을 남기지 않으므로 `완료` 여부는 사용자의 확인에 의존합니다.
 - 두 탭이 동시에 ID 없이 실행하면 같은 항목을 고를 수 있습니다.
+
+---
+
+<a id="decision-0135"></a>
+
+### 0135. 로컬 DB의 스키마 변경은 AI가 `.env`의 전용 계정으로 직접 적용한다
+
+- 상태: 채택
+- 결정 커밋: 미정
+- 대체한 결정: —
+
+#### 맥락
+
+앱 계정에는 `ALTER` 권한이 없고 규칙도 AI의 DDL 실행을 막아, 스키마를 바꾸는 작업마다 사용자에게 SQL 실행을 부탁하며 멈췄습니다.
+
+#### 이전 규칙
+
+AI는 `docs/tasks/*.sql`을 작성만 하고 사람이 DB에 적용했습니다.
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| 로컬 DB 적용 | 사람 | 구현·검증 세션의 AI |
+| 계정 | 정하지 않음 | `backend/.env`의 `DB_ADMIN_USERNAME`·`DB_ADMIN_PASSWORD` |
+| 데이터를 잃는 작업 | 사람 | AI가 실행 전에 확인을 받음 |
+| 로컬이 아닌 DB | 사람 | 사람(변경 없음) |
+
+#### 근거
+
+- E2E 테스트 계정처럼 값의 위치와 사용 규칙을 함께 적으면 세션마다 다시 묻지 않습니다.
+- 앱 계정에 `ALTER`를 주지 않고 계정을 나눠, 앱은 계속 최소 권한으로 동작합니다.
+
+#### 결과·감수한 손실
+
+- AI가 로컬 DB의 관리자 권한을 씁니다. 로컬 호스트 확인과 데이터 손실 작업의 사전 확인은 규칙일 뿐 기술적으로 강제되지 않습니다.

@@ -20,7 +20,7 @@ description: docs/tasks 의 api-verify.md(curl) → playwright.md(MCP Playwright
 
 ## 1. 공통 준비 (한 번만)
 1. 두 문서의 "사전 조건"을 읽어 필요한 backend 모듈(`web-api` 8080 / `admin-api` 8090 / `ceo-api` 8100)·개발 서버(web 3000 / admin 3010 / ceo 3020)·계정·시드 데이터를 **합쳐서** 파악해. 계정은 해당 앱 `frontend/{web,admin,ceo}/.env.local`의 `E2E_USERNAME`·`E2E_PASSWORD`를 쓰고, 로그인은 아래 "로그인 규칙"을 따라 **이 세션이 직접** 해.
-2. 스키마 변경(`*.sql`)은 **직접 실행하지 마**. 미적용이면 사람이 적용해야 한다고 보고하고 멈춰.
+2. 스키마 변경(`*.sql`)이 미적용이면 루트 `CLAUDE.md`의 "로컬 DB 스키마 반영" 절에 따라 로컬 DB에 **직접 적용해**. 사용자에게 실행을 부탁하거나 비밀번호를 묻지 마. 적용에 실패했을 때만 원인을 보고하고 멈춰.
 3. **쓰기 요청(POST·PUT·PATCH·DELETE) 또는 UI의 저장·삭제 조작 전에 `backend/.env`의 `DB_URL`이 로컬 DB인지 확인해.** 로컬이 아니면 쓰기 시나리오를 실행하지 말고 보고한 뒤 멈춰. 비밀번호·토큰 값은 출력하거나 파일에 적지 마.
 4. **backend는 필요한 모듈마다 한 번만 `내리기 → 빌드 → 띄우기`** 해.
    ```bash

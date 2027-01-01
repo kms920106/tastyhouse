@@ -324,7 +324,7 @@ docs/tasks/README.md          ← 덩어리 목록·진행 순서·의존 관계
 
 - **수정만 headless로 토스하고, 빌드·기동·curl은 대화형 세션이 합니다.** headless 세션은 `gradlew`가 승인 거부되므로 수정 세션에는 코드 수정만 맡깁니다.
 - **쓰기 요청 전에 `backend/.env`의 `DB_URL`이 로컬 DB인지 확인합니다.** 로컬이 아니면 쓰기 시나리오를 실행하지 않고 보고합니다. 비밀번호·토큰 값은 출력·기록하지 않습니다.
-- 스키마 변경(`*.sql`)이 미적용이면 직접 실행하지 않고 사람의 적용을 요청한 뒤 멈춥니다.
+- 스키마 변경(`*.sql`)이 미적용이면 [로컬 DB 스키마 반영](#로컬-db-스키마-반영-마이그레이션-도구-없음) 절에 따라 직접 적용한 뒤 진행합니다.
 - 기본 동작에서는 이슈 파일(`api-issue-v{N}.md`) 작성까지만 하고 수정 명령(`/task-autopilot docs/tasks/api-issue-v{N}.md`)을 보고합니다. 수정 뒤 재검증은 `/task-verify`를 다시 실행하며 라운드 번호는 기존 최대 번호 + 1입니다.
 - **`/task-verify`는 API 단계를 먼저, UI 단계를 나중에 수행하며 backend jar는 한 번만 빌드·기동합니다.** API 단계에 이슈가 있으면 UI 단계는 보류합니다(인자 `UI도`로 강제 실행). 원인이 API인 이슈가 Playwright 이슈로 섞이는 것을 막기 위해서입니다. 이슈 파일은 `api-issue-v{N}.md`·`playwright-issue-v{N}.md`로 계속 분리합니다.
 
@@ -444,7 +444,7 @@ ls -la backend/ceo-api/build/libs/                 # jar가 만들어진 시각
 
 ### 로컬 DB 스키마 반영 (마이그레이션 도구 없음)
 
-**이 저장소에는 Flyway·Liquibase 같은 마이그레이션 도구가 없고 `backend/schema.sql` 한 벌만 있습니다.** 따라서 스키마를 바꾸는 기능을 구현해도 `schema.sql`만 갱신될 뿐 **로컬 DB에는 아무것도 반영되지 않습니다.** 접속 정보는 `backend/.env`(`DB_URL`·`DB_USERNAME`·`DB_PASSWORD`)에 있습니다.
+**이 저장소에는 Flyway·Liquibase 같은 마이그레이션 도구가 없고 `backend/schema.sql` 한 벌만 있습니다.** 따라서 스키마를 바꾸는 기능을 구현해도 `schema.sql`만 갱신될 뿐 **로컬 DB에는 아무것도 반영되지 않습니다.** 접속 정보는 `backend/.env`에 있습니다. 앱 계정(`DB_USERNAME`·`DB_PASSWORD`)에는 `ALTER` 권한이 없으므로 스키마 변경에는 `DB_ADMIN_USERNAME`·`DB_ADMIN_PASSWORD`를 씁니다.
 
 `application-jpa.yml`(`infrastructure:jpa` 소유 — `infrastructure:persistence`의 `application-persistence.yml`이 import한다)이 `ddl-auto: validate`라서, 엔티티와 실제 테이블이 어긋나면 부팅이 다음과 같이 **정상적으로 거부됩니다**.
 
@@ -455,5 +455,16 @@ Schema-validation: missing column [boundary] in table [ADMIN_DONG]
 
 - **스키마 변경이 포함된 기능을 구현했거나, 남의 브랜치를 받아 backend 부팅이 실패하면 이 드리프트를 먼저 의심합니다.**
 - **에러에 찍힌 컬럼 하나만 고치지 말고 전수 대조합니다.** 하나를 추가하면 다음 컬럼에서 또 실패하므로, `schema.sql`의 `CREATE TABLE` 블록을 `information_schema.columns`와 통째로 비교해 누락 테이블·컬럼을 한 번에 뽑는 편이 빠릅니다.
-- **DDL은 직접 실행하지 말고 `docs/tasks/*.sql`로 작성해 사용자에게 적용을 요청합니다.** DB 스키마 변경은 되돌리기 어려운 작업이라 실행 권한이 제한됩니다.
+- **DDL은 `docs/tasks/*.sql`로 작성하고, 로컬 DB에는 AI가 직접 적용합니다.** 구현 세션은 빌드가 통과한 뒤 적용하고, 검증 세션은 미적용이면 적용합니다. 사용자에게 실행을 부탁하거나 비밀번호를 묻지 않습니다. 플랜 세션은 작성만 합니다. 경위는 [결정 0135](docs/workflow/README.md#decision-0135)에 있습니다.
+  - 적용 전에 `DB_URL`의 호스트가 `localhost`·`127.0.0.1`인지 확인합니다. 로컬이 아니면 실행하지 않고 보고합니다.
+  - `information_schema`로 이미 적용된 변경인지 먼저 확인하고, 적용 뒤에도 같은 방법으로 결과를 확인해 보고합니다.
+  - **기존 데이터를 잃는 작업은 실행 전에 선택지로 확인합니다**(`DROP TABLE`·`DROP COLUMN`·`TRUNCATE`, 기존 행의 `DELETE`·`UPDATE`, 값이 잘리는 타입 축소).
+  - 비밀번호 값은 커밋되는 문서·산출물에 적지 않습니다. 저장소가 공개이기 때문입니다.
+
+  ```bash
+  # 리포 루트에서 실행. DB 이름은 DB_URL의 것을 씁니다.
+  MYSQL_PWD="$(grep '^DB_ADMIN_PASSWORD=' backend/.env | cut -d= -f2-)" \
+    mysql -h 127.0.0.1 -u "$(grep '^DB_ADMIN_USERNAME=' backend/.env | cut -d= -f2-)" \
+    --default-character-set=utf8mb4 {DB 이름} < docs/tasks/{파일}.sql
+  ```
 - 컬럼을 추가해 부팅이 되더라도 **시드 데이터가 없으면 기능은 빈 상태로 동작합니다.** 좌표·경계처럼 NULL 허용 컬럼은 부팅을 막지 않으므로, 기능 검증까지 하려면 시드가 별도로 필요한지 확인합니다.
