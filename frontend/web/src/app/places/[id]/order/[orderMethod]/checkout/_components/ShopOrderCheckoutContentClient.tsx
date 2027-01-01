@@ -28,7 +28,7 @@ import {
   calculatePersonalCupDiscountAmount,
 } from '@/lib/paymentCalculation'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import CustomerInfoSection from './CustomerInfoSection'
 import DeliveryAddressSection from './DeliveryAddressSection'
 import DiscountApplicationSection from './DiscountApplicationSection'
@@ -90,6 +90,10 @@ export default function ShopOrderCheckoutContentClient({
   const [selectedDeliveryAddressId, setSelectedDeliveryAddressId] = useState<number | null>(null)
 
   const [scheduledSlot, setScheduledSlot] = useState<ScheduledOrderSlot | null>(null)
+  // 장바구니에서 넘어왔지만 아직 슬롯 목록과 대조하지 못한 시각. null이면 대조가 끝났거나 처음부터 없었다.
+  const [pendingScheduledAt, setPendingScheduledAt] = useState<string | null>(
+    SCHEDULABLE_ORDER_METHODS.includes(orderMethod) ? initialScheduledAt : null,
+  )
   const [immediateOrderable, setImmediateOrderable] = useState(initialImmediateOrderable)
   const [isScheduledOrderSheetOpen, setIsScheduledOrderSheetOpen] = useState(false)
 
@@ -107,17 +111,14 @@ export default function ShopOrderCheckoutContentClient({
   })
 
   // URL로 넘어온 시각을 그대로 믿지 않는다. 슬롯 목록에 없으면(경계 경과·URL 조작) 선택을 해제한다.
-  // 조회 결과가 도착한 뒤 한 번만 판정하면 되므로 처리 여부를 ref로 기억한다.
-  const hasResolvedInitialScheduledAt = useRef(false)
+  // 조회 결과가 도착하면 한 번만 판정하고 미확인 시각을 비운다. 비우기 전에는 결제가 진행되지 않는다.
   useEffect(() => {
     if (!canScheduleOrder || isScheduledOrderSlotsLoading || !scheduledOrderAvailability) return
-    if (hasResolvedInitialScheduledAt.current) return
-    hasResolvedInitialScheduledAt.current = true
-
-    if (initialScheduledAt === null) return
+    if (pendingScheduledAt === null) return
+    setPendingScheduledAt(null)
 
     const matched = scheduledOrderAvailability.slots.find(
-      (slot) => slot.startAt === initialScheduledAt,
+      (slot) => slot.startAt === pendingScheduledAt,
     )
     if (matched) {
       setScheduledSlot(matched)
@@ -132,7 +133,7 @@ export default function ShopOrderCheckoutContentClient({
     canScheduleOrder,
     isScheduledOrderSlotsLoading,
     scheduledOrderAvailability,
-    initialScheduledAt,
+    pendingScheduledAt,
     immediateOrderable,
   ])
 
@@ -210,6 +211,24 @@ export default function ShopOrderCheckoutContentClient({
 
     if (isDeliveryOrder && selectedDeliveryAddressId === null) {
       toast('배달 주소를 입력해 주세요.')
+      return
+    }
+
+    // 손님이 고른 시각을 확인하지 못한 채 진행하면 즉시 주문으로 접수된다. 확인될 때까지 결제를 멈춘다.
+    if (pendingScheduledAt !== null) {
+      if (!canScheduleOrder) {
+        setPendingScheduledAt(null)
+        toast('이 가게는 지금 예약주문을 받지 않아요. 예약 없이 주문하려면 다시 결제해 주세요.')
+        return
+      }
+
+      if (isScheduledOrderSlotsLoading) {
+        toast('수령시간을 확인하고 있어요. 잠시 후 다시 결제해 주세요.')
+        return
+      }
+
+      setIsScheduledOrderSheetOpen(true)
+      toast('수령시간을 확인하지 못했어요. 수령시간을 다시 선택해 주세요.')
       return
     }
 
@@ -493,7 +512,7 @@ export default function ShopOrderCheckoutContentClient({
           <BorderedSection>
             <ScheduledOrderSection
               selectedSlot={scheduledSlot}
-              immediateOrderable={immediateOrderable}
+              immediateOrderable={immediateOrderable && pendingScheduledAt === null}
               onChangeClick={() => setIsScheduledOrderSheetOpen(true)}
             />
           </BorderedSection>
