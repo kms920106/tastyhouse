@@ -5,12 +5,14 @@ import java.time.LocalDateTime;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import com.tastyhouse.application.policy.port.in.PolicyUpdateCommand;
 
 @Schema(description = "약관 수정 요청")
 public record PolicyUpdateRequest(
     @NotBlank(message = "제목은 필수입니다.")
+    @Size(max = 200, message = "제목은 200자를 초과할 수 없습니다.")
     @Schema(description = "제목", example = "이용약관 (개정)", requiredMode = Schema.RequiredMode.REQUIRED)
     String title,
 
@@ -26,6 +28,7 @@ public record PolicyUpdateRequest(
     @Schema(description = "시행일", example = "2026-06-01T00:00:00", requiredMode = Schema.RequiredMode.REQUIRED)
     LocalDateTime effectiveDate,
 
+    @Size(max = 100, message = "수정자는 100자를 초과할 수 없습니다.")
     @Schema(description = "수정자", example = "admin")
     String updatedBy
 ) {

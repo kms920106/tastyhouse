@@ -4,15 +4,18 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import com.tastyhouse.application.product.port.in.ProductOptionGroupManagementCreateCommand;
 
 @Schema(description = "상품 옵션그룹 생성 요청")
 public record ProductOptionGroupCreateRequest(
     @NotBlank(message = "옵션그룹명은 필수입니다.")
+    @Size(max = 100, message = "옵션그룹명은 100자를 초과할 수 없습니다.")
     @Schema(description = "옵션그룹명", example = "맵기 선택", requiredMode = Schema.RequiredMode.REQUIRED)
     String name,
 
+    @Size(max = 500, message = "옵션그룹 설명은 500자를 초과할 수 없습니다.")
     @Schema(description = "옵션그룹 설명", example = "매운맛 정도를 선택하세요")
     String description,
 

@@ -3,6 +3,7 @@ package com.tastyhouse.adminapi.rank.adapter.in.web.request;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import com.tastyhouse.application.rank.port.in.RankPrizeUpdateCommand;
 
@@ -13,10 +14,12 @@ public record RankPrizeUpdateRequest(
     Integer prizeRank,
 
     @NotBlank(message = "경품명은 필수입니다.")
+    @Size(max = 200, message = "경품명은 200자를 초과할 수 없습니다.")
     @Schema(description = "경품명", example = "아이패드 Pro 11인치", requiredMode = Schema.RequiredMode.REQUIRED)
     String name,
 
     @NotBlank(message = "브랜드는 필수입니다.")
+    @Size(max = 100, message = "브랜드는 100자를 초과할 수 없습니다.")
     @Schema(description = "브랜드", example = "Apple", requiredMode = Schema.RequiredMode.REQUIRED)
     String brand,
 

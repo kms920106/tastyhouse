@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import com.tastyhouse.application.shop.port.in.ShopCreateCommand;
 
@@ -18,6 +19,7 @@ public record ShopCreateRequest(
     Long stationId,
 
     @NotBlank(message = "상호명은 필수입니다.")
+    @Size(max = 255, message = "상호명은 255자를 초과할 수 없습니다.")
     @Schema(description = "상호명", example = "맛있는 분식", requiredMode = Schema.RequiredMode.REQUIRED)
     String name,
 
@@ -29,12 +31,15 @@ public record ShopCreateRequest(
     @Schema(description = "경도", example = "127.123456", requiredMode = Schema.RequiredMode.REQUIRED)
     BigDecimal longitude,
 
+    @Size(max = 500, message = "도로명 주소는 500자를 초과할 수 없습니다.")
     @Schema(description = "도로명 주소", example = "서울시 강남구 테헤란로 1")
     String roadAddress,
 
+    @Size(max = 500, message = "지번 주소는 500자를 초과할 수 없습니다.")
     @Schema(description = "지번 주소", example = "서울시 강남구 역삼동 1-1")
     String lotAddress,
 
+    @Size(max = 20, message = "전화번호는 20자를 초과할 수 없습니다.")
     @Schema(description = "전화번호", example = "02-1234-5678")
     String phoneNumber,
 

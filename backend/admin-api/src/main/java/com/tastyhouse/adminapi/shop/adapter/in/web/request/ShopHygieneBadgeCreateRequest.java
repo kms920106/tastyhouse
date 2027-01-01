@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import com.tastyhouse.application.shop.port.in.ShopHygieneBadgeCreateCommand;
 
@@ -20,6 +21,7 @@ public record ShopHygieneBadgeCreateRequest(
     @Schema(description = "인증일", example = "2026-01-15", requiredMode = Schema.RequiredMode.REQUIRED)
     LocalDate certifiedDate,
 
+    @Size(max = 7, message = "최근 점검월은 7자를 초과할 수 없습니다.")
     @Schema(description = "세스코 최근 점검월 (\"2026-03\" 형태, nullable)", example = "2026-03")
     String lastInspectionMonth
 ) {

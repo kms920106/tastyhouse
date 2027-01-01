@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import com.tastyhouse.application.product.port.in.ProductManagementUpdateCommand;
 
@@ -14,9 +15,11 @@ public record ProductUpdateRequest(
     Long productCategoryId,
 
     @NotBlank(message = "상품명은 필수입니다.")
+    @Size(max = 255, message = "상품명은 255자를 초과할 수 없습니다.")
     @Schema(description = "상품명", example = "치즈불닭볶음면", requiredMode = Schema.RequiredMode.REQUIRED)
     String name,
 
+    @Size(max = 1000, message = "상품 설명은 1000자를 초과할 수 없습니다.")
     @Schema(description = "상품 설명", example = "매콤한 불닭볶음면에 치즈를 더했습니다")
     String description,
 

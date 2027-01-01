@@ -3,12 +3,14 @@ package com.tastyhouse.adminapi.shop.adapter.in.web.request;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import com.tastyhouse.application.shop.port.in.ShopAmenityCategoryUpdateCommand;
 
 @Schema(description = "편의시설 카테고리 수정 요청")
 public record ShopAmenityCategoryUpdateRequest(
     @NotBlank(message = "표시명은 필수입니다.")
+    @Size(max = 100, message = "표시명은 100자를 초과할 수 없습니다.")
     @Schema(description = "화면 표시명", example = "와이파이", requiredMode = Schema.RequiredMode.REQUIRED)
     String displayName,
 
