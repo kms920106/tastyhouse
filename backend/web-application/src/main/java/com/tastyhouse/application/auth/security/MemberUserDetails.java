@@ -2,6 +2,7 @@ package com.tastyhouse.application.auth.security;
 
 import java.io.Serial;
 import java.util.Collection;
+import java.util.UUID;
 
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.User;
@@ -17,7 +18,7 @@ public class MemberUserDetails extends User implements JwtPrincipal {
     private final Long memberId;
 
     public MemberUserDetails(Member member, Collection<? extends GrantedAuthority> authorities) {
-        super(member.getUsername(), member.getPassword() != null ? member.getPassword() : "{noop}SOCIAL_ONLY", authorities);
+        super(member.getUsername(), member.getPassword() != null ? member.getPassword() : UUID.randomUUID().toString(), authorities);
         this.memberId = member.getId();
     }
 
