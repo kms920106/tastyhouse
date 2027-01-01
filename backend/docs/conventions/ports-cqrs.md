@@ -29,7 +29,7 @@
 
   | 포트 | 허용 메서드 접두어 | 의미 |
   |---|---|---|
-  | `{Ctx}LoadPort` | `find`·`exists`·`count`·`filter`·`load` | 상태를 바꾸지 않는 조회. `load`를 쓰는 메서드는 없으며 새로 만들지 않는다(아래 [필수 조회 규칙](#필수-조회-규칙-서비스가-포트-find의-빈-optional을-404로-번역한다)) |
+  | `{Ctx}LoadPort` | `find`·`exists`·`count`·`filter` | 상태를 바꾸지 않는 조회. default 메서드를 두지 않는다(`LayerRulesTest#writePortsShouldNotHaveDefaultMethods`, 아래 [필수 조회 규칙](#필수-조회-규칙-서비스가-포트-find의-빈-optional을-404로-번역한다)) |
   | `{Ctx}SavePort` | `save`·`delete`·`sync`·`bulk`·`expire` | 상태를 바꾸는 모든 것 |
 
   (실제로 쓰는 접두어만 허용한다 — `get`·`update` 같은 것을 미리 열어 두면 `getOrCreate…`처럼 상태를 바꾸는 메서드가 LoadPort에 들어와도 통과한다. 새 접두어가 필요해지면 그때 상수와 이 표를 함께 늘린다)
@@ -84,6 +84,7 @@
   - `application-core`의 `LayerRulesTest#writePortsShouldBeLoadOrSavePort`: `port.out.write`의 인터페이스는 `*LoadPort` 또는 `*SavePort`로 끝난다
   - `application-core`의 `LayerRulesTest#loadPortsShouldOnlyQuery`: `*LoadPort`의 메서드는 `LOAD_PREFIXES` 접두어만
   - `application-core`의 `LayerRulesTest#savePortsShouldOnlyMutate`: `*SavePort`의 메서드는 `SAVE_PREFIXES` 접두어만
+  - `application-core`의 `LayerRulesTest#writePortsShouldNotHaveDefaultMethods`: `port.out.write`의 인터페이스는 default 메서드를 두지 않는다
   - 컨트롤러 가드 `controllersShouldNotDependOnPersistencePorts`(api 3모듈, 규칙 이름 유지)는 `port.out.write` 패키지의 `LoadPort`·`SavePort`를 막는다. 패키지 기반 규칙(`queryServicesShouldNotDependOnWritePorts` 등)도 함께 있다.
 
 ## 필수 조회 규칙 (서비스가 포트 `find…`의 빈 `Optional`을 404로 번역한다)
@@ -103,6 +104,7 @@ Coupon coupon = couponLoadPort.findActiveByIdForUpdate(couponId)
 - **`*QueryPort`에는 `load…`를 두지 않습니다.** `ResourceNotFoundException`이 받는 `ApplicationErrorCodeSpec`은 domain의 `ErrorCodeSpec`을 상속하므로, 읽기 계약에 두면 조회 DAO가 domain을 알게 됩니다(`LayerRulesTest#readContractsShouldBeFrameworkFree`). 조회 서비스도 호출처에서 `orElseThrow`를 씁니다.
 - **가드** (모두 `application-core` 테스트. 상세는 `backend/application-core/AGENTS.md`):
   - `RequiredLookupTranslationConventionTest`: 5개 application 모듈의 소스에서 `필드.find…(…).orElseThrow(() -> new …(코드…))`를 읽어 표 `TRANSLATIONS`(애그리거트 고유)·`USE_CASE_CODES`(유스케이스 고유)와 대조합니다. `*LoadPort` 조회만 대상입니다. 새 `*LoadPort` 조회에 404 번역을 추가하면 표에 행을 추가합니다.
+  - `LayerRulesTest#writePortsShouldOnlyDependOnDomainAndPortOut`·`#writePortsShouldNotHaveDefaultMethods`·`#loadPortsShouldOnlyQuery`: 쓰기 포트는 예외·에러코드에 의존하지 않고 default 메서드와 `load…` 메서드를 두지 않습니다. `load`를 `LOAD_PREFIXES`에 넣지 않습니다.
   - `LookupHelperNamingRulesTest`: `ForUpdate`는 이름의 맨 끝, 도메인 객체를 바로 돌려주는 비공개 `find…` 헬퍼 금지. 예외 목록은 없습니다.
 - **보지 못하는 것**: 변수에 담은 `Optional`, `isEmpty()` 분기, `filter`·`map`을 거친 `orElseThrow`, 블록 람다·메서드 참조·static import한 코드. 이런 형태를 새로 쓰지 않습니다. `*QueryPort` 조회의 번역도 검사하지 않습니다.
 - **Mockito**: 서비스가 실제로 부르는 `find…`를 스텁합니다.
