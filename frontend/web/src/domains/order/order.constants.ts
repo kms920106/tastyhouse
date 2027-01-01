@@ -1,3 +1,4 @@
+import type { OrderMethod } from './order.model'
 import type { OrderErrorCode, OrderMethodType, OrderStatusCode } from './order.types'
 
 const ORDER_STATUS_NAMES: Record<OrderStatusCode, string> = {
@@ -49,7 +50,19 @@ export const ORDER_METHOD_COPY = {
   // 배정된 주문방식이 0건 — 기다려도 해결되지 않으므로 위와 다른 문구를 쓴다
   NONE_ASSIGNED_TITLE: '주문을 받지 않는 가게예요',
   NONE_ASSIGNED_DESCRIPTION: '이 가게는 온라인 주문을 운영하지 않습니다.',
+  // 지금은 주문할 수 없지만 수령 시각을 정하면 주문할 수 있는 상태
+  SCHEDULED_ONLY_CAPTION: '예약주문만 가능해요',
+  SCHEDULED_ONLY_SELECT_TIME: '지금은 예약주문만 가능해요. 수령시간을 선택해 주세요.',
+  IMMEDIATE_AVAILABLE_AGAIN: '지금 바로 받을 수 있게 되었어요. 확인 후 다시 결제해 주세요.',
+  SCHEDULED_TIME_EXPIRED: '선택한 수령시간을 사용할 수 없습니다. 다시 선택해 주세요.',
 } as const
+
+/** 주문방법 화면에서 고를 수 있는지. 지금 주문할 수 없어도 예약주문이 되면 고를 수 있다. */
+export const isSelectableOrderMethod = ({
+  orderable,
+  scheduledOrderable,
+}: Pick<OrderMethod, 'orderable' | 'scheduledOrderable'>): boolean =>
+  orderable || scheduledOrderable
 
 export const getOrderErrorMessage = (errorCode: string | undefined): string | null => {
   if (!errorCode) return null

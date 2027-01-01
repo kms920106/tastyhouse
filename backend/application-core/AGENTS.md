@@ -1973,6 +1973,8 @@ application 모듈의 어떤 클래스도 `@ComponentScan`(직접·메타)이나
 
 **이관해도 트랜잭션 경계는 그대로다** — 전부 같은 트랜잭션 안의 동기 호출이며(이벤트로 바꾸지 않는다), 검증 순서·에러코드·응답 계약도 이관 전과 동일하다.
 
+**`loadScheduledOrderableShop`으로 읽은 가게는 반드시 `resolveScheduledSlot`을 거쳐야 한다** — `web-application/.../shop/service/ShopOrderContextService.java`. 예약주문용 로드는 폐업·노출정지와 배정만 보고 **지금의 영업 상태를 보지 않는다.** 영업 여부는 `resolveScheduledSlot`이 수령 시각으로 판정하므로, 이 호출이 빠지면 닫힌 가게에도 주문이 들어간다. 즉시 주문은 `loadOrderableShop`을 쓴다. 한 메서드가 시각을 두 개 받게 합치지 않는다 — `LocalDateTime` 두 개는 바꿔 넣어도 컴파일된다([결정 0131](../../docs/domain/shop.md#decision-0131)).
+
 주요 협력자의 존재 이유(생성자 `@param`에 있던 것):
 
 - **`memberDeliveryAddressService`** — 배달 주소 로드와 소유권 검증. **좌표는 저장된 주소에서만 읽는다 — 위조 방지.**

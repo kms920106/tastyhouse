@@ -93,9 +93,7 @@ class OrderPlacementService {
 
     private OrderId placeWithinIntRange(MemberId memberId, OrderPlacement placement) {
         ShopId shopId = ShopId.of(placement.shopId());
-        ShopOrderContextService.OrderableShop shop = shopOrderContextService.loadOrderableShop(
-            shopId, placement.orderMethod(), LocalDateTime.now()
-        );
+        ShopOrderContextService.OrderableShop shop = loadShop(shopId, placement);
 
         OrdererSnapshot orderer = ordererLookupService.findOrderer(memberId);
 
@@ -259,6 +257,13 @@ class OrderPlacementService {
         );
 
         return new DeliveryTipResolution(destination, resolution.tipBreakdown());
+    }
+
+    private ShopOrderContextService.OrderableShop loadShop(ShopId shopId, OrderPlacement placement) {
+        if (placement.scheduledAt() == null) {
+            return shopOrderContextService.loadOrderableShop(shopId, placement.orderMethod(), LocalDateTime.now());
+        }
+        return shopOrderContextService.loadScheduledOrderableShop(shopId, placement.orderMethod());
     }
 
     private OrderSchedule resolveSchedule(

@@ -205,7 +205,7 @@ export interface ShopMapListItemResponse {
  * 주문방식 1건.
  *
  * `code`/`name` 은 기존 wire 계약이라 `orderMethod`/`orderMethodName` 으로 개명하지 않는다.
- * 주문가능 여부 3필드는 additive 확장이다.
+ * 주문가능 여부 3필드와 scheduledOrderable은 additive 확장이다.
  */
 export interface ShopOrderMethodItemResponse {
   code: OrderMethodType
@@ -213,6 +213,8 @@ export interface ShopOrderMethodItemResponse {
   orderable: boolean
   unavailableReason: OrderUnavailableReasonCode | null
   unavailableReasonName: string | null
+  /** 지금 고를 수 있는 예약주문 수령 시각이 1개 이상인지. TABLE·RESERVATION은 항상 false */
+  scheduledOrderable: boolean
 }
 
 export interface ShopOrderMethodResponse {

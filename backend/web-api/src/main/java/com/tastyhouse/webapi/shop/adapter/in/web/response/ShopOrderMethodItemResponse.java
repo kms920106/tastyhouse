@@ -20,7 +20,10 @@ public record ShopOrderMethodItemResponse(
     String unavailableReason,
 
     @Schema(description = "불가 사유 한글 문구. 주문 가능하면 null", example = "영업 임시중지 중입니다")
-    String unavailableReasonName
+    String unavailableReasonName,
+
+    @Schema(description = "지금 고를 수 있는 예약주문 수령 시각이 1개 이상인지 여부. TABLE·RESERVATION은 항상 false", example = "true")
+    boolean scheduledOrderable
 ) {
 
     public static ShopOrderMethodItemResponse from(ShopOrderMethodItemResult result) {
@@ -29,7 +32,8 @@ public record ShopOrderMethodItemResponse(
             result.name(),
             result.orderable(),
             result.unavailableReason(),
-            result.unavailableReasonName()
+            result.unavailableReasonName(),
+            result.scheduledOrderable()
         );
     }
 }

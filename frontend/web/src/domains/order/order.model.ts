@@ -12,6 +12,8 @@ export interface OrderMethod {
   unavailableReason: OrderUnavailableReasonCode | null
   /** 서버가 완성해 내려주는 한글 사유 문구 — 그대로 표시한다. orderable 이 true 면 null */
   unavailableReasonName: string | null
+  /** 지금 고를 수 있는 수령 시각이 있는지. orderable 이 false 여도 true 면 예약주문은 할 수 있다 */
+  scheduledOrderable: boolean
 }
 
 export interface OrderProductOption {

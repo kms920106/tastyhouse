@@ -48,6 +48,10 @@ export async function getScheduledOrderSlots(
   return shopRepository.getScheduledOrderSlots(shopId, { orderMethod })
 }
 
+export async function getShopOrderMethods(shopId: number) {
+  return shopRepository.getShopOrderMethods(shopId)
+}
+
 export async function getShopMenus(shopId: number) {
   return shopRepository.getShopProducts(shopId)
 }

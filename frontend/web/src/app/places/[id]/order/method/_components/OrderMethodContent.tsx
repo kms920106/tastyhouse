@@ -26,6 +26,7 @@ export default async function OrderMethodContent({ shopId }: Props) {
     orderable: item.orderable,
     unavailableReason: item.unavailableReason,
     unavailableReasonName: item.unavailableReasonName,
+    scheduledOrderable: item.scheduledOrderable,
   }))
 
   return <OrderMethodContentClient shopId={shopId} orderMethods={orderMethods} />

@@ -57,6 +57,13 @@ public class ShopOrderContextService {
         return new OrderableShop(shop);
     }
 
+    public OrderableShop loadScheduledOrderableShop(ShopId shopId, OrderMethod orderMethod) {
+        Shop shop = shopLoadPort.findVisibleById(shopId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
+        shopOrderAvailabilityService.validateAssigned(shop, orderMethod);
+        return new OrderableShop(shop);
+    }
+
     public void validateMinOrderAmount(
         OrderableShop shop,
         OrderMethod orderMethod,

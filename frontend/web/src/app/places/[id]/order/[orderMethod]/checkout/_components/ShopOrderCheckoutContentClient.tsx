@@ -2,6 +2,7 @@
 
 import { createOrder } from '@/actions/order'
 import { createPayment, getPaymentByOrderId } from '@/actions/payment'
+import { getShopOrderMethods } from '@/actions/shop'
 import OrderRequestField from '@/components/orders/OrderRequestField'
 import ScheduledOrderSheet from '@/components/shops/ScheduledOrderSheet'
 import { toast } from '@/components/ui/AppToaster'
@@ -10,7 +11,7 @@ import SectionStack from '@/components/ui/SectionStack'
 import { COMMON_ERROR_MESSAGES } from '@/constants/errors'
 import type { MemberCoupon, MemberPersonalInfo } from '@/domains/member'
 import { useMyDeliveryAddresses } from '@/domains/member/member.hook'
-import { getOrderErrorMessage, type OrderMethodType } from '@/domains/order'
+import { ORDER_METHOD_COPY, getOrderErrorMessage, type OrderMethodType } from '@/domains/order'
 import { isOnSitePaymentMethod, type PaymentMethod } from '@/domains/payment'
 import { Shop } from '@/domains/shop'
 import type { ScheduledOrderSlot } from '@/domains/shop'
@@ -48,6 +49,8 @@ interface Props {
   scheduledOrderEnabled: boolean
   /** 장바구니에서 URL로 넘어온 수령 예약 시각. 슬롯 재조회로 유효성을 확인한다 */
   initialScheduledAt: string | null
+  /** 화면 진입 시점에 즉시 주문할 수 있었는지. 결제 직전에 다시 조회해 갱신한다 */
+  initialImmediateOrderable: boolean
 }
 
 const MAX_REQUEST_LENGTH = 200
@@ -63,6 +66,7 @@ export default function ShopOrderCheckoutContentClient({
   orderMethod,
   scheduledOrderEnabled,
   initialScheduledAt,
+  initialImmediateOrderable,
 }: Props) {
   const router = useRouter()
 
@@ -86,6 +90,7 @@ export default function ShopOrderCheckoutContentClient({
   const [selectedDeliveryAddressId, setSelectedDeliveryAddressId] = useState<number | null>(null)
 
   const [scheduledSlot, setScheduledSlot] = useState<ScheduledOrderSlot | null>(null)
+  const [immediateOrderable, setImmediateOrderable] = useState(initialImmediateOrderable)
   const [isScheduledOrderSheetOpen, setIsScheduledOrderSheetOpen] = useState(false)
 
   const isDeliveryOrder = orderMethod === 'DELIVERY'
@@ -117,13 +122,18 @@ export default function ShopOrderCheckoutContentClient({
     if (matched) {
       setScheduledSlot(matched)
     } else {
-      toast('선택한 수령시간을 사용할 수 없어 예약 없이 진행합니다. 수령시간을 다시 선택해 주세요.')
+      toast(
+        immediateOrderable
+          ? '선택한 수령시간을 사용할 수 없어 예약 없이 진행합니다. 수령시간을 다시 선택해 주세요.'
+          : ORDER_METHOD_COPY.SCHEDULED_TIME_EXPIRED,
+      )
     }
   }, [
     canScheduleOrder,
     isScheduledOrderSlotsLoading,
     scheduledOrderAvailability,
     initialScheduledAt,
+    immediateOrderable,
   ])
 
   const { deliveryAddresses, isLoading: isDeliveryAddressesLoading } = useMyDeliveryAddresses({
@@ -243,6 +253,36 @@ export default function ShopOrderCheckoutContentClient({
       }
 
       confirmedScheduledAt = scheduledSlot.startAt
+    }
+
+    // 시각을 고르지 않았으면 즉시 주문이 된다. 이 화면에 머무는 동안 휴게시간이 시작되거나 끝날 수
+    // 있으므로 다시 조회하고, state가 아니라 응답값으로 분기한다. 조회에 실패하면 서버 판정에 맡긴다.
+    if (canScheduleOrder && scheduledSlot === null) {
+      const { data: latestOrderMethods } = await getShopOrderMethods(shopId)
+      const latestOrderMethod = latestOrderMethods?.orderMethods.find(
+        (method) => method.code === orderMethod,
+      )
+
+      if (latestOrderMethod?.orderable && !immediateOrderable) {
+        // 예약하려던 손님이 모르는 사이 즉시 주문을 하지 않도록 한 번 멈춰 확인받는다.
+        setImmediateOrderable(true)
+        toast(ORDER_METHOD_COPY.IMMEDIATE_AVAILABLE_AGAIN)
+        return
+      }
+
+      if (latestOrderMethod && !latestOrderMethod.orderable) {
+        if (latestOrderMethod.scheduledOrderable) {
+          setImmediateOrderable(false)
+          setIsScheduledOrderSheetOpen(true)
+          toast(ORDER_METHOD_COPY.SCHEDULED_ONLY_SELECT_TIME)
+          return
+        }
+
+        // 고를 시각이 없는 시트가 반복해서 열리지 않도록 주문방법 선택 화면으로 보낸다.
+        toast(latestOrderMethod.unavailableReasonName ?? ORDER_METHOD_COPY.ALL_UNAVAILABLE_TITLE)
+        router.push(PAGE_PATHS.ORDER_METHOD(shopId))
+        return
+      }
     }
 
     const confirmedPaymentSummary = calculatePaymentSummary(
@@ -453,6 +493,7 @@ export default function ShopOrderCheckoutContentClient({
           <BorderedSection>
             <ScheduledOrderSection
               selectedSlot={scheduledSlot}
+              immediateOrderable={immediateOrderable}
               onChangeClick={() => setIsScheduledOrderSheetOpen(true)}
             />
           </BorderedSection>

@@ -2,10 +2,13 @@ package com.tastyhouse.application.shop.service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
 import com.tastyhouse.domain.shared.model.OrderMethod;
+import com.tastyhouse.domain.shop.model.ScheduledOrderPolicy;
 import com.tastyhouse.domain.shop.model.ScheduledOrderSlot;
 import com.tastyhouse.domain.shop.model.ScheduledOrderSlotCalculator;
 import com.tastyhouse.domain.shop.model.ScheduledOrderSlotContext;
@@ -58,6 +61,21 @@ class ScheduledOrderSlotService {
             .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
 
         return scheduledOrderSlotCalculator.calculate(buildContext(shop, shopId, orderMethod, now));
+    }
+
+    public Set<OrderMethod> findSchedulableOrderMethods(ShopId shopId, LocalDateTime now) {
+        Shop shop = shopLoadPort.findById(shopId)
+            .orElseThrow(() -> new ResourceNotFoundException(ApplicationErrorCode.SHOP_NOT_FOUND));
+        if (!shop.isScheduledOrderEnabled()) {
+            return Set.of();
+        }
+
+        return shopOrderMethodLoadPort.findOrderMethodsByShopId(shopId.value()).stream()
+            .map(ShopOrderMethod::getOrderMethod)
+            .filter(ScheduledOrderPolicy::supports)
+            .filter(orderMethod -> !scheduledOrderSlotCalculator
+                .calculate(buildContext(shop, shopId, orderMethod, now)).isEmpty())
+            .collect(Collectors.toUnmodifiableSet());
     }
 
     public ScheduledOrderSlot resolveSlot(

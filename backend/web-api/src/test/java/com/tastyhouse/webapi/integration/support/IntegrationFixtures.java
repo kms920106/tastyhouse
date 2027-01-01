@@ -49,6 +49,9 @@ public final class IntegrationFixtures {
         "MEMBER_DELIVERY_ADDRESS",
         "MEMBER_WITHDRAWAL",
         "ADMIN_DONG",
+        "SHOP_BREAK_TIME",
+        "SHOP_BUSINESS_HOUR",
+        "SHOP_SUSPENSION",
         "SHOP",
         "STATION",
         "MEMBER"
@@ -107,6 +110,37 @@ public final class IntegrationFixtures {
             "INSERT INTO SHOP_ORDER_METHOD (shop_id, order_method, created_at, updated_at) VALUES (?, ?, ?, ?)",
             shopId, orderMethod, now, now
         );
+    }
+
+    public long insertDailyOpen24Hours(long shopId) {
+        return insert(
+            "INSERT INTO SHOP_BUSINESS_HOUR (shop_id, day_type, is_closed, is_open_24_hours) VALUES (?, ?, ?, ?)",
+            shopId, "DAILY", false, true
+        );
+    }
+
+    public long insertDailyBreakTime(long shopId, LocalTime startTime, LocalTime endTime) {
+        return insert(
+            "INSERT INTO SHOP_BREAK_TIME (shop_id, day_type, start_time, end_time) VALUES (?, ?, ?, ?)",
+            shopId, "DAILY", startTime, endTime
+        );
+    }
+
+    public long insertShopSuspension(long shopId, String orderMethod, LocalDateTime startAt, LocalDateTime endAt) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO SHOP_SUSPENSION (shop_id, reason, order_method, start_at, end_at, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            shopId, "SHOP_CIRCUMSTANCE", orderMethod, startAt, endAt, now, now
+        );
+    }
+
+    public void setScheduledOrderEnabled(long shopId, boolean enabled) {
+        jdbc.update("UPDATE SHOP SET scheduled_order_enabled = ? WHERE id = ?", enabled, shopId);
+    }
+
+    public void setShopHidden(long shopId) {
+        jdbc.update("UPDATE SHOP SET is_hidden = 1 WHERE id = ?", shopId);
     }
 
     public long insertProduct(long shopId, String name, int price) {

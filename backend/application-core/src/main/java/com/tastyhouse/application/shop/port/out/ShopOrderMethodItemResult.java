@@ -5,6 +5,7 @@ public record ShopOrderMethodItemResult(
     String name,
     boolean orderable,
     String unavailableReason,
-    String unavailableReasonName
+    String unavailableReasonName,
+    boolean scheduledOrderable
 ) {
 }

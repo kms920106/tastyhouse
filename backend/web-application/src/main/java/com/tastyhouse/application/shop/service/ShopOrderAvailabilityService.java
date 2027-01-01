@@ -38,11 +38,7 @@ public class ShopOrderAvailabilityService {
                     + ": " + shopStatus.unavailableReason().getDisplayName());
         }
 
-        if (!isAssigned(shop.getId(), orderMethod)) {
-            throw new ApplicationException(WebErrorCode.SHOP_ORDER_METHOD_NOT_SUPPORTED,
-                WebErrorCode.SHOP_ORDER_METHOD_NOT_SUPPORTED.getDefaultMessage()
-                    + ": " + orderMethod.getDisplayName());
-        }
+        validateAssigned(shop, orderMethod);
 
         ShopOperatingStatusResult methodStatus = availability.orderMethod();
         if (!methodStatus.isOpen()) {
@@ -50,6 +46,14 @@ public class ShopOrderAvailabilityService {
                 WebErrorCode.SHOP_ORDER_METHOD_SUSPENDED.getDefaultMessage()
                     + ": " + orderMethod.getDisplayName()
                     + " (" + methodStatus.unavailableReason().getDisplayName() + ")");
+        }
+    }
+
+    public void validateAssigned(Shop shop, OrderMethod orderMethod) {
+        if (!isAssigned(shop.getId(), orderMethod)) {
+            throw new ApplicationException(WebErrorCode.SHOP_ORDER_METHOD_NOT_SUPPORTED,
+                WebErrorCode.SHOP_ORDER_METHOD_NOT_SUPPORTED.getDefaultMessage()
+                    + ": " + orderMethod.getDisplayName());
         }
     }
 

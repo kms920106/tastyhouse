@@ -17,12 +17,14 @@ export default async function ShopOrderCheckoutContent({
   orderMethod,
   scheduledAt,
 }: Props) {
-  const [shopResult, memberResult, couponsResult, usablePointResult] = await Promise.all([
-    shopRepository.getShopDetail(shopId),
-    memberRepository.getMyPersonalInfo(),
-    memberRepository.getMyAvailableCoupons(),
-    memberRepository.getMyUsablePoint(),
-  ])
+  const [shopResult, memberResult, couponsResult, usablePointResult, orderMethodsResult] =
+    await Promise.all([
+      shopRepository.getShopDetail(shopId),
+      memberRepository.getMyPersonalInfo(),
+      memberRepository.getMyAvailableCoupons(),
+      memberRepository.getMyUsablePoint(),
+      shopRepository.getShopOrderMethods(shopId),
+    ])
 
   if (
     shopResult.error ||
@@ -37,6 +39,11 @@ export default async function ShopOrderCheckoutContent({
     return <FetchErrorState message={COMMON_ERROR_MESSAGES.API_FETCH_ERROR} />
   }
 
+  // 첫 화면의 수령시간 문구만 정하는 값이다. 조회에 실패해도 화면을 막지 않고, 최종 판정은 서버가 한다.
+  const initialImmediateOrderable =
+    orderMethodsResult.data?.orderMethods.find((method) => method.code === orderMethod)
+      ?.orderable ?? true
+
   return (
     <ShopOrderCheckoutContentClient
       shop={shopResult.data}
@@ -46,6 +53,7 @@ export default async function ShopOrderCheckoutContent({
       orderMethod={orderMethod}
       scheduledOrderEnabled={shopResult.data.scheduledOrderEnabled}
       initialScheduledAt={scheduledAt}
+      initialImmediateOrderable={initialImmediateOrderable}
     />
   )
 }

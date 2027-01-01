@@ -1,6 +1,11 @@
 'use client'
 
-import type { OrderMethodType, OrderMethod } from '@/domains/order'
+import {
+  ORDER_METHOD_COPY,
+  isSelectableOrderMethod,
+  type OrderMethodType,
+  type OrderMethod,
+} from '@/domains/order'
 import Icon from '@/components/ui/Icon'
 import { getOrderMethodIconName } from '@/components/ui/icon-helpers'
 import { cn } from '@/lib/utils'
@@ -28,6 +33,7 @@ export default function OrderMethodGrid({ orderMethods, selectedMethod, onSelect
       ...METHOD_CONFIG[method.code],
       id: method.code,
       orderable: method.orderable,
+      selectable: isSelectableOrderMethod(method),
       // 사유 문구는 서버가 완성해 내려주므로 그대로 표시한다
       unavailableReasonName: method.unavailableReasonName,
     }))
@@ -36,18 +42,18 @@ export default function OrderMethodGrid({ orderMethods, selectedMethod, onSelect
     <div className="grid grid-cols-2 gap-[15px] mt-[60px]">
       {methods.map((method) => {
         // 선택 중이던 방식이 불가로 바뀌면 선택 표시를 거둔다 — 비활성 버튼이 선택된 것처럼 보이지 않게 한다
-        const isSelected = selectedMethod === method.id && method.orderable
+        const isSelected = selectedMethod === method.id && method.selectable
 
         return (
           <div key={method.id} className="flex flex-col gap-[5px]">
             <button
               onClick={() => onSelect(method.id)}
-              disabled={!method.orderable}
+              disabled={!method.selectable}
               className={cn(
                 'flex flex-col items-center justify-center px-5 py-[17px] border box-border cursor-pointer',
                 isSelected ? 'bg-[#f8f5f4] border-main' : 'border-line',
                 // 모바일 웹은 hover 툴팁 접근 경로가 없어, 불가 상태는 opacity와 하단 캡션으로만 알린다
-                !method.orderable && 'opacity-40 cursor-not-allowed',
+                !method.selectable && 'opacity-40 cursor-not-allowed',
               )}
               style={{ aspectRatio: '165/100' }}
             >
@@ -73,6 +79,11 @@ export default function OrderMethodGrid({ orderMethods, selectedMethod, onSelect
             {!method.orderable && method.unavailableReasonName && (
               <span className="text-[11px] leading-[14px] text-[#999999] text-center">
                 {method.unavailableReasonName}
+              </span>
+            )}
+            {!method.orderable && method.selectable && (
+              <span className="text-[11px] leading-[14px] text-main text-center">
+                {ORDER_METHOD_COPY.SCHEDULED_ONLY_CAPTION}
               </span>
             )}
           </div>
