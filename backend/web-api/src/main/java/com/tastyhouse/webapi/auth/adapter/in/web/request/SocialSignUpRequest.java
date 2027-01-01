@@ -19,6 +19,7 @@ public record SocialSignUpRequest(
 
     @Schema(description = "사용자 아이디 (이메일 형식)", example = "user@example.com")
     @NotBlank(message = "아이디를 입력해주세요.")
+    @Size(max = 50, message = "아이디는 50자 이하로 입력해주세요.")
     String username,
 
     @Schema(description = "닉네임 (2~20자)", example = "맛집탐험가")

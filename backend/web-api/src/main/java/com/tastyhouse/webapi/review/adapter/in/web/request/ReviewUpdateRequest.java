@@ -42,7 +42,7 @@ public record ReviewUpdateRequest(
     List<Long> uploadedFileIds,
 
     @Schema(description = "태그 목록 (기존 태그 포함하여 전체 목록 전달)", example = "[\"샌드위치\", \"아보카도\"]")
-    List<String> tags,
+    List<@Size(max = 255, message = "태그는 255자 이내로 입력해주세요") String> tags,
 
     @Min(value = 1, message = "배달 평점은 1 이상이어야 합니다")
     @Max(value = 5, message = "배달 평점은 5 이하이어야 합니다")
