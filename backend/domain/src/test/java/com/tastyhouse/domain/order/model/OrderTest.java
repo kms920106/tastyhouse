@@ -37,20 +37,20 @@ class OrderTest {
             "홍길동",
             "010-1234-5678",
             "hong@test.com",
-            null, null, null, null, null,
-            null,
+            0, 0, 0, 0, 0,
+            0,
+            0,
             0,
             null,
             null,
             null,
-            null,
-            null,
-            null
+            0,
+            0
         );
     }
 
     @Test
-    @DisplayName("of로 생성하면 미영속 상태이고 orderStatus는 PENDING, 금액류는 0으로 기본값이 채워진다")
+    @DisplayName("of로 생성하면 미영속 상태이고 orderStatus는 PENDING으로 기본값이 채워진다")
     void of_createsTransientOrderWithDefaults() {
         Order order = newOrder();
 
@@ -334,32 +334,16 @@ class OrderTest {
     }
 
     @Test
-    @DisplayName("updateAmounts는 null 금액을 0으로 정규화해 검증하고 저장한다")
-    void updateAmounts_normalizesNullToZero() {
+    @DisplayName("할인이 없으면 결제 금액이 상품 금액과 같아야 한다")
+    void updateAmounts_withoutDiscount_requiresFinalAmountEqualToProductAmount() {
         Order order = newOrder();
 
-        order.updateAmounts(null, null, null, null, null, null, 0, null, null, null, null, null);
-
-        assertThat(order.getTotalProductAmount()).isEqualTo(0);
-        assertThat(order.getProductDiscountAmount()).isEqualTo(0);
-        assertThat(order.getCouponDiscountAmount()).isEqualTo(0);
-        assertThat(order.getPointDiscountAmount()).isEqualTo(0);
-        assertThat(order.getTotalDiscountAmount()).isEqualTo(0);
-        assertThat(order.getFinalAmount()).isEqualTo(0);
-        assertThat(order.getUsedPoint()).isEqualTo(0);
-    }
-
-    @Test
-    @DisplayName("updateAmounts는 부분 null 입력도 0으로 정규화해 정합을 판정한다")
-    void updateAmounts_normalizesPartialNull() {
-        Order order = newOrder();
-
-        order.updateAmounts(10000, null, null, null, null, null, 0, 10000, null, null, null, null);
+        order.updateAmounts(10000, 0, 0, 0, 0, 0, 0, 10000, null, null, null, 0);
 
         assertThat(order.getTotalDiscountAmount()).isEqualTo(0);
         assertThat(order.getFinalAmount()).isEqualTo(10000);
 
-        assertThatThrownBy(() -> order.updateAmounts(10000, null, null, null, null, null, 0, 9000, null, null, null, null))
+        assertThatThrownBy(() -> order.updateAmounts(10000, 0, 0, 0, 0, 0, 0, 9000, null, null, null, 0))
             .isInstanceOf(BusinessException.class)
             .extracting("errorCode")
             .isEqualTo(DomainErrorCode.ORDER_AMOUNT_NOT_CONSISTENT);
@@ -431,13 +415,13 @@ class OrderTest {
     }
 
     private Order orderWithAmounts(
-        Integer totalProductAmount,
-        Integer productDiscountAmount,
-        Integer couponDiscountAmount,
-        Integer pointDiscountAmount,
-        Integer totalDiscountAmount,
-        Integer finalAmount,
-        Integer usedPoint
+        int totalProductAmount,
+        int productDiscountAmount,
+        int couponDiscountAmount,
+        int pointDiscountAmount,
+        int totalDiscountAmount,
+        int finalAmount,
+        int usedPoint
     ) {
         return Order.of(
             MEMBER_ID,
@@ -465,9 +449,9 @@ class OrderTest {
     }
 
     @Test
-    @DisplayName("of는 금액 전부 생략(모두 0) 시 통과한다 — 기존 주문 접수 플로 무회귀")
+    @DisplayName("of는 금액이 모두 0이면 통과한다")
     void of_allZeroAmounts_passes() {
-        Order order = orderWithAmounts(null, null, null, null, null, null, null);
+        Order order = orderWithAmounts(0, 0, 0, 0, 0, 0, 0);
 
         assertThat(order.getTotalProductAmount()).isZero();
         assertThat(order.getFinalAmount()).isZero();
@@ -632,12 +616,12 @@ class OrderTest {
         }
 
         private Order orderWithDeliveryTip(
-            Integer productDiscountAmount,
-            Integer couponDiscountAmount,
-            Integer pointDiscountAmount,
-            Integer totalDiscountAmount,
-            Integer deliveryTipAmount,
-            Integer finalAmount
+            int productDiscountAmount,
+            int couponDiscountAmount,
+            int pointDiscountAmount,
+            int totalDiscountAmount,
+            int deliveryTipAmount,
+            int finalAmount
         ) {
             return Order.of(
                 MEMBER_ID,

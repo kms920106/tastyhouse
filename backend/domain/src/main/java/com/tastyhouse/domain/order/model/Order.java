@@ -23,20 +23,20 @@ public class Order {
     private final String ordererName;
     private final String ordererPhone;
     private final String ordererEmail;
-    private Integer totalProductAmount;
-    private Integer productDiscountAmount;
-    private Integer couponDiscountAmount;
-    private Integer pointDiscountAmount;
-    private Integer totalDiscountAmount;
-    private Integer deliveryTipAmount;
+    private int totalProductAmount;
+    private int productDiscountAmount;
+    private int couponDiscountAmount;
+    private int pointDiscountAmount;
+    private int totalDiscountAmount;
+    private int deliveryTipAmount;
 
-    private Integer cupDepositAmount;
-    private Integer finalAmount;
+    private int cupDepositAmount;
+    private int finalAmount;
     private OrderDeliveryDestination deliveryDestination;
     private OrderSchedule schedule;
     private MemberCouponId memberCouponId;
-    private Integer usedPoint;
-    private Integer earnedPoint;
+    private int usedPoint;
+    private int earnedPoint;
     private boolean deleted;
     private final LocalDateTime createdAt;
     private final LocalDateTime updatedAt;
@@ -51,19 +51,19 @@ public class Order {
         String ordererName,
         String ordererPhone,
         String ordererEmail,
-        Integer totalProductAmount,
-        Integer productDiscountAmount,
-        Integer couponDiscountAmount,
-        Integer pointDiscountAmount,
-        Integer totalDiscountAmount,
-        Integer deliveryTipAmount,
-        Integer cupDepositAmount,
-        Integer finalAmount,
+        int totalProductAmount,
+        int productDiscountAmount,
+        int couponDiscountAmount,
+        int pointDiscountAmount,
+        int totalDiscountAmount,
+        int deliveryTipAmount,
+        int cupDepositAmount,
+        int finalAmount,
         OrderDeliveryDestination deliveryDestination,
         OrderSchedule schedule,
         MemberCouponId memberCouponId,
-        Integer usedPoint,
-        Integer earnedPoint,
+        int usedPoint,
+        int earnedPoint,
         boolean deleted,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
@@ -104,40 +104,30 @@ public class Order {
         String ordererName,
         String ordererPhone,
         String ordererEmail,
-        Integer totalProductAmount,
-        Integer productDiscountAmount,
-        Integer couponDiscountAmount,
-        Integer pointDiscountAmount,
-        Integer totalDiscountAmount,
-        Integer deliveryTipAmount,
-        Integer cupDepositAmount,
-        Integer finalAmount,
+        int totalProductAmount,
+        int productDiscountAmount,
+        int couponDiscountAmount,
+        int pointDiscountAmount,
+        int totalDiscountAmount,
+        int deliveryTipAmount,
+        int cupDepositAmount,
+        int finalAmount,
         OrderDeliveryDestination deliveryDestination,
         OrderSchedule schedule,
         MemberCouponId memberCouponId,
-        Integer usedPoint,
-        Integer earnedPoint
+        int usedPoint,
+        int earnedPoint
     ) {
-        int normalizedTotalProduct = orZero(totalProductAmount);
-        int normalizedProductDiscount = orZero(productDiscountAmount);
-        int normalizedCouponDiscount = orZero(couponDiscountAmount);
-        int normalizedPointDiscount = orZero(pointDiscountAmount);
-        int normalizedTotalDiscount = orZero(totalDiscountAmount);
-        int normalizedDeliveryTip = orZero(deliveryTipAmount);
-        int normalizedCupDeposit = orZero(cupDepositAmount);
-        int normalizedFinalAmount = orZero(finalAmount);
-        int normalizedUsedPoint = orZero(usedPoint);
-
         validateAmountConsistency(
-            normalizedTotalProduct,
-            normalizedProductDiscount,
-            normalizedCouponDiscount,
-            normalizedPointDiscount,
-            normalizedTotalDiscount,
-            normalizedDeliveryTip,
-            normalizedCupDeposit,
-            normalizedFinalAmount,
-            normalizedUsedPoint
+            totalProductAmount,
+            productDiscountAmount,
+            couponDiscountAmount,
+            pointDiscountAmount,
+            totalDiscountAmount,
+            deliveryTipAmount,
+            cupDepositAmount,
+            finalAmount,
+            usedPoint
         );
 
         return new Order(
@@ -150,19 +140,19 @@ public class Order {
             ordererName,
             ordererPhone,
             ordererEmail,
-            normalizedTotalProduct,
-            normalizedProductDiscount,
-            normalizedCouponDiscount,
-            normalizedPointDiscount,
-            normalizedTotalDiscount,
-            normalizedDeliveryTip,
-            normalizedCupDeposit,
-            normalizedFinalAmount,
+            totalProductAmount,
+            productDiscountAmount,
+            couponDiscountAmount,
+            pointDiscountAmount,
+            totalDiscountAmount,
+            deliveryTipAmount,
+            cupDepositAmount,
+            finalAmount,
             deliveryDestination != null ? deliveryDestination : OrderDeliveryDestination.none(),
             schedule != null ? schedule : OrderSchedule.none(),
             memberCouponId,
-            normalizedUsedPoint,
-            orZero(earnedPoint),
+            usedPoint,
+            earnedPoint,
             false,
             null,
             null
@@ -179,19 +169,19 @@ public class Order {
         String ordererName,
         String ordererPhone,
         String ordererEmail,
-        Integer totalProductAmount,
-        Integer productDiscountAmount,
-        Integer couponDiscountAmount,
-        Integer pointDiscountAmount,
-        Integer totalDiscountAmount,
-        Integer deliveryTipAmount,
-        Integer cupDepositAmount,
-        Integer finalAmount,
+        int totalProductAmount,
+        int productDiscountAmount,
+        int couponDiscountAmount,
+        int pointDiscountAmount,
+        int totalDiscountAmount,
+        int deliveryTipAmount,
+        int cupDepositAmount,
+        int finalAmount,
         OrderDeliveryDestination deliveryDestination,
         OrderSchedule schedule,
         MemberCouponId memberCouponId,
-        Integer usedPoint,
-        Integer earnedPoint,
+        int usedPoint,
+        int earnedPoint,
         boolean deleted,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
@@ -261,35 +251,35 @@ public class Order {
         return this.ordererEmail;
     }
 
-    public Integer getTotalProductAmount() {
+    public int getTotalProductAmount() {
         return this.totalProductAmount;
     }
 
-    public Integer getProductDiscountAmount() {
+    public int getProductDiscountAmount() {
         return this.productDiscountAmount;
     }
 
-    public Integer getCouponDiscountAmount() {
+    public int getCouponDiscountAmount() {
         return this.couponDiscountAmount;
     }
 
-    public Integer getPointDiscountAmount() {
+    public int getPointDiscountAmount() {
         return this.pointDiscountAmount;
     }
 
-    public Integer getTotalDiscountAmount() {
+    public int getTotalDiscountAmount() {
         return this.totalDiscountAmount;
     }
 
-    public Integer getDeliveryTipAmount() {
+    public int getDeliveryTipAmount() {
         return this.deliveryTipAmount;
     }
 
-    public Integer getFinalAmount() {
+    public int getFinalAmount() {
         return this.finalAmount;
     }
 
-    public Integer getCupDepositAmount() {
+    public int getCupDepositAmount() {
         return this.cupDepositAmount;
     }
 
@@ -305,11 +295,11 @@ public class Order {
         return this.memberCouponId;
     }
 
-    public Integer getUsedPoint() {
+    public int getUsedPoint() {
         return this.usedPoint;
     }
 
-    public Integer getEarnedPoint() {
+    public int getEarnedPoint() {
         return this.earnedPoint;
     }
 
@@ -378,53 +368,43 @@ public class Order {
     }
 
     public void updateAmounts(
-        Integer totalProductAmount,
-        Integer productDiscountAmount,
-        Integer couponDiscountAmount,
-        Integer pointDiscountAmount,
-        Integer totalDiscountAmount,
-        Integer deliveryTipAmount,
-        Integer cupDepositAmount,
-        Integer finalAmount,
+        int totalProductAmount,
+        int productDiscountAmount,
+        int couponDiscountAmount,
+        int pointDiscountAmount,
+        int totalDiscountAmount,
+        int deliveryTipAmount,
+        int cupDepositAmount,
+        int finalAmount,
         OrderDeliveryDestination deliveryDestination,
         OrderSchedule schedule,
         MemberCouponId memberCouponId,
-        Integer usedPoint
+        int usedPoint
     ) {
-        int normalizedTotalProduct = orZero(totalProductAmount);
-        int normalizedProductDiscount = orZero(productDiscountAmount);
-        int normalizedCouponDiscount = orZero(couponDiscountAmount);
-        int normalizedPointDiscount = orZero(pointDiscountAmount);
-        int normalizedTotalDiscount = orZero(totalDiscountAmount);
-        int normalizedDeliveryTip = orZero(deliveryTipAmount);
-        int normalizedCupDeposit = orZero(cupDepositAmount);
-        int normalizedFinalAmount = orZero(finalAmount);
-        int normalizedUsedPoint = orZero(usedPoint);
-
         validateAmountConsistency(
-            normalizedTotalProduct,
-            normalizedProductDiscount,
-            normalizedCouponDiscount,
-            normalizedPointDiscount,
-            normalizedTotalDiscount,
-            normalizedDeliveryTip,
-            normalizedCupDeposit,
-            normalizedFinalAmount,
-            normalizedUsedPoint
+            totalProductAmount,
+            productDiscountAmount,
+            couponDiscountAmount,
+            pointDiscountAmount,
+            totalDiscountAmount,
+            deliveryTipAmount,
+            cupDepositAmount,
+            finalAmount,
+            usedPoint
         );
 
-        this.totalProductAmount = normalizedTotalProduct;
-        this.productDiscountAmount = normalizedProductDiscount;
-        this.couponDiscountAmount = normalizedCouponDiscount;
-        this.pointDiscountAmount = normalizedPointDiscount;
-        this.totalDiscountAmount = normalizedTotalDiscount;
-        this.deliveryTipAmount = normalizedDeliveryTip;
-        this.cupDepositAmount = normalizedCupDeposit;
-        this.finalAmount = normalizedFinalAmount;
+        this.totalProductAmount = totalProductAmount;
+        this.productDiscountAmount = productDiscountAmount;
+        this.couponDiscountAmount = couponDiscountAmount;
+        this.pointDiscountAmount = pointDiscountAmount;
+        this.totalDiscountAmount = totalDiscountAmount;
+        this.deliveryTipAmount = deliveryTipAmount;
+        this.cupDepositAmount = cupDepositAmount;
+        this.finalAmount = finalAmount;
         this.deliveryDestination = deliveryDestination != null ? deliveryDestination : OrderDeliveryDestination.none();
         this.schedule = schedule != null ? schedule : OrderSchedule.none();
         this.memberCouponId = memberCouponId;
-        this.usedPoint = normalizedUsedPoint;
+        this.usedPoint = usedPoint;
     }
 
     private static void validateAmountConsistency(
@@ -460,11 +440,7 @@ public class Order {
         }
     }
 
-    private static int orZero(Integer value) {
-        return value != null ? value : 0;
-    }
-
-    public void updateEarnedPoint(Integer earnedPoint) {
+    public void updateEarnedPoint(int earnedPoint) {
         this.earnedPoint = earnedPoint;
     }
 }

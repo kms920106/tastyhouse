@@ -12,13 +12,13 @@ public class OrderProductOption {
     private final String optionGroupName;
     private final ProductOptionId optionId;
     private final String optionName;
-    private final Integer additionalPrice;
+    private final int additionalPrice;
 
     private final String optionGroupType;
 
     private final Integer cupCount;
 
-    private final Integer depositAmount;
+    private final int depositAmount;
 
     private OrderProductOption(
         Long id,
@@ -27,10 +27,10 @@ public class OrderProductOption {
         String optionGroupName,
         ProductOptionId optionId,
         String optionName,
-        Integer additionalPrice,
+        int additionalPrice,
         String optionGroupType,
         Integer cupCount,
-        Integer depositAmount
+        int depositAmount
     ) {
         this.id = id;
         this.orderProductId = orderProductId;
@@ -41,7 +41,7 @@ public class OrderProductOption {
         this.additionalPrice = additionalPrice;
         this.optionGroupType = optionGroupType;
         this.cupCount = cupCount;
-        this.depositAmount = depositAmount != null ? depositAmount : 0;
+        this.depositAmount = depositAmount;
     }
 
     public static OrderProductOption of(
@@ -50,10 +50,10 @@ public class OrderProductOption {
         String optionGroupName,
         ProductOptionId optionId,
         String optionName,
-        Integer additionalPrice,
+        int additionalPrice,
         String optionGroupType,
         Integer cupCount,
-        Integer depositAmount
+        int depositAmount
     ) {
         return new OrderProductOption(
             null,
@@ -62,7 +62,7 @@ public class OrderProductOption {
             optionGroupName,
             optionId,
             optionName,
-            additionalPrice != null ? additionalPrice : 0,
+            additionalPrice,
             optionGroupType,
             cupCount,
             depositAmount
@@ -76,10 +76,10 @@ public class OrderProductOption {
         String optionGroupName,
         ProductOptionId optionId,
         String optionName,
-        Integer additionalPrice,
+        int additionalPrice,
         String optionGroupType,
         Integer cupCount,
-        Integer depositAmount
+        int depositAmount
     ) {
         return new OrderProductOption(
             id,
@@ -119,7 +119,7 @@ public class OrderProductOption {
         return this.optionName;
     }
 
-    public Integer getAdditionalPrice() {
+    public int getAdditionalPrice() {
         return this.additionalPrice;
     }
 
@@ -131,7 +131,7 @@ public class OrderProductOption {
         return this.cupCount;
     }
 
-    public Integer getDepositAmount() {
+    public int getDepositAmount() {
         return this.depositAmount;
     }
 }

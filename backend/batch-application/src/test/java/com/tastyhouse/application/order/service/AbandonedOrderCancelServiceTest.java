@@ -186,16 +186,6 @@ class AbandonedOrderCancelServiceTest {
     }
 
     @Test
-    @DisplayName("사용 포인트가 null이면 0으로 보고 환급하지 않는다")
-    void treatsNullUsedPointAsZero() {
-        given(Optional.empty(), order(OrderStatus.PENDING, null, null));
-
-        service.cancelAbandonedOrder(ORDER_ID.value());
-
-        verifyNoInteractions(pointLedgerService);
-    }
-
-    @Test
     @DisplayName("혜택 반환 중 예외가 나면 삼키지 않고 밖으로 전파한다")
     void propagatesBenefitReturnFailure() {
         given(Optional.empty(), order(OrderStatus.PENDING, 500, MEMBER_COUPON_ID));
@@ -233,7 +223,7 @@ class AbandonedOrderCancelServiceTest {
         when(orderLoadPort.findByIdIncludingDeletedForUpdate(ORDER_ID)).thenReturn(Optional.of(order));
     }
 
-    private static Order order(OrderStatus orderStatus, Integer usedPoint, MemberCouponId memberCouponId) {
+    private static Order order(OrderStatus orderStatus, int usedPoint, MemberCouponId memberCouponId) {
         return Order.reconstitute(
             ORDER_ID.value(), MEMBER_ID, ShopId.of(1L), "ORD-1", null, orderStatus,
             "주문자", "01012345678", "orderer@tastyhouse.com",

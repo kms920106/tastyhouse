@@ -110,8 +110,8 @@ class PaymentCancellationService {
             paymentId,
             order.getMemberId(),
             order.getMemberCouponId(),
-            orZero(order.getUsedPoint()),
-            orZero(order.getEarnedPoint())
+            order.getUsedPoint(),
+            order.getEarnedPoint()
         ));
 
         domainEventPublisher.publish(new PaymentCancelledEvent(
@@ -173,16 +173,12 @@ class PaymentCancellationService {
             couponIssueService.restoreCoupon(order.getMemberCouponId());
         }
 
-        int usedPoint = order.getUsedPoint() == null ? 0 : order.getUsedPoint();
+        int usedPoint = order.getUsedPoint();
         if (usedPoint > 0) {
             pointLedgerService.refundPoints(order.getMemberId(), usedPoint, ADMIN_UNPAID_POINT_REFUND_REASON);
         }
 
         return PaymentCancelCode.SUCCESS;
-    }
-
-    private static int orZero(Integer point) {
-        return point == null ? 0 : point;
     }
 
     private Order loadOrder(PaymentCancellationActor actor, OrderId orderId) {

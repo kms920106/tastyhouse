@@ -53,6 +53,7 @@
   - 신규 생성 `of(...)`(또는 `create(...)`/`register(...)`)와 DB 재구성 전용 `reconstitute(id, ..., createdAt, updatedAt)` 두 팩토리만 공개한다. `reconstitute`는 인프라(매퍼)만 호출하며(불변식 우회 방지, Javadoc 명시), `id`는 미영속이면 null이다. Java 계층에 생성 경로가 없는 read-only 애그리거트는 `reconstitute`만 둔다(reference: `shop/model/ProhibitedWord`). 조회 전용이고 도메인 불변식도 없는 데이터는 애그리거트를 두지 않고 infra `<ctx>/query/`의 Result DTO로만 노출한다(reference: `search`의 추천 검색어 — 도메인 모델 없이 `infrastructure/search/query/RecommendedKeywordResult`만 존재).
   - **재대입되지 않는 필드는 `final`로 선언**한다. `@Entity`와 달리 순수 POJO는 JPA 프록시/리플렉션 제약이 없으므로, 생성자(팩토리) 이후 상태전이로 바뀌지 않는 필드는 `id`뿐 아니라 상태 필드까지 모두 `final`로 둔다(전이되는 필드만 non-final). 불변성을 컴파일러가 강제하고 IntelliJ `may be 'final'` 경고를 차단한다. reference: `admin`의 `Admin`(update 경로 없어 전 필드 `final`).
   - **VO는 Java `record`로 선언**한다(검증은 compact constructor). 접근자는 record accessor(`value()`)로 통일하고 `toString()` 오버라이드는 남기지 않는다. reference: `shared/vo/PhoneNumber`, `shared/vo/VerificationCode`, `product/vo/ProductDiscountInfo`. 이 모듈의 VO는 JPA `@Embedded` 대상이 아니다 — jpa 엔티티는 자기 소유 `@Embeddable` record(`PhoneNumberEmbeddable`·`VerificationCodeEmbeddable`·`ProductDiscountInfoEmbeddable`·`OrderDeliveryDestinationEmbeddable`·`OrderScheduleEmbeddable`)를 매핑하고 컬럼 매핑(`@AttributeOverride`)도 jpa가 소유한다. 그래서 Hibernate canonical 생성자 요건과 알파벳순 컴포넌트 규약(`backend/infrastructure/jpa/src/test/java/com/tastyhouse/infrastructure/jpa/shared/persistence/EmbeddedRecordComponentOrderTest.java`)은 그 Embeddable record에 걸린다. 그래도 VO 컴포넌트 순서는 함부로 바꾸지 않는다 — jpa `XxxMapper`의 위치 기반 `new` 호출이 같은 타입끼리 조용히 어긋날 수 있다.
+  - **항상 값이 있는 금액·수량·포인트는 `int`로 둔다.** DB가 `NOT NULL`이고 호출부가 항상 값을 주는 값은 필드·팩토리와 메서드의 파라미터·getter를 모두 `int`로 선언하고, null을 0이나 1로 바꾸지 않는다. null 대체가 있으면 금액을 빠뜨린 호출이 에러 없이 0원으로 저장된다. null에 뜻이 있는 값(`OrderProduct.discountPrice` = 할인 없음, `OrderProductOption.cupCount` = 보증금 옵션 아님)은 `Integer`로 둔다. 생략을 허용하는 요청값은 도메인 모델이 아니라 요청을 받는 서비스에서 기본값으로 바꾼다(예: `OrderPlacementService#orZero`). reference: `order/model/Order`. 경위는 [결정 0139](#decision-0139).
 - **write 포트는 `application/<ctx>/port/out/write/`에 있다**(`XxxLoadPort`·`XxxSavePort`). write 포트에는 `findById`/`save`/`saveImmediately`/`delete`/`existsByX`(중복 검증)/`findByNaturalKey`/검증용 `countByX`/락 획득용 조회처럼 **불변식 검증·상태 전이에 필요한** 조회만 둔다. Result DTO·`PageResult` 반환, 조인 투영, 목록·검색·페이징 등 **표현 목적 조회는 write 포트에 두지 않고** `application`의 `{Ctx}QueryPort`(구현은 `infrastructure:jpa`의 `<ctx>/query/`)가 소유한다. 판정 기준: "이 조회가 없으면 불변식 검증이나 상태 전이가 불가능한가?"
 - **포트를 주입받는 도메인 서비스는 `application/<ctx>/service/`에 있다** — `@Service`를 달고, 쓰는 앱 수에 따라 코어 `application-core` 또는 `{앱}-application` 모듈에 놓여 스캔으로 등록된다([결정 0036](../AGENTS.md#decision-0036)). 이 모듈에는 **포트를 주입받지 않는 순수 계산기·정책과 그 입출력 record**(`<ctx>/model/`)만 둔다. 판정은 기계적이다 — 포트(write 포트·출력 포트·이벤트 발행 포트)나 그것을 주입받는 서비스를 생성자로 받으면 application, 아니면 domain이다(domain은 application을 볼 수 없으므로 순수 로직이 application 서비스를 주입해야 하면 그 로직도 application으로 간다 — `application-core`의 `shop/service/ShopRiderGuideValidator`가 그 사례).
 - **순수 계산기·정책은 `@Service`/`@Component`/`@Transactional`을 붙이지 않는다.** 이 모듈이 spring-free라 애노테이션을 달 수 없으므로, 빈이 필요한 7개(`ProductExposureCalculator`·`CupDepositPolicy`·`StorePriceBadgePolicy`·`ShopOperatingStatusCalculator`·`ShopDeliveryTipCalculator`·`ShopNextOpenTimeCalculator`·`ScheduledOrderSlotCalculator`)는 `application-core`의 `shared/config/SharedBeanConfig` `@Bean`으로 등록된다. **새 순수 로직에 빈이 필요하면 `SharedBeanConfig`에 `@Bean`을 추가한다.** 트랜잭션 경계는 이를 호출하는 유스케이스 서비스가 소유한다.
@@ -497,3 +498,44 @@ domain의 `<ctx>/service/`에 남아 있던 순수 계산기·정책·검증기�
 - FQN만 바뀌었습니다. 동작·빈 이름·API·DB는 변경이 없습니다.
 - `backend/application-core/AGENTS.md`의 앱 네임스페이스 View 표(`ShopStorePriceVerificationViewResult` 행)는 미충족 사유 타입 `StorePriceUnverifiedItem`이 `domain.product.service`에 있어 api 모듈의 carve-out 어디에도 들어가지 않는다고 적었습니다. 이 결정으로 패키지가 `domain.product.model`로 바뀌었고, `UnverifiedItem`으로 옮겨 담는 이유(api 모듈은 `com.tastyhouse.domain..`을 전면 금지)는 그대로입니다.
 - 03a 시점 문서에서 domain `<ctx>/service/`를 가리키는 서술은 `<ctx>/model/`로 읽어야 합니다.
+
+<a id="decision-0139"></a>
+
+### 0139. 항상 값이 있는 금액·수량은 도메인 모델에서 `int`로 받고 null을 0으로 바꾸지 않는다
+
+- 상태: 채택
+- 결정 커밋: 미정
+- 대체한 결정: —
+
+#### 맥락
+
+- 주문 도메인 모델 `Order`(주문서)·`OrderProduct`(주문한 메뉴 한 줄)·`OrderProductOption`(그 줄의 선택 항목)은 금액·수량을 null이 될 수 있는 `Integer`로 받고, null이면 0이나 1로 바꿨습니다.
+- 그래서 호출 코드가 금액을 빠뜨려도 에러 없이 0원 주문이 저장될 수 있었습니다. DB의 `NOT NULL` 제약도 값이 이미 0으로 바뀐 뒤라 막지 못했습니다.
+- 운영 코드의 호출부는 모두 null이 아닌 값을 넘기고 있었고, 대응하는 DB 컬럼도 모두 `NOT NULL`이었습니다.
+
+#### 이전 규칙
+
+금액·수량의 타입과 null 처리에 대한 규칙이 없었습니다. 모델마다 생성자나 팩토리에서 null을 기본값으로 바꿨습니다.
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| 항상 값이 있는 금액·수량·포인트의 필드·파라미터·getter | `Integer` | `int` |
+| 호출부가 값을 빠뜨렸을 때 | 0이나 1로 저장 | 컴파일 에러, 또는 값이 null인 `Integer` 변수면 `NullPointerException`으로 롤백 |
+| `OrderProduct.discountPrice`·`OrderProductOption.cupCount` | `Integer` | `Integer` (유지 — null에 뜻이 있음) |
+| 생략 가능한 요청값(`cupDepositAmount`)의 기본값 | `OrderPlacementService#orZero` | 같음 |
+| getter를 쓰는 서비스(`PaymentCancellationService`·`AbandonedOrderCancelService`)의 null 대체 | 있음 | 없음 |
+
+#### 근거
+
+- 누락을 저장 시점이 아니라 컴파일 시점에 드러냅니다.
+- 파라미터만 `int`로 바꾸고 getter를 `Integer`로 두면 값을 쓰는 쪽이 계속 null을 의심해야 하므로 getter까지 바꿉니다.
+- 가드 테스트는 두지 않습니다. 생략 가능한 입력의 정당한 기본값과 기계로 구분되지 않아 오탐이 나기 때문입니다.
+
+#### 결과·감수한 손실
+
+- API 요청·응답·에러코드와 DB 스키마는 바뀌지 않았습니다.
+- 운영 DB의 해당 컬럼이 `schema.sql`과 달리 NULL을 허용하고 NULL 행이 있으면 주문을 불러올 때 500이 납니다. `ddl-auto: validate`는 NULL 허용 여부를 검사하지 않으므로 배포 전에 `information_schema`로 확인해야 합니다.
+- 같은 모양의 null 대체가 `Point`·`PaymentBenefitSettlementMapper`·`ProductOption`·`ProductCommonOption`·`Coupon`에 남아 있습니다. 상품 옵션과 쿠폰은 입력 생략을 허용하는지 먼저 확인해야 합니다.
+- null 대체 없이 `Integer`로 선언된 `NOT NULL` 값도 남아 있습니다(예: `Product.originalPrice`, `ProductPrice.deliveryPrice`, `PointHistory.pointAmount`, `Coupon.discountAmount`, `StorePriceVerificationItem.storePrice`). 새로 만들거나 고칠 때 이 규칙을 따릅니다.

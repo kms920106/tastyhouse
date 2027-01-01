@@ -14,13 +14,13 @@ public class OrderProduct {
 
     private final String priceName;
     private final UploadedFileId imageFileId;
-    private final Integer quantity;
-    private final Integer originalPrice;
+    private final int quantity;
+    private final int originalPrice;
     private final Integer discountPrice;
-    private Integer totalOptionPrice;
-    private Integer totalPrice;
+    private int totalOptionPrice;
+    private int totalPrice;
 
-    private Integer cupDepositAmount;
+    private int cupDepositAmount;
 
     private OrderProduct(
         Long id,
@@ -29,12 +29,12 @@ public class OrderProduct {
         String name,
         String priceName,
         UploadedFileId imageFileId,
-        Integer quantity,
-        Integer originalPrice,
+        int quantity,
+        int originalPrice,
         Integer discountPrice,
-        Integer totalOptionPrice,
-        Integer totalPrice,
-        Integer cupDepositAmount
+        int totalOptionPrice,
+        int totalPrice,
+        int cupDepositAmount
     ) {
         this.id = id;
         this.orderId = orderId;
@@ -47,7 +47,7 @@ public class OrderProduct {
         this.discountPrice = discountPrice;
         this.totalOptionPrice = totalOptionPrice;
         this.totalPrice = totalPrice;
-        this.cupDepositAmount = cupDepositAmount != null ? cupDepositAmount : 0;
+        this.cupDepositAmount = cupDepositAmount;
     }
 
     public static OrderProduct of(
@@ -56,12 +56,12 @@ public class OrderProduct {
         String name,
         String priceName,
         UploadedFileId imageFileId,
-        Integer quantity,
-        Integer originalPrice,
+        int quantity,
+        int originalPrice,
         Integer discountPrice,
-        Integer totalOptionPrice,
-        Integer totalPrice,
-        Integer cupDepositAmount
+        int totalOptionPrice,
+        int totalPrice,
+        int cupDepositAmount
     ) {
         return new OrderProduct(
             null,
@@ -70,12 +70,12 @@ public class OrderProduct {
             name,
             priceName,
             imageFileId,
-            quantity != null ? quantity : 1,
-            originalPrice != null ? originalPrice : 0,
+            quantity,
+            originalPrice,
             discountPrice,
-            totalOptionPrice != null ? totalOptionPrice : 0,
-            totalPrice != null ? totalPrice : 0,
-            cupDepositAmount != null ? cupDepositAmount : 0
+            totalOptionPrice,
+            totalPrice,
+            cupDepositAmount
         );
     }
 
@@ -86,12 +86,12 @@ public class OrderProduct {
         String name,
         String priceName,
         UploadedFileId imageFileId,
-        Integer quantity,
-        Integer originalPrice,
+        int quantity,
+        int originalPrice,
         Integer discountPrice,
-        Integer totalOptionPrice,
-        Integer totalPrice,
-        Integer cupDepositAmount
+        int totalOptionPrice,
+        int totalPrice,
+        int cupDepositAmount
     ) {
         return new OrderProduct(
             id,
@@ -109,13 +109,13 @@ public class OrderProduct {
         );
     }
 
-    public void updatePrices(Integer totalOptionPrice, Integer totalPrice, Integer cupDepositAmount) {
+    public void updatePrices(int totalOptionPrice, int totalPrice, int cupDepositAmount) {
         this.totalOptionPrice = totalOptionPrice;
         this.totalPrice = totalPrice;
-        this.cupDepositAmount = cupDepositAmount != null ? cupDepositAmount : 0;
+        this.cupDepositAmount = cupDepositAmount;
     }
 
-    public Integer getCupDepositAmount() {
+    public int getCupDepositAmount() {
         return this.cupDepositAmount;
     }
 
@@ -143,11 +143,11 @@ public class OrderProduct {
         return this.imageFileId;
     }
 
-    public Integer getQuantity() {
+    public int getQuantity() {
         return this.quantity;
     }
 
-    public Integer getOriginalPrice() {
+    public int getOriginalPrice() {
         return this.originalPrice;
     }
 
@@ -155,11 +155,11 @@ public class OrderProduct {
         return this.discountPrice;
     }
 
-    public Integer getTotalOptionPrice() {
+    public int getTotalOptionPrice() {
         return this.totalOptionPrice;
     }
 
-    public Integer getTotalPrice() {
+    public int getTotalPrice() {
         return this.totalPrice;
     }
 
