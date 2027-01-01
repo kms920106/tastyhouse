@@ -57,7 +57,6 @@ export default function ShopOrderMenuDetailOptionForm({
       productId,
       shopId,
       optionGroups,
-      options,
       getOptionsData,
       priceId: selectedPriceId ?? undefined,
       priceSelectionRequired,

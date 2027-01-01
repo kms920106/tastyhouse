@@ -8,7 +8,7 @@ interface Props {
   cupDepositOptionGroups: ProductOptionGroup[]
   options: Record<number, number | number[]>
   onRadioSelect: (groupId: number, optionId: number) => void
-  onCheckboxToggle: (groupId: number, optionId: number, maxSelect: number) => void
+  onCheckboxToggle: (groupId: number, optionId: number, maxSelect: number | null) => void
 }
 
 export default function ShopOrderMenuDetailOptionList({

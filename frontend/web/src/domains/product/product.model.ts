@@ -38,8 +38,8 @@ export interface ProductOptionGroup {
   description: string | null
   required: boolean
   multipleSelect: boolean
-  minSelect: number
-  maxSelect: number
+  minSelect: number | null
+  maxSelect: number | null
   common: boolean
   groupType: ProductOptionGroupType
   options: ProductOption[]

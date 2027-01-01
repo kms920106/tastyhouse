@@ -11,7 +11,6 @@ interface UseCartActionParams {
   productId: number
   shopId: number
   optionGroups: ProductOptionGroup[]
-  options: Record<number, number | number[]>
   getOptionsData: () => CartSelectedOption[]
   /**
    * 손님이 고른 가격 행 id. 가격이 1개인 메뉴는 `undefined` 다.
@@ -28,7 +27,6 @@ export function useCartAction({
   productId,
   shopId,
   optionGroups,
-  options,
   getOptionsData,
   priceId,
   priceSelectionRequired = false,
@@ -36,19 +34,35 @@ export function useCartAction({
   const router = useRouter()
   const [showShopChangeModal, setShowShopChangeModal] = useState(false)
 
-  const validateRequiredOptions = useCallback((): boolean => {
-    const missingRequired = optionGroups.filter((group) => {
-      if (!group.required) return false
-      const selected = options[group.id]
-      if (group.multipleSelect) return (selected as number[]).length < group.minSelect
-      return selected === -1
+  // 서버 OrderProductValidationService#validateSelectCount 와 같은 기준이다. 한쪽을 바꾸면 함께 바꾼다.
+  const validateOptionSelectCounts = useCallback((): boolean => {
+    const selectedOptions = getOptionsData()
+    const missingRequired: string[] = []
+    const belowMinSelect: string[] = []
+
+    optionGroups.forEach((group) => {
+      const selectedCount = selectedOptions.filter((option) => option.groupId === group.id).length
+      if (selectedCount === 0) {
+        if (group.required) missingRequired.push(group.name)
+        return
+      }
+      if (group.minSelect != null && selectedCount < group.minSelect) {
+        belowMinSelect.push(`${group.name}(${group.minSelect}개 이상)`)
+      }
     })
+
+    const messages: string[] = []
     if (missingRequired.length > 0) {
-      toast(`필수 옵션을 선택해 주세요: ${missingRequired.map((g) => g.name).join(', ')}`)
-      return false
+      messages.push(`필수 옵션을 선택해 주세요: ${missingRequired.join(', ')}`)
     }
-    return true
-  }, [optionGroups, options])
+    if (belowMinSelect.length > 0) {
+      messages.push(`옵션을 더 골라 주세요: ${belowMinSelect.join(', ')}`)
+    }
+    if (messages.length === 0) return true
+
+    toast(messages.join('\n'))
+    return false
+  }, [optionGroups, getOptionsData])
 
   const executeAddToCart = useCallback(
     (replace = false) => {
@@ -71,14 +85,14 @@ export function useCartAction({
       toast(PRODUCT_PRICE_COPY.SELECT_REQUIRED)
       return
     }
-    if (!validateRequiredOptions()) return
+    if (!validateOptionSelectCounts()) return
     const currentCartShopId = getCartShopId()
     if (currentCartShopId === null || currentCartShopId === shopId) {
       executeAddToCart()
       return
     }
     setShowShopChangeModal(true)
-  }, [shopId, priceSelectionRequired, priceId, validateRequiredOptions, executeAddToCart])
+  }, [shopId, priceSelectionRequired, priceId, validateOptionSelectCounts, executeAddToCart])
 
   const handleConfirmShopChange = useCallback(() => {
     setShowShopChangeModal(false)

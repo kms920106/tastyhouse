@@ -47,13 +47,14 @@ export function useProductOptionSelection(optionGroups: ProductOptionGroup[]) {
   )
 
   const handleCheckboxToggle = useCallback(
-    (groupId: number, optionId: number, maxSelect: number) => {
+    (groupId: number, optionId: number, maxSelect: number | null) => {
       setOptions((prev) => {
         const current = prev[groupId] as number[]
         if (current.includes(optionId)) {
           return { ...prev, [groupId]: current.filter((id) => id !== optionId) }
         }
-        if (current.length >= maxSelect) return prev
+        // 점주가 최대 개수를 비워 두면 null 이고 제한이 없다는 뜻이다.
+        if (maxSelect != null && current.length >= maxSelect) return prev
         return { ...prev, [groupId]: [...current, optionId] }
       })
     },
