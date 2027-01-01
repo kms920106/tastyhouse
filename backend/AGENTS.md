@@ -55,7 +55,7 @@
 | `admin-api/` | 관리자용 REST API의 **인바운드 어댑터**(컨트롤러 + `request/` + `response/`) + config·security 정책·부트스트랩. application 계층은 `application-core` + `admin-application`이 소유한다 (see `admin-api/AGENTS.md`) |
 | `application-core/` | application 계층의 코어 — 2개 앱 이상이 쓰는 도메인 서비스·도메인 이벤트 리스너(`<ctx>/listener`)·`@Configuration`·`shared/**`·앱 전용 SPI 포트를 뺀 모든 `port.out` 계약. 앱 하나만 쓰는 UseCase·Command·서비스·앱 전용 SPI 포트는 앱 모듈 `web-application/`·`admin-application/`·`ceo-application/`·`batch-application/`(각 `AGENTS.md`)이 담는다. 앱 소속은 Gradle 모듈이 표현하고, 자바 패키지는 5모듈이 `com.tastyhouse.application..`을 나눠 쓴다(split package). `io.swagger`·`apicommon` import가 0건이고 그 상태를 `applicationShouldNotDependOnSwagger`·`applicationShouldNotDependOnApiCommon`이 고정한다. infra를 컴파일 클래스패스에 두지 않는다 (see `application-core/AGENTS.md`) |
 | `ceo-api/` | 점주(매장 오너)용 REST API의 **인바운드 어댑터**(컨트롤러 + `request/` + `response/`) + config·security 정책·부트스트랩. application 계층은 `application-core` + `ceo-application`이 소유한다 (see `ceo-api/AGENTS.md`) |
-| `batch-module/` | 배치 앱의 **부트스트랩 + driving adapter**(`@Scheduled` 트리거 9종) 전담 독립 실행 모듈 (see `batch-module/AGENTS.md`) |
+| `batch-module/` | 배치 앱의 **부트스트랩 + driving adapter**(`@Scheduled` 트리거 12종) 전담 독립 실행 모듈 (see `batch-module/AGENTS.md`) |
 | `docs/` | 설계 문서 — 소셜 로그인 가이드, 결제 연동 가이드 |
 | `gradle/` | Gradle Wrapper 바이너리/설정 |
 | `json/` | 외부 자격 증명 JSON (예: Firebase 서비스 계정) |

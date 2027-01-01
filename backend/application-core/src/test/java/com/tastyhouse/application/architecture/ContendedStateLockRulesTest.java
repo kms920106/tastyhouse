@@ -173,6 +173,7 @@ class ContendedStateLockRulesTest {
         "ShopCeoAssignmentHistorySavePort",
         "ShopChangeHistorySavePort",
         "ShopNoticeImageSavePort",
+        "ShopRatingSavePort",
         "ShopRequestCommentSavePort",
         "TossPaymentRecordSavePort"
     );

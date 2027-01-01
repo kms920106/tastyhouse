@@ -10,6 +10,7 @@ import com.tastyhouse.domain.exception.BusinessException;
 import com.tastyhouse.domain.member.vo.MemberId;
 import com.tastyhouse.domain.order.vo.OrderId;
 import com.tastyhouse.domain.product.vo.ProductId;
+import com.tastyhouse.domain.review.event.ReviewRatingAffectedEvent;
 import com.tastyhouse.domain.review.model.Review;
 import com.tastyhouse.domain.shop.vo.ShopId;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
@@ -26,11 +27,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ReviewLifecycleServiceTest {
 
     private FakeReviewPersistence reviewPersistence;
+    private FakeDomainEventPublisher domainEventPublisher;
     private ReviewLifecycleService reviewLifecycleService;
 
     @BeforeEach
     void setUp() {
         reviewPersistence = new FakeReviewPersistence();
+        domainEventPublisher = new FakeDomainEventPublisher();
         FakeReviewLikePersistence fakeReviewLikePersistence = new FakeReviewLikePersistence();
         FakeTagPersistence fakeTagPersistence = new FakeTagPersistence();
         reviewLifecycleService = new ReviewLifecycleService(
@@ -42,7 +45,7 @@ class ReviewLifecycleServiceTest {
             fakeReviewLikePersistence,
             fakeTagPersistence,
             fakeTagPersistence,
-            new FakeDomainEventPublisher()
+            domainEventPublisher
         );
     }
 
@@ -139,5 +142,71 @@ class ReviewLifecycleServiceTest {
         assertThat(reviewPersistence.lockedIds()).containsExactly(review.getId());
         assertThat(modified.getContent()).isEqualTo("고친 내용");
         assertThat(modified.isHidden()).isTrue();
+    }
+
+    @Test
+    @DisplayName("리뷰를 등록하면 그 가게의 평점 재계산 이벤트를 발행한다")
+    void register_publishesRatingAffected() {
+        Review review = registerReview();
+
+        assertRatingAffected(review);
+    }
+
+    @Test
+    @DisplayName("리뷰를 수정하면 그 가게의 평점 재계산 이벤트를 발행한다")
+    void modify_publishesRatingAffected() {
+        Review review = registerReview();
+        int publishedBefore = ratingAffectedEvents().size();
+
+        reviewLifecycleService.modify(
+            review.getReviewId(), MemberId.of(3L), 1, 1, 1, "고친 내용", List.of(), List.of(), null, null
+        );
+
+        assertThat(ratingAffectedEvents()).hasSize(publishedBefore + 1);
+        assertRatingAffected(review);
+    }
+
+    @Test
+    @DisplayName("작성자가 리뷰를 삭제하면 그 가게의 평점 재계산 이벤트를 발행한다")
+    void removeOwnedBy_publishesRatingAffected() {
+        Review review = registerReview();
+        int publishedBefore = ratingAffectedEvents().size();
+
+        reviewLifecycleService.removeOwnedBy(review.getReviewId(), MemberId.of(3L), ProductId.of(2L));
+
+        assertThat(ratingAffectedEvents()).hasSize(publishedBefore + 1);
+        assertRatingAffected(review);
+    }
+
+    @Test
+    @DisplayName("관리자가 리뷰를 삭제하면 그 가게의 평점 재계산 이벤트를 발행한다")
+    void remove_publishesRatingAffected() {
+        Review review = registerReview();
+        int publishedBefore = ratingAffectedEvents().size();
+
+        reviewLifecycleService.remove(review.getReviewId());
+
+        assertThat(ratingAffectedEvents()).hasSize(publishedBefore + 1);
+        assertRatingAffected(review);
+    }
+
+    private Review registerReview() {
+        return reviewLifecycleService.register(
+            ShopId.of(1L), ProductId.of(2L), MemberId.of(3L), null,
+            5, 5, 5, "맛있어요", List.of(), List.of(), false, null, null
+        ).review();
+    }
+
+    private void assertRatingAffected(Review review) {
+        ReviewRatingAffectedEvent event = ratingAffectedEvents().getLast();
+        assertThat(event.reviewId()).isEqualTo(review.getReviewId());
+        assertThat(event.shopId()).isEqualTo(ShopId.of(1L));
+    }
+
+    private List<ReviewRatingAffectedEvent> ratingAffectedEvents() {
+        return domainEventPublisher.publishedEvents().stream()
+            .filter(ReviewRatingAffectedEvent.class::isInstance)
+            .map(ReviewRatingAffectedEvent.class::cast)
+            .toList();
     }
 }

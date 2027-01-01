@@ -25,6 +25,7 @@ public final class IntegrationFixtures {
         "POINT",
         "MEMBER_COUPON",
         "COUPON",
+        "REVIEW",
         "PRODUCT_OPTION",
         "PRODUCT_OPTION_GROUP",
         "PRODUCT",
@@ -66,6 +67,15 @@ public final class IntegrationFixtures {
             "INSERT INTO SHOP (station_id, name, latitude, longitude, created_at, updated_at) "
                 + "VALUES (?, ?, ?, ?, ?, ?)",
             1L, name, 37.5, 127.0, now, now
+        );
+    }
+
+    public long insertReview(long shopId, double totalRating, boolean hidden) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO REVIEW (shop_id, product_id, member_id, content, total_rating, is_hidden, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            shopId, 1L, 1L, "배치 통합 테스트 리뷰", totalRating, hidden, now, now
         );
     }
 

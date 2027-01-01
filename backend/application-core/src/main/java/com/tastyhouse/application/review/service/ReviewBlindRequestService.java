@@ -12,6 +12,7 @@ import com.tastyhouse.domain.exception.DomainException;
 import com.tastyhouse.domain.file.vo.UploadedFileId;
 import com.tastyhouse.domain.member.vo.MemberId;
 import com.tastyhouse.domain.review.event.ReviewBlindApprovedEvent;
+import com.tastyhouse.domain.review.event.ReviewRatingAffectedEvent;
 import com.tastyhouse.domain.review.model.Review;
 import com.tastyhouse.domain.review.model.ReviewBlindReason;
 import com.tastyhouse.domain.review.model.ReviewBlindRequest;
@@ -118,6 +119,7 @@ public class ReviewBlindRequestService {
             request.getBlindUntil(),
             now
         ));
+        domainEventPublisher.publish(new ReviewRatingAffectedEvent(request.getReviewId(), review.getShopId(), now));
 
         shopRequestIndexRecorder.syncBlindRequestStatus(request.getId(), toShopRequestStatus(request.getStatus()), null);
     }
@@ -170,6 +172,9 @@ public class ReviewBlindRequestService {
         reviewLoadPort.findByIdForUpdate(request.getReviewId()).ifPresent(review -> {
             review.unhide();
             reviewSavePort.save(review);
+            domainEventPublisher.publish(
+                new ReviewRatingAffectedEvent(review.getReviewId(), review.getShopId(), LocalDateTime.now())
+            );
         });
 
         shopRequestIndexRecorder.syncBlindRequestStatus(request.getId(), toShopRequestStatus(request.getStatus()), null);

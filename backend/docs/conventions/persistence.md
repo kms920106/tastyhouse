@@ -217,10 +217,12 @@ reference 구현: `reservation` 도메인 — `backend/web-application/src/main/
 |---|---|---|---|
 | `PRODUCT.original_price` | `PRODUCT_PRICE` 중 `sort`(같으면 `id`)가 가장 작은 행의 `delivery_price` | `Product#syncOriginalPrice` · `Product#syncPrices` | `ProductBasePriceService` |
 | `PRODUCT.rating` · `review_count` | 노출 중인 메뉴 평가의 집계 | `Product#updateReviewStats` | `ProductReviewStatsService` |
+| `SHOP.rating` | 손님에게 보이는 리뷰(`is_hidden = 0`, `is_owner_only = 0`)의 `total_rating` 평균 | `ShopRatingSavePort#syncRating` · `#syncAllRatings` | `ShopReviewRatingEventListener`(가게 하나) · `ShopRatingRecalculationSchedulerService`(전체, 매일 04:30) |
 
-- **값을 바꾸려면 원천을 바꾼다.** 원천을 바꾼 트랜잭션에서 쓰는 클래스가 캐시를 맞춘다. 컬럼을 직접 바꾸는 도메인 메서드나 포트 메서드를 새로 만들지 않는다.
+- **값을 바꾸려면 원천을 바꾼다.** 원천을 바꾼 트랜잭션에서 쓰는 클래스가 캐시를 맞춘다. 평점처럼 잠깐 늦어도 되는 값은 커밋 뒤 리스너가 맞춘다. 컬럼을 직접 바꾸는 도메인 메서드나 포트 메서드를 새로 만들지 않는다.
 - **생성 시점은 예외다.** `Product.of`가 정가를 채우지만 `ProductRegistrationService#createProduct`가 같은 값으로 가격 행을 함께 만들어 일치한다.
 - **가드**: `backend/application-core/src/test/java/com/tastyhouse/application/architecture/DerivedColumnWriterRulesTest.java`의 `WRITERS` 맵(봉인 메서드 → 허용 클래스). `derivedColumnWritersShouldBeSealed`가 다른 클래스의 호출을 막고, `sealedDerivedColumnWritersShouldExist`가 시그니처 변경이나 쓰이지 않는 항목을 잡는다. 새 파생 캐시를 만들면 이 맵과 위 표에 함께 추가한다.
-- **한계**: 가드는 도메인 메서드 호출만 본다. QueryDSL bulk UPDATE나 SQL로 컬럼을 직접 바꾸는 코드는 잡지 못한다.
+- **포트로 쓰는 캐시는 엔티티 매핑에서 쓰기를 끈다.** `ShopJpaEntity.rating`은 `insertable = false, updatable = false`다. 일반 매핑이면 가게 정보를 저장할 때 읽어 둔 옛 값이 캐시를 덮는다.
+- **한계**: 가드는 봉인한 도메인·포트 메서드 호출만 본다. QueryDSL bulk UPDATE나 SQL로 컬럼을 직접 바꾸는 코드는 잡지 못한다.
 
 경위는 [결정 0120](../../AGENTS.md#decision-0120).

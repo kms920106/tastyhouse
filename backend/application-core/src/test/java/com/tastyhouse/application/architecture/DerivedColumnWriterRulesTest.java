@@ -21,13 +21,20 @@ class DerivedColumnWriterRulesTest {
     private static final String PRODUCT = "com.tastyhouse.domain.product.model.Product";
     private static final String PRODUCT_SERVICE_PACKAGE = "com.tastyhouse.application.product.service.";
 
+    private static final String SHOP_RATING_SAVE_PORT =
+        "com.tastyhouse.application.shop.port.out.write.ShopRatingSavePort";
+
     private static final Map<String, Set<String>> WRITERS = Map.of(
         PRODUCT + ".updateReviewStats(java.lang.Double, java.lang.Integer)",
         Set.of(PRODUCT_SERVICE_PACKAGE + "ProductReviewStatsService"),
         PRODUCT + ".syncOriginalPrice(java.lang.Integer)",
         Set.of(PRODUCT_SERVICE_PACKAGE + "ProductBasePriceService"),
         PRODUCT + ".syncPrices(java.lang.Integer, java.lang.Integer, java.math.BigDecimal)",
-        Set.of(PRODUCT_SERVICE_PACKAGE + "ProductBasePriceService")
+        Set.of(PRODUCT_SERVICE_PACKAGE + "ProductBasePriceService"),
+        SHOP_RATING_SAVE_PORT + ".syncRating(com.tastyhouse.domain.shop.vo.ShopId)",
+        Set.of("com.tastyhouse.application.shop.listener.ShopReviewRatingEventListener"),
+        SHOP_RATING_SAVE_PORT + ".syncAllRatings()",
+        Set.of("com.tastyhouse.application.shoprating.service.ShopRatingRecalculationSchedulerService")
     );
 
     private final JavaClasses classes = new ClassFileImporter()

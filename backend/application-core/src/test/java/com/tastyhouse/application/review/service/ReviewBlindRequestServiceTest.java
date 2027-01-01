@@ -12,6 +12,7 @@ import com.tastyhouse.domain.exception.BusinessException;
 import com.tastyhouse.domain.exception.DomainErrorCode;
 import com.tastyhouse.domain.member.vo.MemberId;
 import com.tastyhouse.domain.review.event.ReviewBlindApprovedEvent;
+import com.tastyhouse.domain.review.event.ReviewRatingAffectedEvent;
 import com.tastyhouse.domain.review.model.Review;
 import com.tastyhouse.domain.review.model.ReviewBlindReason;
 import com.tastyhouse.domain.review.model.ReviewBlindRequest;
@@ -115,6 +116,17 @@ class ReviewBlindRequestServiceTest {
         );
     }
 
+    private void assertRatingAffectedPublished(int times) {
+        assertThat(domainEventPublisher.publishedEvents())
+            .filteredOn(ReviewRatingAffectedEvent.class::isInstance)
+            .map(ReviewRatingAffectedEvent.class::cast)
+            .hasSize(times)
+            .allSatisfy(event -> {
+                assertThat(event.reviewId()).isEqualTo(ReviewId.of(REVIEW_ID));
+                assertThat(event.shopId()).isEqualTo(ShopId.of(SHOP_ID));
+            });
+    }
+
     @Nested
     @DisplayName("1회 제한")
     class OnceOnly {
@@ -203,6 +215,14 @@ class ReviewBlindRequestServiceTest {
                 .orElseThrow();
             assertThat(event.reviewerMemberId()).isEqualTo(MemberId.of(REVIEWER_MEMBER_ID));
             assertThat(event.blindUntil()).isEqualTo(NOW.plusDays(ReviewBlindRequest.BLIND_PERIOD_DAYS));
+        }
+
+        @Test
+        @DisplayName("승인하면 리뷰가 숨겨지므로 가게 평점 재계산 이벤트를 발행한다")
+        void approvePublishesRatingAffected() {
+            reviewBlindRequestService.approve(request(), NOW);
+
+            assertRatingAffectedPublished(1);
         }
     }
 
@@ -298,6 +318,17 @@ class ReviewBlindRequestServiceTest {
             assertThat(reviewPersistence.findById(ReviewId.of(REVIEW_ID)).orElseThrow().isHidden()).isFalse();
             assertThat(reviewBlindRequestPersistence.lockedIds()).containsExactly(requestId, requestId);
             assertThat(reviewPersistence.lockedIds()).containsExactly(REVIEW_ID, REVIEW_ID);
+        }
+
+        @Test
+        @DisplayName("만료하면 리뷰가 다시 노출되므로 가게 평점 재계산 이벤트를 발행한다")
+        void expirePublishesRatingAffected() {
+            Long requestId = request();
+            reviewBlindRequestService.approve(requestId, NOW);
+
+            reviewBlindRequestService.expire(requestId);
+
+            assertRatingAffectedPublished(2);
         }
 
         @Test

@@ -12,6 +12,7 @@ import com.tastyhouse.domain.order.vo.OrderId;
 import com.tastyhouse.domain.product.vo.ProductId;
 import com.tastyhouse.domain.review.event.ReviewCreatedEvent;
 import com.tastyhouse.domain.review.event.ReviewDeletedEvent;
+import com.tastyhouse.domain.review.event.ReviewRatingAffectedEvent;
 import com.tastyhouse.domain.review.model.Review;
 import com.tastyhouse.domain.review.model.ReviewImage;
 import com.tastyhouse.domain.review.model.ReviewLike;
@@ -116,6 +117,7 @@ class ReviewLifecycleService {
             productId,
             LocalDateTime.now()
         ));
+        publishRatingAffected(saved.getReviewId(), saved.getShopId());
 
         return new ReviewRegistration(saved, savedFileIds, savedTags);
     }
@@ -154,11 +156,13 @@ class ReviewLifecycleService {
         List<Long> savedFileIds = saveImages(reviewId, uploadedFileIds);
         List<String> savedTags = saveTags(reviewId, tags);
 
+        publishRatingAffected(reviewId, saved.getShopId());
+
         return new ReviewRegistration(saved, savedFileIds, savedTags);
     }
 
     public void removeOwnedBy(ReviewId reviewId, MemberId memberId, ProductId productId) {
-        reviewLoadPort.findByIdAndMemberId(reviewId, memberId)
+        Review review = reviewLoadPort.findByIdAndMemberId(reviewId, memberId)
             .orElseThrow(() -> new ApplicationException(ApplicationErrorCode.REVIEW_ACCESS_DENIED));
 
         deleteWithChildren(reviewId);
@@ -169,6 +173,7 @@ class ReviewLifecycleService {
             productId,
             LocalDateTime.now()
         ));
+        publishRatingAffected(reviewId, review.getShopId());
     }
 
     public void remove(ReviewId reviewId) {
@@ -183,6 +188,7 @@ class ReviewLifecycleService {
             review.getProductId(),
             LocalDateTime.now()
         ));
+        publishRatingAffected(reviewId, review.getShopId());
     }
 
     public boolean toggleLike(ReviewId reviewId, MemberId memberId) {
@@ -195,6 +201,10 @@ class ReviewLifecycleService {
         }
 
         return liked;
+    }
+
+    private void publishRatingAffected(ReviewId reviewId, ShopId shopId) {
+        domainEventPublisher.publish(new ReviewRatingAffectedEvent(reviewId, shopId, LocalDateTime.now()));
     }
 
     private void deleteWithChildren(ReviewId reviewId) {

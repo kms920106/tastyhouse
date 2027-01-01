@@ -654,7 +654,7 @@ CREATE TABLE SHOP
     name              VARCHAR(255)  NOT NULL UNIQUE,     -- 장소 이름
     latitude          DECIMAL(9, 6) NOT NULL,            -- 위도
     longitude         DECIMAL(9, 6) NOT NULL,            -- 경도
-    rating            DOUBLE,                            -- 평균 평점
+    rating            DOUBLE,                            -- 손님 노출 리뷰 평균 (소수 첫째 자리, 리뷰 없으면 NULL) — ShopRatingSavePort만 씀
     road_address      VARCHAR(500),                      -- 도로명 주소
     lot_address       VARCHAR(500),                      -- 지번 주소
     phone_number      VARCHAR(20),                       -- 대표 전화번호

@@ -34,7 +34,7 @@ public class ShopJpaEntity extends BaseEntity {
     @Column(name = "longitude", nullable = false)
     private BigDecimal longitude;
 
-    @Column(name = "rating")
+    @Column(name = "rating", insertable = false, updatable = false)
     private Double rating;
 
     @Column(name = "road_address")

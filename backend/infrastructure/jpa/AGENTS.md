@@ -126,6 +126,7 @@ com.tastyhouse.infrastructure.jpa/
     - 심사요청 8종과 리뷰의 `*ForUpdate` — `shop/persistence/`의 `ShopImageChangeRequestPersistenceAdapter`·`ShopDeliveryAreaAdjustmentRequestPersistenceAdapter`·`ShopMenuCollectionImagePersistenceAdapter`, `product/persistence/`의 `ProductImageChangeRequestPersistenceAdapter`·`ProductVegetarianRequestPersistenceAdapter`·`ProductRepresentativeRequestPersistenceAdapter`·`StorePriceVerificationPersistenceAdapter`, `review/persistence/`의 `ReviewBlindRequestPersistenceAdapter`·`ReviewPersistenceAdapter`. 호출부는 기존 요청·리뷰 행을 저장하는 모든 경로다([결정 0117](../../AGENTS.md#decision-0117)). `application-core`의 승인 서비스들·`ReviewBlindRequestService`·`ReviewLifecycleService#modify`, `ceo-application`의 `ShopRequestCancellationService`, `web-application`의 `ReviewUpdateService`, `admin-application`의 `ReviewHiddenChangeService`. 판정 값(요청 상태·숨김 여부)을 락 로드 자체가 읽는 경우다.
       - **게시중단 승인·만료는 요청 → 리뷰 순으로 잠근다.** 숨김은 리뷰 한 행만 잠그므로 교착하지 않는다.
       - **같은 리뷰의 수정과 삭제가 겹치면 교착할 수 있다.** 수정(`ReviewLifecycleService#modify`)은 리뷰 → 이미지·태그 순, 삭제(`#removeOwnedBy`·`#remove`)는 이미지 → 태그 → 리뷰 순으로 잠그기 때문이다. InnoDB가 한쪽을 롤백해 그 요청은 500이 되고 데이터는 안전하다.
+      - **리뷰 삭제와 같은 가게의 평점 재계산이 겹치면 교착할 수 있다.** 재계산(`ShopRatingPersistenceAdapter`)은 가게별 인덱스 → 리뷰 행 순으로, 삭제는 리뷰 행 → 인덱스 순으로 잠근다(코드에서 추론한 것이며 재현하지는 않았다). InnoDB가 한쪽을 롤백한다. 삭제가 롤백되면 그 요청은 500이 되고, 재계산이 롤백되면 뒤따르는 이벤트나 04:30 배치가 평점을 맞춘다.
       - **메뉴모음컷 전체 조회(`findAllByShopIdForUpdate`)는 `ORDER BY id`로 읽고 `sort` 순으로 돌려준다.** 조건이 `shop_id`라 실제 잠금 순서는 위 상품 항목처럼 인덱스를 읽는 순서를 따른다. 정렬을 되돌리는 것은 순서 변경과 삭제가 받은 순서로 번호를 매기기 때문이다.
     - 쿠폰·옵션그룹·점주 콘텐츠·버그 신고·약관·전화번호의 `*ForUpdate` — 호출부는 기존 행을 저장하는 모든 경로다([결정 0117](../../AGENTS.md#decision-0117)). 판정 값(삭제·숨김·게시중단·처리 상태)을 락 로드 자체가 읽는 경우다.
       - `coupon/persistence/CouponPersistenceAdapter#findActiveByIdForUpdate` — `admin-application`의 `CouponUpdateService`·`CouponDeleteService`.
@@ -969,7 +970,7 @@ admin 목록·상세는 삭제된 쿠폰을 제외하지만, **내 쿠폰 조회
 - `.../reservation/persistence/ReservationSlotJpaEntity.java` → `version`
 - `.../payment/persistence/PaymentJpaEntity.java` → `reconcileAttemptCount`·`reconcileNextAt`
 
-IDE·정적분석이 "assigned but never accessed" / "never used" / "never assigned"로 경고하지만 **전부 정상이다.** JPA가 flush 시 리플렉션으로 읽는 컬럼 매핑이거나(스냅샷·FK), QueryDSL `.orderBy(...)`·투영 전용이거나, Q타입 경로로만 읽고 쓰는 batch 대사 일정이거나(`insertable = false, updatable = false` — 아래 `PaymentPersistenceAdapter#findAllPgAttemptedReconcileDueByStatusCreatedBetween` 절과 `PaymentBenefitSettlementPersistenceAdapter` 절), NOT NULL 컬럼과 매핑돼야 `ddl-auto: validate`를 통과하거나, Hibernate가 관리하는 낙관적 락 버전이다.
+IDE·정적분석이 "assigned but never accessed" / "never used" / "never assigned"로 경고하지만 **전부 정상이다.** JPA가 flush 시 리플렉션으로 읽는 컬럼 매핑이거나(스냅샷·FK), QueryDSL `.orderBy(...)`·투영 전용이거나, Q타입 경로로만 읽고 쓰는 batch 대사 일정이거나(`insertable = false, updatable = false` — 아래 `PaymentPersistenceAdapter#findAllPgAttemptedReconcileDueByStatusCreatedBetween` 절과 `PaymentBenefitSettlementPersistenceAdapter` 절. `ShopJpaEntity.rating`도 같은 매핑이다 — `ShopRatingPersistenceAdapter` 절), NOT NULL 컬럼과 매핑돼야 `ddl-auto: validate`를 통과하거나, Hibernate가 관리하는 낙관적 락 버전이다.
 
 **제거하면**: 주문 시점 옵션 스냅샷·태그 FK가 저장되지 않고, 정렬이 사라지며, 부팅이 스키마 검증에서 거부된다. 위 대상에는 억제 어노테이션(`@SuppressWarnings`)이 하나도 없으며(`backend/docs/conventions/code-style.md`의 `@SuppressWarnings` 지양 규칙), 경고를 가리려고 새로 붙이지 않는다. 경고는 이 목록으로 정상임을 판별한다.
 
@@ -1246,6 +1247,16 @@ batch 주기 대사(`batch-application`의 `PaymentReconcileSchedulerService`)�
 - **토큰을 잠금 없는 컬럼 조회(`select(pgAttemptToken)`)로 읽지 않는다** — `findPgAttemptTokenForUpdate`는 `selectFrom` + `PESSIMISTIC_WRITE`로 엔티티를 읽어 토큰을 꺼낸다. `findByPgOrderIdForUpdate`가 PK 잠금 앞에 일반 SELECT로 id를 찾으므로 REPEATABLE READ 스냅샷이 잠금 대기 전에 고정된다. 두 번째 요청이 잠금을 기다린 뒤 일반 조회로 토큰을 읽으면 첫 요청이 저장한 토큰이 보이지 않아 새 토큰으로 덮어쓰고, 오류 없이 멱등키만 무력화된다. 쓴 뒤에 다시 읽지도 않는다 — QueryDSL UPDATE는 이미 읽은 엔티티를 갱신하지 않아 옛 값이 나온다. 가드는 `PaymentPersistenceAdapterTest#readsPgAttemptTokenWithLock`과 `PaymentConcurrencyIntegrationTest#waitingAttemptReadsTokenCommittedByFirst`(실제 MySQL)다.
 - 쓰기 포트(`PaymentLoadPort`)에 두는 이유: 반환 값이 도메인 모델이고 명령 경로(대사 반영)의 입력이다(`backend/docs/conventions/ports-cqrs.md`의 "write 포트 잔류 판정 기준").
 - 단위 테스트 `PaymentPersistenceAdapterTest`는 "id 조회 → PK 잠금 → fetch" 순서와 행 없음 시 잠금 생략을 mock으로 검사한다. 두 트랜잭션이 실제로 기다리는지, 다른 결제 행·새 INSERT를 막지 않는지는 `PaymentConcurrencyIntegrationTest`(Testcontainers MySQL, `./gradlew :infrastructure:jpa:integrationTest` — `build`에 포함되지 않음)가 검사한다(위 비관적 락 항목의 "결제").
+
+### `ShopRatingPersistenceAdapter` — 가게 평점은 UPDATE 한 문장으로만 쓴다
+
+**대상**: `backend/infrastructure/jpa/src/main/java/com/tastyhouse/infrastructure/jpa/shop/persistence/ShopRatingPersistenceAdapter.java` → `syncRating` · `syncAllRatings` · `visibleReviewAverage`, `backend/infrastructure/jpa/src/main/java/com/tastyhouse/infrastructure/jpa/shop/persistence/ShopJpaEntity.java` → `rating`
+
+- **`SHOP.rating`은 `insertable = false, updatable = false`로 매핑하고 이 어댑터의 QueryDSL UPDATE로만 쓴다.** 일반 매핑이면 점주가 가게 정보를 저장할 때, 읽어 둔 옛 평점이 그사이 갱신된 값을 덮는다. 새 가게는 NULL로 시작한다. `Shop`·`ShopMapper`는 읽기용으로 값을 계속 나르므로 `applyChanges`에 `rating`이 있어도 DB에는 쓰이지 않는다.
+- **읽고 계산해서 저장하는 두 단계로 바꾸지 않는다.** 가게 행을 먼저 잠그는 UPDATE 안에서 리뷰를 읽으므로, 같은 가게의 재계산이 겹쳐도 나중 문장이 최신 커밋 값으로 계산한다.
+- **반올림은 `cast(round(cast(avg as BigDecimal(10, 4)), 1) as Double)`이다.** DOUBLE을 그대로 `ROUND`하면 x.x5가 짝수 쪽으로 내려갈 수 있다. 십진수로 바꾸면 올림이 되어 상품 평점의 `Math.round`와 같다. 다만 넷째 자리에서 먼저 반올림하므로, 리뷰가 약 1,000건을 넘고 평균이 경계에 아주 가까우면(예: 3.24995) 0.1 높을 수 있다.
+- **노출 조건은 `ReviewQueryPredicates#visibleToCustomer`와 같아야 한다.** 그 클래스가 `review.query`의 package-private이라 조건을 이 어댑터에 다시 적었다. 지금의 두 조건 중 하나를 빼면 `ShopRatingPersistenceAdapterIntegrationTest#syncRatingCountsOnlyVisibleReviews`가 실패한다. **조건을 추가할 때는 그 테스트에 해당 리뷰도 추가한다** — 추가하지 않으면 한쪽만 바꿔도 통과한다.
+- 가게 저장이 평점을 덮지 않는지는 같은 테스트의 `shopSaveKeepsRecalculatedRating`이 본다. 경위는 [결정 0122](../../../docs/domain/shop.md#decision-0122).
 
 ### `PaymentBenefitSettlementPersistenceAdapter` — 정산 재처리 일정은 `PaymentPersistenceAdapter`와 같은 운영 컬럼 패턴이다
 
