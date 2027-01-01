@@ -2,7 +2,12 @@ package com.tastyhouse.domain.product.model;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import com.tastyhouse.domain.exception.DomainErrorCode;
+import com.tastyhouse.domain.exception.DomainException;
 import com.tastyhouse.domain.product.vo.ProductId;
 import com.tastyhouse.domain.product.vo.ProductOptionGroupId;
 
@@ -70,5 +75,59 @@ class ProductOptionGroupTest {
 
         assertThatThrownBy(group::getProductOptionGroupId)
             .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1})
+    @DisplayName("of는 1 미만의 최대 선택 개수를 거절한다")
+    void of_rejectsMaxSelectBelowOne(int maxSelect) {
+        assertThatThrownBy(() -> groupWithMaxSelect(maxSelect))
+            .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.getErrorCode())
+                .isEqualTo(DomainErrorCode.PRODUCT_OPTION_GROUP_MAX_SELECT_INVALID));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1})
+    @DisplayName("update는 1 미만의 최대 선택 개수를 거절하고 기존 값을 바꾸지 않는다")
+    void update_rejectsMaxSelectBelowOneWithoutChange(int maxSelect) {
+        ProductOptionGroup group = groupWithMaxSelect(3);
+
+        assertThatThrownBy(() -> group.update("토핑 선택", "추가 토핑", false, true, 0, maxSelect, 2, false))
+            .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.getErrorCode())
+                .isEqualTo(DomainErrorCode.PRODUCT_OPTION_GROUP_MAX_SELECT_INVALID));
+
+        assertThat(group.getName()).isEqualTo("맵기 선택");
+        assertThat(group.getMaxSelect()).isEqualTo(3);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(ints = 1)
+    @DisplayName("of와 update는 비운 최대 선택 개수와 1을 허용한다")
+    void ofAndUpdate_acceptNullAndOne(Integer maxSelect) {
+        assertThat(groupWithMaxSelect(maxSelect).getMaxSelect()).isEqualTo(maxSelect);
+
+        ProductOptionGroup group = groupWithMaxSelect(3);
+        group.update("토핑 선택", "추가 토핑", false, true, 0, maxSelect, 2, false);
+
+        assertThat(group.getMaxSelect()).isEqualTo(maxSelect);
+    }
+
+    @Test
+    @DisplayName("reconstitute는 이미 저장된 최대 선택 개수 0도 읽는다")
+    void reconstitute_acceptsPersistedZeroMaxSelect() {
+        ProductOptionGroup group = ProductOptionGroup.reconstitute(
+            1L, ProductId.of(10L), "맵기 선택", "매운 정도를 선택하세요", true, false, 0, 0, 1, true,
+            ProductOptionGroupType.NORMAL
+        );
+
+        assertThat(group.getMaxSelect()).isZero();
+    }
+
+    private static ProductOptionGroup groupWithMaxSelect(Integer maxSelect) {
+        return ProductOptionGroup.of(
+            ProductId.of(1L), "맵기 선택", "매운 정도를 선택하세요", false, true, 0, maxSelect, 1, true,
+            ProductOptionGroupType.NORMAL
+        );
     }
 }

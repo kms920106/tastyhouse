@@ -310,7 +310,8 @@ export const PRODUCT_OPTION_GROUP_COPY = {
 
   HELP_REQUIRED: "켜면 손님이 반드시 하나 이상 골라야 주문할 수 있습니다.",
   HELP_MULTIPLE_SELECT: "켜면 여러 개를 함께 고를 수 있습니다.",
-  HELP_SELECT_RANGE: "다중 선택일 때만 의미가 있습니다. 최소는 최대보다 클 수 없습니다.",
+  HELP_SELECT_RANGE:
+    "다중 선택일 때만 의미가 있습니다. 최소는 최대보다 클 수 없습니다. 최대를 비워 두면 제한이 없습니다.",
 
   LINKED_PRODUCTS_LABEL: "연결된 메뉴",
   LINKED_COUNT_SUFFIX: "개 메뉴에 연결",
@@ -428,6 +429,7 @@ export const PRODUCT_MENU_VALIDATION_MESSAGE = {
   OPTION_GROUP_NAME_TOO_LONG: `옵션그룹명은 ${OPTION_GROUP_NAME_MAX_LENGTH}자 이내로 입력해 주세요.`,
   OPTION_GROUP_DESCRIPTION_TOO_LONG: `설명은 ${OPTION_GROUP_DESCRIPTION_MAX_LENGTH}자 이내로 입력해 주세요.`,
   SELECT_COUNT_NEGATIVE: "선택 개수는 0 이상이어야 합니다.",
+  MAX_SELECT_TOO_SMALL: "최대 선택 개수는 1 이상이어야 합니다. 제한이 없으면 비워 두세요.",
   MIN_SELECT_EXCEEDS_MAX: "최소 선택 개수는 최대 선택 개수보다 클 수 없습니다.",
 
   OPTION_NAME_REQUIRED: "옵션명을 입력해 주세요.",

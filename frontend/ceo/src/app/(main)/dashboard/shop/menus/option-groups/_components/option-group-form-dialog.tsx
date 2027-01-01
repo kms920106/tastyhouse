@@ -366,7 +366,7 @@ export function OptionGroupFormDialog({
                     <Input
                       id="option-group-max-select"
                       type="number"
-                      min={0}
+                      min={1}
                       inputMode="numeric"
                       placeholder={OPTION_GROUP_SCREEN_COPY.SELECT_RANGE_PLACEHOLDER}
                       value={field.value}

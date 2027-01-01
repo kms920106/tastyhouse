@@ -42,8 +42,8 @@ public record ProductOptionGroupCreateRequest(
     @Schema(description = "최소 선택 개수. null이면 미지정. 최대 선택 개수보다 클 수 없다.", example = "1")
     Integer minSelect,
 
-    @Min(value = 0, message = "최대 선택 개수는 0 이상이어야 합니다.")
-    @Schema(description = "최대 선택 개수. null이면 미지정(무제한)", example = "3")
+    @Min(value = 1, message = "최대 선택 개수는 1 이상이어야 합니다. 제한이 없으면 비워 두세요.")
+    @Schema(description = "최대 선택 개수. 1 이상. null이면 미지정(무제한)", example = "3")
     Integer maxSelect,
 
     @Schema(description = "옵션그룹 유형. 미지정이면 NORMAL입니다. CUP_DEPOSIT은 일회용컵 보증금제 "

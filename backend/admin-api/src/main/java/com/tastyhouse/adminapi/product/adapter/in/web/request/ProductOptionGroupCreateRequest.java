@@ -1,6 +1,7 @@
 package com.tastyhouse.adminapi.product.adapter.in.web.request;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
@@ -26,7 +27,8 @@ public record ProductOptionGroupCreateRequest(
     @Schema(description = "최소 선택 개수", example = "1")
     Integer minSelect,
 
-    @Schema(description = "최대 선택 개수", example = "1")
+    @Min(value = 1, message = "최대 선택 개수는 1 이상이어야 합니다. 제한이 없으면 비워 두세요.")
+    @Schema(description = "최대 선택 개수. 1 이상. null이면 미지정(무제한)", example = "1")
     Integer maxSelect,
 
     @NotNull(message = "정렬 순서는 필수입니다.")

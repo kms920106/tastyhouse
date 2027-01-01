@@ -1,5 +1,7 @@
 package com.tastyhouse.domain.product.model;
 
+import com.tastyhouse.domain.exception.DomainErrorCode;
+import com.tastyhouse.domain.exception.DomainException;
 import com.tastyhouse.domain.product.vo.ProductId;
 import com.tastyhouse.domain.product.vo.ProductOptionGroupId;
 
@@ -56,6 +58,7 @@ public class ProductOptionGroup {
         boolean visible,
         ProductOptionGroupType groupType
     ) {
+        validateMaxSelect(maxSelect);
         return new ProductOptionGroup(
             null, productId, name, description, required, multipleSelect,
             minSelect, maxSelect, sort, visible, groupType
@@ -95,6 +98,7 @@ public class ProductOptionGroup {
         Integer sort,
         boolean visible
     ) {
+        validateMaxSelect(maxSelect);
         this.name = name;
         this.description = description;
         this.required = required;
@@ -103,6 +107,12 @@ public class ProductOptionGroup {
         this.maxSelect = maxSelect;
         this.sort = sort;
         this.visible = visible;
+    }
+
+    private static void validateMaxSelect(Integer maxSelect) {
+        if (maxSelect != null && maxSelect < 1) {
+            throw new DomainException(DomainErrorCode.PRODUCT_OPTION_GROUP_MAX_SELECT_INVALID);
+        }
     }
 
     public void hide() {

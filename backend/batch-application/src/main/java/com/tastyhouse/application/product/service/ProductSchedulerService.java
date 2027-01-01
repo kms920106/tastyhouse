@@ -78,12 +78,16 @@ class ProductSchedulerService implements SyncProductOptionsUseCase {
                 subOption.requiredSelectCount() != null && subOption.requiredSelectCount() > 0,
                 subOption.maxSelectCount() != null && subOption.maxSelectCount() > 1,
                 subOption.requiredSelectCount(),
-                subOption.maxSelectCount(),
+                toMaxSelect(subOption.maxSelectCount()),
                 i,
                 toOptionRegistrations(subOption)
             ));
         }
         return optionGroups;
+    }
+
+    private static Integer toMaxSelect(Integer maxSelectCount) {
+        return maxSelectCount == null || maxSelectCount < 1 ? null : maxSelectCount;
     }
 
     private List<BbqOptionRegistration> toOptionRegistrations(BbqProductSubOptionResponse subOption) {

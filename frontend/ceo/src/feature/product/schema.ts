@@ -286,7 +286,13 @@ export const optionGroupFormSchema = z
     const min = parseOptionalPrice(values.minSelect, ctx, "minSelect", { allowEmpty: true });
     const max = parseOptionalPrice(values.maxSelect, ctx, "maxSelect", { allowEmpty: true });
 
-    if (min !== undefined && max !== undefined && min > max) {
+    if (max !== undefined && max < 1) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["maxSelect"],
+        message: PRODUCT_MENU_VALIDATION_MESSAGE.MAX_SELECT_TOO_SMALL,
+      });
+    } else if (min !== undefined && max !== undefined && min > max) {
       ctx.addIssue({
         code: "custom",
         path: ["minSelect"],

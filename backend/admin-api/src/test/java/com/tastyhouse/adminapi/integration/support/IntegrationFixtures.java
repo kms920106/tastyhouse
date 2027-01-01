@@ -30,6 +30,8 @@ public final class IntegrationFixtures {
         "SHOP_IMAGE_CHANGE_REQUEST",
         "PRODUCT_IMAGE_CHANGE_REQUEST",
         "PRODUCT_IMAGE",
+        "PRODUCT_OPTION_GROUP_LINK",
+        "PRODUCT_OPTION_GROUP",
         "PRODUCT_PRICE",
         "PRODUCT_SHOP_LINK",
         "PRODUCT",
