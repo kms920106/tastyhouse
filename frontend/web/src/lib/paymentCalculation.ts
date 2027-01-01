@@ -68,6 +68,9 @@ export function calculateCupDepositAmount(items: OrderProduct[]): number {
  * 개인컵 할인은 보증금이 아니라 상품 할인 축이므로 productDiscountAmount에 가산된다.
  * 서버가 ORDER_PRODUCT_DISCOUNT_AMOUNT_MISMATCH로 대조하므로 함께 계산해야 한다.
  *
+ * 1개당 할인은 메뉴 금액(할인 적용 단가 + 옵션 추가금 = salePrice)을 넘지 않는다. 서버의
+ * `OrderLineOptionAmounts#applicablePersonalCupDiscount`와 같은 식이므로 함께 바꿔야 한다.
+ *
  * @param items - 옵션 정보를 포함한 상품 목록
  * @returns 계산된 개인컵 할인 합계
  */
@@ -77,7 +80,7 @@ export function calculatePersonalCupDiscountAmount(items: OrderProduct[]): numbe
       (optionSum, option) => optionSum + (option.personalCupDiscountAmount ?? 0),
       0,
     )
-    return sum + discountPerUnit * item.quantity
+    return sum + Math.min(discountPerUnit, Math.max(item.salePrice, 0)) * item.quantity
   }, 0)
 }
 

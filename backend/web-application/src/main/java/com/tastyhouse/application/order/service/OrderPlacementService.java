@@ -144,7 +144,8 @@ class OrderPlacementService {
 
             int itemDeposit = Math.multiplyExact(optionAmounts.totalDepositAmount(), quantity);
 
-            int itemPersonalCupDiscount = Math.multiplyExact(optionAmounts.totalPersonalCupDiscount(), quantity);
+            int itemPersonalCupDiscount = Math.multiplyExact(
+                optionAmounts.applicablePersonalCupDiscount(snapshot.effectivePrice()), quantity);
 
             savedOrderProduct.updatePrices(totalOptionPrice, itemTotal, itemDeposit);
             orderProductSavePort.save(savedOrderProduct);

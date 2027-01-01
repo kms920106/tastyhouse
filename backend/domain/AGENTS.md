@@ -267,6 +267,16 @@ backend 전체 `*.java`를 소스 파일로 읽어(`build`·`bin`·`.gradle` 제
 
 배달팁 항목 간 우선순위(거리별↔지역별 배타, 공휴일 > 시간별 **대체**, 시간별은 구체성 우선으로 하나만)는 비즈니스 규칙이므로 [`docs/domain/shop.md` § 배달팁](../../docs/domain/shop.md)에 있다.
 
+### `OrderLineOptionAmounts` — 개인컵 할인은 메뉴 금액까지만 적용한다
+
+`backend/domain/src/main/java/com/tastyhouse/domain/order/model/OrderLineOptionAmounts.java`의 `applicablePersonalCupDiscount(effectivePrice)`는 1개당 개인컵 할인을 `max(할인 적용 단가 + 옵션 추가금 합, 0)`으로 자릅니다([결정 0129](../../docs/domain/order.md#decision-0129)).
+
+- **금액 계산에는 `totalPersonalCupDiscount()`가 아니라 이 메서드를 씁니다.** 앞의 값은 점주가 등록한 금액의 합이라, 그대로 쓰면 넘친 할인이 다른 메뉴 값이나 배달팁을 깎습니다.
+- **인자는 정가가 아니라 할인 적용 단가(`OrderProductSnapshot#effectivePrice()`)입니다.** 정가를 넘기면 메뉴 할인과 개인컵 할인의 합이 정가를 넘어 줄 금액이 음수가 됩니다.
+- **`max(…, 0)`을 지우지 않습니다.** 음수 옵션 추가금으로 메뉴 금액이 음수가 되면 할인액까지 음수가 됩니다.
+- **`addExact`는 정수 넘침을 `ArithmeticException`으로 알립니다.** `OrderPlacementService#place`가 `ORDER_AMOUNT_OUT_OF_RANGE`(400)로 바꿉니다.
+- **web의 `calculatePersonalCupDiscountAmount`(`frontend/web/src/lib/paymentCalculation.ts`)가 같은 식이어야 합니다.** 한쪽만 바꾸면 상한에 걸리는 주문이 `ORDER_PRODUCT_DISCOUNT_AMOUNT_MISMATCH`로 거절됩니다.
+
 ### 점주가 켤 수 없고 admin·시스템만 바꾸는 플래그
 
 **대상**: `shop/model/Shop.java` → `cupDepositEnabled`, `storePriceVerified`

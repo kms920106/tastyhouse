@@ -145,6 +145,24 @@ public final class IntegrationFixtures {
         );
     }
 
+    public long insertCupDepositOptionGroup(long ownerProductId, String name) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PRODUCT_OPTION_GROUP (product_id, name, is_required, is_multiple_select, min_select, max_select, "
+                + "group_type, sort, is_visible, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            ownerProductId, name, false, false, 0, 1, "CUP_DEPOSIT", 0, true, now, now
+        );
+    }
+
+    public long insertPersonalCupOption(long optionGroupId, String name, int personalCupDiscountAmount) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PRODUCT_OPTION (option_group_id, name, additional_price, personal_cup_discount_amount, sort, "
+                + "is_sold_out, is_visible, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            optionGroupId, name, 0, personalCupDiscountAmount, 0, false, true, now, now
+        );
+    }
+
     public long linkOptionGroup(long productId, long optionGroupId) {
         LocalDateTime now = LocalDateTime.now();
         return insert(

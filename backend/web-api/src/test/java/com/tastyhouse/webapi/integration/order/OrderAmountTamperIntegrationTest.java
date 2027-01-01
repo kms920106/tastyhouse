@@ -61,6 +61,11 @@ class OrderAmountTamperIntegrationTest extends IntegrationTestSupport {
     private static final int DISCOUNT_ABOVE_PICKUP = 8_000;
     private static final int VALID_PRODUCT_DISCOUNT = 2_000;
     private static final int OFFSET_PRODUCT_DISCOUNT = 1_000;
+    private static final int SMALL_CUP_DISCOUNT = 300;
+    private static final int SMALL_CUP_QUANTITY = 3;
+    private static final int DRINK_PRICE = 500;
+    private static final int BIG_CUP_DISCOUNT = 1_000;
+    private static final int DISTANCE_DELIVERY_TIP = BASE_TIP + DISTANCE_SURCHARGE;
 
     private long memberId;
     private long shopId;
@@ -474,6 +479,128 @@ class OrderAmountTamperIntegrationTest extends IntegrationTestSupport {
             .andExpect(status().isOk());
         assertThat(orderCount()).isEqualTo(1);
         assertThat(orderedFinalAmount()).isEqualTo(PICKUP_PRICE + PRODUCT_PRICE - VALID_PRODUCT_DISCOUNT);
+    }
+
+    @Test
+    @DisplayName("M31 개인컵 할인 300원이 메뉴 금액 3,000원보다 작으면 3개 포장 주문에서 900원이 모두 할인돼 200이다")
+    void personalCupDiscountBelowMenuPriceIsFullyApplied() throws Exception {
+        long menuId = seedProduct(CHEAP_PRODUCT_PRICE);
+        OrderOptionSelection cup = seedPersonalCupOption(menuId, SMALL_CUP_DISCOUNT);
+        int totalProductAmount = CHEAP_PRODUCT_PRICE * SMALL_CUP_QUANTITY;
+        int productDiscount = SMALL_CUP_DISCOUNT * SMALL_CUP_QUANTITY;
+
+        placeOrder(personalCupTakeout(menuId, totalProductAmount, productDiscount, cup).withQuantity(SMALL_CUP_QUANTITY))
+            .andExpect(status().isOk());
+
+        assertOrderedAmounts(productDiscount, totalProductAmount - productDiscount);
+    }
+
+    @Test
+    @DisplayName("M32 500원 음료에 개인컵 할인 1,000원을 고르면 할인 500원·결제 0원으로 포장 주문이 200이다")
+    void personalCupDiscountIsCappedAtMenuPrice() throws Exception {
+        long drinkId = seedProduct(DRINK_PRICE);
+        OrderOptionSelection cup = seedPersonalCupOption(drinkId, BIG_CUP_DISCOUNT);
+
+        placeOrder(personalCupTakeout(drinkId, DRINK_PRICE, DRINK_PRICE, cup))
+            .andExpect(status().isOk());
+
+        assertOrderedAmounts(DRINK_PRICE, 0);
+    }
+
+    @Test
+    @DisplayName("M33 M32 음료와 10,000원 메뉴를 함께 포장할 때 초과 할인 1,000원은 400 ORDER_PRODUCT_DISCOUNT_AMOUNT_MISMATCH이고, 할인 500원·결제 10,000원은 200이다")
+    void personalCupDiscountDoesNotReduceOtherProduct() throws Exception {
+        long drinkId = seedProduct(DRINK_PRICE);
+        OrderOptionSelection cup = seedPersonalCupOption(drinkId, BIG_CUP_DISCOUNT);
+
+        assertProductDiscountMismatch(drinkWithMenuOrder(drinkId, cup, BIG_CUP_DISCOUNT));
+
+        placeOrder(drinkWithMenuOrder(drinkId, cup, DRINK_PRICE))
+            .andExpect(status().isOk());
+        assertOrderedAmounts(DRINK_PRICE, PRODUCT_PRICE);
+    }
+
+    @Test
+    @DisplayName("M34 M32 음료를 배달할 때 초과 할인 1,000원은 400 ORDER_PRODUCT_DISCOUNT_AMOUNT_MISMATCH이고, 할인 500원·결제 4,500원(배달팁 전액)은 200이다")
+    void personalCupDiscountDoesNotReduceDeliveryTip() throws Exception {
+        long drinkId = seedProduct(DRINK_PRICE);
+        OrderOptionSelection cup = seedPersonalCupOption(drinkId, BIG_CUP_DISCOUNT);
+        long addressId = seedDistanceDelivery();
+
+        assertProductDiscountMismatch(personalCupDelivery(drinkId, DRINK_PRICE, BIG_CUP_DISCOUNT, addressId, cup).toJson());
+
+        placeOrder(personalCupDelivery(drinkId, DRINK_PRICE, DRINK_PRICE, addressId, cup))
+            .andExpect(status().isOk());
+        assertOrderedAmounts(DRINK_PRICE, DISTANCE_DELIVERY_TIP);
+    }
+
+    @Test
+    @DisplayName("M35 정가 3,000원·할인가 500원 메뉴에 개인컵 할인 1,000원을 고르면 할인가까지만 깎여, 배달의 할인 3,500원은 400이고 포장의 할인 3,000원·결제 0원은 200이다")
+    void personalCupDiscountIsCappedAtDiscountedPrice() throws Exception {
+        long menuId = seedProduct(CHEAP_PRODUCT_PRICE);
+        fixtures.setProductDiscountPrice(menuId, DRINK_PRICE);
+        OrderOptionSelection cup = seedPersonalCupOption(menuId, BIG_CUP_DISCOUNT);
+        long addressId = seedDistanceDelivery();
+        int uncappedDiscount = CHEAP_PRODUCT_PRICE - DRINK_PRICE + BIG_CUP_DISCOUNT;
+
+        assertProductDiscountMismatch(
+            personalCupDelivery(menuId, CHEAP_PRODUCT_PRICE, uncappedDiscount, addressId, cup).toJson());
+
+        placeOrder(personalCupTakeout(menuId, CHEAP_PRODUCT_PRICE, CHEAP_PRODUCT_PRICE, cup))
+            .andExpect(status().isOk());
+        assertOrderedAmounts(CHEAP_PRODUCT_PRICE, 0);
+    }
+
+    private OrderOptionSelection seedPersonalCupOption(long linkedProductId, int personalCupDiscount) {
+        long groupId = fixtures.insertCupDepositOptionGroup(linkedProductId, "일회용컵");
+        long optionId = fixtures.insertPersonalCupOption(groupId, "개인컵 사용", personalCupDiscount);
+        fixtures.linkOptionGroup(linkedProductId, groupId);
+        return new OrderOptionSelection(groupId, optionId);
+    }
+
+    private OrderCreateBody personalCupTakeout(
+        long orderedProductId, int totalProductAmount, int productDiscount, OrderOptionSelection cup
+    ) {
+        return OrderCreateBody.singleProduct(shopId, ORDER_METHOD, orderedProductId, totalProductAmount, null, 0, 0)
+            .withProductDiscountAmount(productDiscount)
+            .withTotalDiscountAmount(productDiscount)
+            .withFinalAmount(totalProductAmount - productDiscount)
+            .withOptions(List.of(cup));
+    }
+
+    private OrderCreateBody personalCupDelivery(
+        long orderedProductId, int totalProductAmount, int productDiscount, long addressId, OrderOptionSelection cup
+    ) {
+        return OrderCreateBody.delivery(shopId, orderedProductId, totalProductAmount, addressId, DISTANCE_DELIVERY_TIP)
+            .withProductDiscountAmount(productDiscount)
+            .withTotalDiscountAmount(productDiscount)
+            .withFinalAmount(totalProductAmount - productDiscount + DISTANCE_DELIVERY_TIP)
+            .withOptions(List.of(cup));
+    }
+
+    private String drinkWithMenuOrder(long drinkId, OrderOptionSelection cup, int productDiscount) {
+        int totalProductAmount = DRINK_PRICE + PRODUCT_PRICE;
+        return """
+            {"shopId":%d,"orderMethod":"%s","orderProducts":[\
+            {"productId":%d,"quantity":1,"options":[{"groupId":%d,"optionId":%d}]},{"productId":%d,"quantity":1}],\
+            "usePoint":0,"totalProductAmount":%d,"totalDiscountAmount":%d,"productDiscountAmount":%d,\
+            "couponDiscountAmount":0,"deliveryTipAmount":0,"finalAmount":%d}"""
+            .formatted(shopId, ORDER_METHOD, drinkId, cup.groupId(), cup.optionId(), productId, totalProductAmount,
+                productDiscount, productDiscount, totalProductAmount - productDiscount);
+    }
+
+    private void assertProductDiscountMismatch(String json) throws Exception {
+        placeOrder(json)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errorCode").value("ORDER_PRODUCT_DISCOUNT_AMOUNT_MISMATCH"));
+
+        assertThat(orderCount()).isZero();
+    }
+
+    private void assertOrderedAmounts(int productDiscount, int finalAmount) {
+        assertThat(orderCount()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT product_discount_amount FROM ORDERS", Integer.class)).isEqualTo(productDiscount);
+        assertThat(orderedFinalAmount()).isEqualTo(finalAmount);
     }
 
     private long seedProductWithDiscountAbovePickup() {
