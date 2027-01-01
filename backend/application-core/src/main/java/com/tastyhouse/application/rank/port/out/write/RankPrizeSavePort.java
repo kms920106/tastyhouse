@@ -6,5 +6,7 @@ public interface RankPrizeSavePort {
 
     RankPrize save(RankPrize rankPrize);
 
+    RankPrize saveImmediately(RankPrize rankPrize);
+
     void delete(RankPrize rankPrize);
 }

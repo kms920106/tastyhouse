@@ -1608,7 +1608,10 @@ CREATE TABLE RANK_PRIZE
     is_deleted    TINYINT(1)   NOT NULL DEFAULT 0,                  -- 삭제 여부 (1: 삭제, 0: 미삭제, Soft Delete)
     created_at    DATETIME     NOT NULL,                            -- 생성 일시
     updated_at    DATETIME     NOT NULL,                            -- 수정 일시
-    UNIQUE KEY uk_rank_prize_rank (rank_id, prize_rank),            -- 유니크: 랭킹·순위 중복 방지
+    active_flag   TINYINT GENERATED ALWAYS AS (
+        CASE WHEN is_deleted = 0 THEN 1 ELSE NULL END
+    ) VIRTUAL,                                                      -- 삭제되지 않았으면 1, 삭제면 NULL (엔티티 미매핑)
+    UNIQUE KEY uk_rank_prize_rank_active (rank_id, prize_rank, active_flag), -- 유니크: 삭제되지 않은 경품끼리 랭킹·순위 중복 방지
     INDEX idx_rank_prize (rank_id, prize_rank)                      -- 인덱스: 랭킹·순위 복합 조회
 );
 

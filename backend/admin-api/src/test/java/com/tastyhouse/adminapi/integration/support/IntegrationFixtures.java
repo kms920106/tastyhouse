@@ -24,6 +24,8 @@ public final class IntegrationFixtures {
         "COUPON",
         "BUG_REPORT",
         "POLICY_DOCUMENT",
+        "RANK_PRIZE",
+        "RANK_PERIOD",
         "MEMBER_WITHDRAWAL",
         "SHOP_REQUEST_INDEX",
         "SHOP_STORE_PRICE_VERIFICATION_ITEM",
@@ -216,6 +218,15 @@ public final class IntegrationFixtures {
             "INSERT INTO POLICY_DOCUMENT (type, version, title, content, is_current, mandatory, effective_date, "
                 + "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             type, version, type + " " + version, "<p>" + version + "</p>", current ? 1 : 0, 1, now, now, now
+        );
+    }
+
+    public long insertRankPeriod() {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO RANK_PERIOD (start_at, end_at, is_visible, is_deleted, created_at, updated_at) "
+                + "VALUES (?, ?, 1, 0, ?, ?)",
+            now, now.plusDays(30), now, now
         );
     }
 

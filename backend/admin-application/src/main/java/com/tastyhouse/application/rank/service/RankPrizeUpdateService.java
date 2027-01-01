@@ -11,7 +11,9 @@ import com.tastyhouse.application.rank.port.in.RankPrizeUpdateUseCase;
 import com.tastyhouse.application.rank.port.out.write.RankPrizeLoadPort;
 import com.tastyhouse.application.rank.port.out.write.RankPrizeSavePort;
 import com.tastyhouse.application.shared.exception.AdminErrorCode;
+import com.tastyhouse.application.shared.exception.ApplicationException;
 import com.tastyhouse.application.shared.exception.ResourceNotFoundException;
+import com.tastyhouse.application.shared.port.out.UniqueConstraintConflictException;
 
 @Service
 @Transactional
@@ -37,6 +39,10 @@ class RankPrizeUpdateService implements RankPrizeUpdateUseCase {
         UploadedFileId uploadedFileId = imageFileId == null ? null : UploadedFileId.of(imageFileId);
 
         prize.update(command.prizeRank(), command.name(), command.brand(), uploadedFileId);
-        rankPrizeSavePort.save(prize);
+        try {
+            rankPrizeSavePort.saveImmediately(prize);
+        } catch (UniqueConstraintConflictException e) {
+            throw new ApplicationException(AdminErrorCode.RANK_PRIZE_RANK_DUPLICATED, e);
+        }
     }
 }

@@ -7,16 +7,12 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 
 import com.tastyhouse.infrastructure.jpa.shared.persistence.BaseEntity;
 
 @Entity
 @Table(
     name = "RANK_PRIZE",
-    uniqueConstraints = {
-        @UniqueConstraint(name = "uk_rank_prize_rank", columnNames = {"rank_id", "prize_rank"})
-    },
     indexes = {
         @Index(name = "idx_rank_prize", columnList = "rank_id, prize_rank")
     }
