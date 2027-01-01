@@ -15,6 +15,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
+import com.tastyhouse.application.crawling.bbq.port.out.BbqMenuPort;
 import com.tastyhouse.application.file.port.out.FileStoragePort;
 import com.tastyhouse.application.grade.port.in.SettleMemberGradesUseCase;
 import com.tastyhouse.application.payment.port.out.PgPaymentGatewayPort;
@@ -46,6 +47,9 @@ public abstract class IntegrationTestSupport {
     protected PgPaymentGatewayPort pgPaymentGatewayPort;
 
     @MockBean
+    protected BbqMenuPort bbqMenuPort;
+
+    @MockBean
     private AggregateRanksUseCase aggregateRanksUseCase;
 
     @MockBean
@@ -69,7 +73,7 @@ public abstract class IntegrationTestSupport {
     protected void resetIntegrationState() {
         fixtures = new IntegrationFixtures(jdbc);
         fixtures.cleanUp();
-        reset(pgPaymentGatewayPort, fileStoragePort);
+        reset(pgPaymentGatewayPort, fileStoragePort, bbqMenuPort);
         given(pgPaymentGatewayPort.supports(any())).willReturn(true);
     }
 

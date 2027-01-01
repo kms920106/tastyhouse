@@ -72,7 +72,7 @@ class BbqMenuSubOptionResponse {
         @JsonProperty("isSoldOut")
         private Boolean soldOut;
 
-        @JsonProperty("hidden")
+        @JsonProperty("isHidden")
         private Boolean hidden;
 
         public SubOptionItemDetailResponse() {

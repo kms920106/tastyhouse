@@ -100,11 +100,15 @@ class ProductSchedulerService implements SyncProductOptionsUseCase {
     }
 
     private BbqOptionRegistration toOptionRegistration(SubOptionItemDetailResponse itemDetail) {
+        boolean priceMissing = itemDetail.addPrice() == null;
+        if (priceMissing) {
+            log.warn("추가 금액이 없는 옵션을 비노출로 저장: bbqOptionId={}, 옵션명={}", itemDetail.id(), itemDetail.itemTitle());
+        }
         return BbqOptionRegistration.of(
             itemDetail.itemTitle(),
-            itemDetail.addPrice() != null ? itemDetail.addPrice() : 0,
+            priceMissing ? 0 : itemDetail.addPrice(),
             itemDetail.soldOut(),
-            itemDetail.hidden()
+            !itemDetail.hidden() && !priceMissing
         );
     }
 }

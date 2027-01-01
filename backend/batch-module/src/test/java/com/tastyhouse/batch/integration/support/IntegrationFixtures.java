@@ -28,7 +28,9 @@ public final class IntegrationFixtures {
         "COUPON",
         "REVIEW",
         "PRODUCT_OPTION",
+        "PRODUCT_OPTION_GROUP_LINK",
         "PRODUCT_OPTION_GROUP",
+        "PRODUCT_BBQ",
         "PRODUCT",
         "SHOP",
         "MEMBER"
@@ -94,6 +96,15 @@ public final class IntegrationFixtures {
                 + "is_rating_excluded, is_deleted, single_serving, sort, created_at, updated_at) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             shopId, name, originalPrice, discountPrice, 1, soldOutUntil, 1, 0, 0, 0, 1, now, now
+        );
+    }
+
+    public long insertProductBbq(long productId, long bbqMenuId) {
+        LocalDateTime now = LocalDateTime.now();
+        return insert(
+            "INSERT INTO PRODUCT_BBQ (product_id, bbq_menu_id, is_options_synced, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?)",
+            productId, bbqMenuId, 0, now, now
         );
     }
 

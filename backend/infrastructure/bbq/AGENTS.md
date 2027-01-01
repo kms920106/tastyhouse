@@ -38,6 +38,8 @@ com.tastyhouse.infrastructure.bbq/
 
 `src/test/.../external/bbq/BbqApiClientTest`는 **`MockRestServiceServer.bindTo(RestClient.builder())` 기반 단위 테스트(3건)로 교체됐다** — 과거 실네트워크(bbq.co.kr) 호출을 `@Disabled`로 빌드 게이트에서 제외하던 `@SpringBootTest`를 대체한다. `BbqApiClient`가 동기 메서드로 전환되고 per-client `requestFactory` override가 사라져(위 §yml) 스프링 컨텍스트 없이 생성자 직접 호출 + 목 서버 바인딩만으로 검증할 수 있게 됐다.
 
+`BbqMenuAdapterTest`도 같은 방식이며, 실제 응답 형태의 옵션 JSON이 `fetchMenuSubOptions` 결과로 옮겨지는지 확인한다: `isHidden`이 `true`면 숨김, `false`이거나 키가 없으면 숨김 아님, `addPrice: null`은 null 그대로.
+
 ## Dependencies
 
 ### Internal
@@ -79,6 +81,12 @@ com.tastyhouse.infrastructure.bbq/
 이 모듈의 최상위 타입은 전부 package-private이다(허용 목록 없음). 앱이 이 모듈을 타입 이름으로 부르지 않고 `ModuleScanConfig`의 문자열 스캔으로만 조립하며, 소비자는 `application`이 소유한 포트로만 주입받기 때문이다. `public`을 붙이면 다른 모듈이 구현에 직접 결합할 수 있게 되므로 가드가 `build/classes/java/main`의 최상위 클래스를 검사해 빌드를 실패시킨다. 생성자·메서드의 `public`은 유지한다.
 
 외부 API wire DTO(`BbqMenuCategoryResponse`·`BbqMenuResponse`·`BbqMenuSubOptionResponse`)도 예외가 아니다. **`{루트}.dto` 하위 패키지로 되돌리지 않는다** — package-private 타입은 같은 패키지에서만 보이므로, 그 DTO를 쓰는 Client와 같은 루트 패키지에 있어야 한다. Jackson은 별도 가시성 설정 없이(기본 `CAN_OVERRIDE_ACCESS_MODIFIERS`) package-private record를 (역)직렬화한다. `BbqApiClientTest`가 역직렬화를 확인한다. 근거와 전체 범주는 `backend/docs/conventions/code-style.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
+
+### wire DTO의 `@JsonProperty` 키는 네이밍 정리 대상이 아니다
+
+**대상**: `backend/infrastructure/bbq/src/main/java/com/tastyhouse/infrastructure/bbq/BbqMenuSubOptionResponse.java` → `SubOptionItemDetailResponse.hidden` 등 이 모듈 wire DTO의 모든 `@JsonProperty`
+
+키 문자열은 외부 API와의 계약이다. 자바 필드명은 `is` 접두사 없이 쓰더라도 키는 외부가 보내는 그대로(`isHidden`·`isSoldOut`) 둔다. 키가 달라도 오류가 나지 않고 값만 비어, 외부가 숨긴 옵션이 "숨김 아님"으로 처리된다. `BbqMenuAdapterTest`가 `isHidden`을 확인한다. ([결정 0137](../../../docs/domain/product.md#decision-0137))
 
 ## 코드 주석에서 이관된 설계 근거
 
