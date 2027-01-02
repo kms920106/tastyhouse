@@ -19,6 +19,6 @@ export async function confirmEmailVerificationCodeForEmailField(
     verificationCode,
   })
   if (!response || response.error) return response as { error: string } | null
-  const token = response.data?.emailVerifyToken
+  const token = response.data?.mailVerifyToken
   return { data: { token: token ?? '' } }
 }

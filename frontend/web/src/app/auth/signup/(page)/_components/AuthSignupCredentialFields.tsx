@@ -36,7 +36,7 @@ export default function AuthSignupCredentialFields({
 }: Props) {
   return (
     <>
-      <input type="hidden" name="emailVerifyToken" value={emailVerification.token} />
+      <input type="hidden" name="mailVerifyToken" value={emailVerification.token} />
 
       <EmailVerificationField
         verification={emailVerification}

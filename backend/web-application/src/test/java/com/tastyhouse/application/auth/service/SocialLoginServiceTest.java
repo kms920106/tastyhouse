@@ -33,6 +33,7 @@ import com.tastyhouse.application.auth.token.MemberTokenService;
 import com.tastyhouse.application.member.port.out.write.MemberLoadPort;
 import com.tastyhouse.application.member.port.out.write.MemberSocialAccountLoadPort;
 import com.tastyhouse.application.member.port.out.write.MemberSocialAccountSavePort;
+import com.tastyhouse.application.member.service.MemberAuthService;
 import com.tastyhouse.application.member.service.MemberRegistrationService;
 import com.tastyhouse.application.shared.exception.ApplicationException;
 import com.tastyhouse.application.shared.exception.WebErrorCode;
@@ -44,9 +45,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class SocialLoginServiceTest {
@@ -55,6 +58,7 @@ class SocialLoginServiceTest {
 
     private final Map<SocialProvider, ClientStub> clients = new HashMap<>();
     private FakeSocialTempTokenRepository tempTokens;
+    private MemberAuthService memberAuthService;
     private MemberRegistrationService memberRegistrationService;
     private MemberLoadPort memberLoadPort;
     private MemberSocialAccountLoadPort memberSocialAccountLoadPort;
@@ -68,6 +72,7 @@ class SocialLoginServiceTest {
             clients.put(provider, new ClientStub(provider));
         }
         tempTokens = new FakeSocialTempTokenRepository();
+        memberAuthService = mock(MemberAuthService.class);
         memberRegistrationService = mock(MemberRegistrationService.class);
         memberLoadPort = mock(MemberLoadPort.class);
         memberSocialAccountLoadPort = mock(MemberSocialAccountLoadPort.class);
@@ -77,6 +82,7 @@ class SocialLoginServiceTest {
         when(tokenService.issue(any(Member.class), anyBoolean())).thenReturn(JWT);
         service = new SocialLoginService(
             new SocialOAuthClientRouter(new ArrayList<>(clients.values())),
+            memberAuthService,
             memberRegistrationService,
             memberLoadPort,
             memberSocialAccountLoadPort,
@@ -243,7 +249,7 @@ class SocialLoginServiceTest {
             anyBoolean(), anyBoolean(), anyBoolean(), any())).thenReturn(member11);
 
         MemberJwtResult result = service.signUp(SocialProvider.APPLE, "temp", "user@tastyhouse.com", "nick", "홍길동",
-            null, 19900101, "01012345678", true, false, false, null);
+            null, 19900101, "01012345678", true, false, false, "sms-token", "mail-token", null);
 
         assertThat(result).isEqualTo(JWT);
         ArgumentCaptor<MemberSocialAccount> captor = ArgumentCaptor.captor();
@@ -260,7 +266,7 @@ class SocialLoginServiceTest {
         when(memberSocialAccountLoadPort.existsByProviderAndProviderId(MemberSocialProvider.KAKAO, "pid")).thenReturn(true);
 
         assertThatThrownBy(() -> service.signUp(SocialProvider.KAKAO, "temp", "user@tastyhouse.com", "nick", "홍길동",
-            null, 19900101, "01012345678", true, false, false, null))
+            null, 19900101, "01012345678", true, false, false, "sms-token", "mail-token", null))
             .isInstanceOf(BusinessException.class)
             .hasFieldOrPropertyWithValue("errorCode", WebErrorCode.SOCIAL_ACCOUNT_ALREADY_REGISTERED);
         verify(memberRegistrationService, never()).signUpSocial(any(), any(), any(), any(), any(), any(),
@@ -276,11 +282,32 @@ class SocialLoginServiceTest {
             .thenThrow(new ApplicationException(WebErrorCode.MEMBER_PHONE_ALREADY_REGISTERED));
 
         assertThatThrownBy(() -> service.signUp(SocialProvider.KAKAO, "temp", "user@tastyhouse.com", "nick", "홍길동",
-            null, 19900101, "01012345678", true, false, false, null))
+            null, 19900101, "01012345678", true, false, false, "sms-token", "mail-token", null))
             .isInstanceOf(BusinessException.class)
             .hasFieldOrPropertyWithValue("errorCode", WebErrorCode.MEMBER_PHONE_ALREADY_REGISTERED);
         verify(memberSocialAccountSavePort, never()).save(any());
         assertThat(tempTokens.findCredential(SocialTempTokenProvider.KAKAO, "temp")).isEqualTo("credential");
+    }
+
+    @Test
+    @DisplayName("signUp: 휴대폰·이메일 소유 확인이 실패하면 소셜 서버 호출도 회원 등록도 하지 않고 임시토큰을 남긴다")
+    void signUp_unverifiedOwnership_isRejectedFirst() {
+        SocialOAuthClientPort client = mock(SocialOAuthClientPort.class);
+        SocialOAuthClientRouter router = mock(SocialOAuthClientRouter.class);
+        when(router.resolve(any())).thenReturn(client);
+        SocialTempTokenRepository tempTokenRepository = mock(SocialTempTokenRepository.class);
+        SocialLoginService guarded = new SocialLoginService(
+            router, memberAuthService, memberRegistrationService, memberLoadPort, memberSocialAccountLoadPort,
+            memberSocialAccountSavePort, mock(MemberTokenService.class), jwtTokenProvider, tempTokenRepository
+        );
+        doThrow(new ApplicationException(WebErrorCode.MEMBER_PHONE_MISMATCH)).when(memberAuthService)
+            .verifySignUpTokens("01012345678", "sms-token", "user@tastyhouse.com", "mail-token");
+
+        assertThatThrownBy(() -> guarded.signUp(SocialProvider.KAKAO, "temp", "user@tastyhouse.com", "nick", "홍길동",
+            null, 19900101, "01012345678", true, false, false, "sms-token", "mail-token", null))
+            .isInstanceOf(BusinessException.class)
+            .hasFieldOrPropertyWithValue("errorCode", WebErrorCode.MEMBER_PHONE_MISMATCH);
+        verifyNoInteractions(tempTokenRepository, router, client, memberRegistrationService, memberSocialAccountSavePort);
     }
 
     @Test

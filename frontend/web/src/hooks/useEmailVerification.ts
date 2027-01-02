@@ -25,6 +25,7 @@ export interface UseEmailVerificationReturn {
   handleSendCode: () => void
   handleConfirmCode: () => void
   reset: () => void
+  resetVerified: () => void
 }
 
 export function useEmailVerification({
@@ -91,12 +92,17 @@ export function useEmailVerification({
     })
   }
 
-  const reset = () => {
-    setEmailState('')
+  // 이메일은 남기고 인증만 푼다. 한 번 쓴 인증번호는 다시 쓸 수 없어 재발송부터 하게 한다.
+  const resetVerified = () => {
     setVerifyCode('')
     setIsCodeVisible(false)
     setIsVerified(false)
     setToken('')
+  }
+
+  const reset = () => {
+    setEmailState('')
+    resetVerified()
   }
 
   return {
@@ -112,5 +118,6 @@ export function useEmailVerification({
     handleSendCode,
     handleConfirmCode,
     reset,
+    resetVerified,
   }
 }

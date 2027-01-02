@@ -20,7 +20,7 @@ interface SignupStepData {
   tempToken: string
   socialProfile: SocialProfile | null
   phone: string
-  phoneVerifyToken: string
+  smsVerifyToken: string
 }
 
 interface Props {
@@ -57,6 +57,7 @@ export default function AuthSignupSocialContent({
             socialSignUpAction({
               provider: signupData.provider,
               tempToken: signupData.tempToken,
+              smsVerifyToken: signupData.smsVerifyToken,
               ...formData,
             })
           }

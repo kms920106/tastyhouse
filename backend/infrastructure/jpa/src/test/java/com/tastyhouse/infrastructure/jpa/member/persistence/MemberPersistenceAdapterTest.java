@@ -11,6 +11,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import com.tastyhouse.domain.member.model.Member;
 import com.tastyhouse.domain.member.model.MemberGender;
 import com.tastyhouse.application.shared.port.out.UniqueConstraintConflictException;
+import com.tastyhouse.application.shared.port.out.UsernameConflictException;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -48,9 +49,20 @@ class MemberPersistenceAdapterTest {
     }
 
     @Test
-    @DisplayName("아이디 제약 위반은 번역하지 않고 원래 예외를 그대로 던진다")
-    void rethrowsUsernameViolation() {
+    @DisplayName("아이디 제약 위반은 원인을 보존한 UsernameConflictException으로 번역한다")
+    void translatesUsernameViolation() {
         DataIntegrityViolationException violation = violationOf("MEMBER.username");
+        when(memberJpaRepository.save(any(MemberJpaEntity.class))).thenThrow(violation);
+
+        assertThatThrownBy(() -> adapter.saveImmediately(newMember()))
+            .isInstanceOf(UsernameConflictException.class)
+            .hasCause(violation);
+    }
+
+    @Test
+    @DisplayName("번호·아이디가 아닌 제약 위반은 번역하지 않고 원래 예외를 그대로 던진다")
+    void rethrowsOtherViolation() {
+        DataIntegrityViolationException violation = violationOf("MEMBER.uk_member_other");
         when(memberJpaRepository.save(any(MemberJpaEntity.class))).thenThrow(violation);
 
         assertThatThrownBy(() -> adapter.saveImmediately(newMember())).isSameAs(violation);

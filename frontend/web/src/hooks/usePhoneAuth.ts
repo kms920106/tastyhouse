@@ -9,7 +9,7 @@ import {
 import { useState, useTransition } from 'react'
 
 export interface UsePhoneAuthOptions {
-  onVerified?: (phoneVerifyToken: string) => void
+  onVerified?: (smsVerifyToken: string) => void
 }
 
 export interface UsePhoneAuthReturn {
@@ -19,7 +19,7 @@ export interface UsePhoneAuthReturn {
   setVerifyCode: (code: string) => void
   isCodeVisible: boolean
   isVerified: boolean
-  phoneVerifyToken: string
+  smsVerifyToken: string
   isSending: boolean
   isConfirming: boolean
   handleSendCode: () => void
@@ -32,7 +32,7 @@ export function usePhoneAuth(options?: UsePhoneAuthOptions): UsePhoneAuthReturn 
   const [verifyCode, setVerifyCode] = useState('')
   const [isCodeVisible, setIsCodeVisible] = useState(false)
   const [isVerified, setIsVerified] = useState(false)
-  const [phoneVerifyToken, setPhoneVerifyToken] = useState('')
+  const [smsVerifyToken, setSmsVerifyToken] = useState('')
   const [isSending, startSending] = useTransition()
   const [isConfirming, startConfirming] = useTransition()
 
@@ -75,16 +75,16 @@ export function usePhoneAuth(options?: UsePhoneAuthOptions): UsePhoneAuthReturn 
           return
         }
 
-        const { phoneVerifyToken } = data
+        const { smsVerifyToken } = data
 
-        if (!phoneVerifyToken) {
+        if (!smsVerifyToken) {
           toast(COMMON_ERROR_MESSAGES.MUTATION_ERROR)
           return
         }
 
-        setPhoneVerifyToken(phoneVerifyToken)
+        setSmsVerifyToken(smsVerifyToken)
         setIsVerified(true)
-        options?.onVerified?.(phoneVerifyToken)
+        options?.onVerified?.(smsVerifyToken)
       } catch {
         toast(COMMON_ERROR_MESSAGES.MUTATION_ERROR)
       }
@@ -93,7 +93,7 @@ export function usePhoneAuth(options?: UsePhoneAuthOptions): UsePhoneAuthReturn 
 
   const resetVerified = () => {
     setIsVerified(false)
-    setPhoneVerifyToken('')
+    setSmsVerifyToken('')
   }
 
   return {
@@ -103,7 +103,7 @@ export function usePhoneAuth(options?: UsePhoneAuthOptions): UsePhoneAuthReturn 
     setVerifyCode,
     isCodeVisible,
     isVerified,
-    phoneVerifyToken,
+    smsVerifyToken,
     isSending,
     isConfirming,
     handleSendCode,

@@ -28,12 +28,13 @@ export interface UsePhoneVerificationReturn {
   setVerifyCode: (code: string) => void
   isCodeVisible: boolean
   isVerified: boolean
-  phoneVerifyToken: string
+  smsVerifyToken: string
   isSending: boolean
   isConfirming: boolean
   handleSendCode: (onValidate?: () => string | undefined) => void
   handleConfirmCode: () => void
   reset: () => void
+  resetVerified: () => void
 }
 
 export function usePhoneVerification(
@@ -45,7 +46,7 @@ export function usePhoneVerification(
   const [verifyCode, setVerifyCode] = useState('')
   const [isCodeVisible, setIsCodeVisible] = useState(false)
   const [isVerified, setIsVerified] = useState(false)
-  const [phoneVerifyToken, setPhoneVerifyToken] = useState('')
+  const [smsVerifyToken, setSmsVerifyToken] = useState('')
   const [isSending, startSending] = useTransition()
   const [isConfirming, startConfirming] = useTransition()
 
@@ -108,14 +109,14 @@ export function usePhoneVerification(
           return
         }
 
-        const { phoneVerifyToken } = data
+        const { smsVerifyToken } = data
 
-        if (!phoneVerifyToken) {
+        if (!smsVerifyToken) {
           toast(COMMON_ERROR_MESSAGES.MUTATION_ERROR)
           return
         }
 
-        setPhoneVerifyToken(phoneVerifyToken)
+        setSmsVerifyToken(smsVerifyToken)
         setIsVerified(true)
       } catch {
         toast(COMMON_ERROR_MESSAGES.MUTATION_ERROR)
@@ -123,12 +124,17 @@ export function usePhoneVerification(
     })
   }
 
-  const reset = () => {
-    setPhone('')
+  // 번호는 남기고 인증만 푼다. 한 번 쓴 인증번호는 다시 쓸 수 없어 재발송부터 하게 한다.
+  const resetVerified = () => {
     setVerifyCode('')
     setIsCodeVisible(false)
     setIsVerified(false)
-    setPhoneVerifyToken('')
+    setSmsVerifyToken('')
+  }
+
+  const reset = () => {
+    setPhone('')
+    resetVerified()
   }
 
   return {
@@ -138,11 +144,12 @@ export function usePhoneVerification(
     setVerifyCode,
     isCodeVisible,
     isVerified,
-    phoneVerifyToken,
+    smsVerifyToken,
     isSending,
     isConfirming,
     handleSendCode,
     handleConfirmCode,
     reset,
+    resetVerified,
   }
 }

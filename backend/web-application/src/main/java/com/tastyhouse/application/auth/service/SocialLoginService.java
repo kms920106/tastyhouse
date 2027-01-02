@@ -28,6 +28,7 @@ import com.tastyhouse.application.auth.token.MemberTokenService;
 import com.tastyhouse.application.member.port.out.write.MemberLoadPort;
 import com.tastyhouse.application.member.port.out.write.MemberSocialAccountLoadPort;
 import com.tastyhouse.application.member.port.out.write.MemberSocialAccountSavePort;
+import com.tastyhouse.application.member.service.MemberAuthService;
 import com.tastyhouse.application.member.service.MemberRegistrationService;
 import com.tastyhouse.application.shared.exception.ApplicationErrorCode;
 import com.tastyhouse.application.shared.exception.ApplicationException;
@@ -40,6 +41,7 @@ import com.tastyhouse.security.token.SocialTempTokenRepository;
 class SocialLoginService {
 
     private final SocialOAuthClientRouter socialOAuthClientRouter;
+    private final MemberAuthService memberAuthService;
     private final MemberRegistrationService memberRegistrationService;
     private final MemberLoadPort memberLoadPort;
     private final MemberSocialAccountLoadPort memberSocialAccountLoadPort;
@@ -50,6 +52,7 @@ class SocialLoginService {
 
     public SocialLoginService(
         SocialOAuthClientRouter socialOAuthClientRouter,
+        MemberAuthService memberAuthService,
         MemberRegistrationService memberRegistrationService,
         MemberLoadPort memberLoadPort,
         MemberSocialAccountLoadPort memberSocialAccountLoadPort,
@@ -59,6 +62,7 @@ class SocialLoginService {
         SocialTempTokenRepository socialTempTokenRepository
     ) {
         this.socialOAuthClientRouter = socialOAuthClientRouter;
+        this.memberAuthService = memberAuthService;
         this.memberRegistrationService = memberRegistrationService;
         this.memberLoadPort = memberLoadPort;
         this.memberSocialAccountLoadPort = memberSocialAccountLoadPort;
@@ -165,8 +169,12 @@ class SocialLoginService {
         boolean pushNotificationEnabled,
         boolean marketingInfoEnabled,
         boolean eventInfoEnabled,
+        String smsVerifyToken,
+        String mailVerifyToken,
         String referrerNickname
     ) {
+        memberAuthService.verifySignUpTokens(phoneNumber, smsVerifyToken, username, mailVerifyToken);
+
         SocialProfile profile = fetchProfileByTempToken(provider, tempToken);
         String providerId = profile.providerId();
 

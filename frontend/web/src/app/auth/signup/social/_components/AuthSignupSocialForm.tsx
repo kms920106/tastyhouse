@@ -1,5 +1,6 @@
 'use client'
 
+import type { SocialSignUpResult } from '@/actions/auth'
 import {
   confirmEmailVerificationCodeForEmailField,
   sendEmailVerificationCode,
@@ -87,6 +88,7 @@ export interface SocialSignupFormData {
   gender: MemberGender
   birthDate: number
   phoneNumber: string
+  mailVerifyToken: string
   pushNotificationEnabled?: boolean
   marketingInfoEnabled?: boolean
   eventInfoEnabled?: boolean
@@ -96,7 +98,7 @@ export interface SocialSignupFormData {
 interface Props {
   socialProfile: SocialProfile | null
   phone: string
-  onSignUp: (formData: SocialSignupFormData) => Promise<{ success: false; error: string } | null>
+  onSignUp: (formData: SocialSignupFormData) => Promise<SocialSignUpResult | null>
 }
 
 export default function AuthSignupSocialForm({ socialProfile, phone, onSignUp }: Props) {
@@ -280,7 +282,8 @@ export default function AuthSignupSocialForm({ socialProfile, phone, onSignUp }:
         fullName,
         gender: gender!,
         birthDate,
-        phoneNumber: phone || socialProfile?.phoneNumber || '',
+        phoneNumber: phone,
+        mailVerifyToken: emailVerification.token,
         pushNotificationEnabled: agreedTerms.agreedPushNotification,
         marketingInfoEnabled: agreedTerms.agreedMarketing,
         eventInfoEnabled: agreedTerms.agreedMarketing,
@@ -289,6 +292,9 @@ export default function AuthSignupSocialForm({ socialProfile, phone, onSignUp }:
 
       if (result?.success === false) {
         toast(result.error)
+        if (result.restartLogin) router.replace(PAGE_PATHS.AUTH_LOGIN)
+        if (result.retryField === 'email') emailVerification.resetVerified()
+        if (result.retryField === 'nickname') setIsNicknameChecked(false)
         return
       }
 

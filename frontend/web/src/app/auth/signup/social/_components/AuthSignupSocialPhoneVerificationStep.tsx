@@ -16,12 +16,12 @@ import { useState, useTransition } from 'react'
 interface Props {
   provider: SocialProvider
   tempToken: string
-  onLinked: (params: { phone: string; phoneVerifyToken: string }) => void
+  onLinked: (params: { phone: string; smsVerifyToken: string }) => void
   onNeedsSignUp: (params: {
     tempToken: string
     socialProfile: SocialProfile | null
     phone: string
-    phoneVerifyToken: string
+    smsVerifyToken: string
   }) => void
 }
 
@@ -56,19 +56,23 @@ export default function AuthSignupSocialPhoneVerificationStep({
     handleConfirmCode,
     resetVerified,
   } = usePhoneAuth({
-    onVerified: (phoneVerifyToken) => {
+    onVerified: (smsVerifyToken) => {
       const verifiedPhone = phone.replace(/-/g, '')
       startProcessing(async () => {
-        const result = await socialLinkAccountAction(provider, tempToken, phoneVerifyToken)
+        const result = await socialLinkAccountAction(provider, tempToken, smsVerifyToken)
 
         if (!result.success) {
           toast(result.error)
+          if (result.restartLogin) {
+            router.replace(PAGE_PATHS.AUTH_LOGIN)
+            return
+          }
           resetVerified()
           return
         }
 
         if (result.status === 'LOGIN') {
-          onLinked({ phone: verifiedPhone, phoneVerifyToken })
+          onLinked({ phone: verifiedPhone, smsVerifyToken })
           return
         }
 
@@ -77,7 +81,7 @@ export default function AuthSignupSocialPhoneVerificationStep({
             tempToken,
             socialProfile: result.socialProfile,
             phone: verifiedPhone,
-            phoneVerifyToken,
+            smsVerifyToken,
           })
           return
         }

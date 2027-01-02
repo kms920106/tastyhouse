@@ -8,5 +8,5 @@ export interface ConfirmVerificationCodeRequest {
 }
 
 export interface PhoneVerifyTokenResponse {
-  phoneVerifyToken: string
+  smsVerifyToken: string
 }

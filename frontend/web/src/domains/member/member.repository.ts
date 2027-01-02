@@ -106,12 +106,12 @@ export const memberRepository = {
   async updateMyPersonalInfo(
     data: UpdatePersonalInfoRequest,
     verifyToken: string,
-    phoneVerifyToken?: string,
+    smsVerifyToken?: string,
   ) {
     return api.put<void>(`${ENDPOINT}/v1/me/personal-info`, data, {
       headers: {
         'X-Verify-Token': verifyToken,
-        ...(phoneVerifyToken ? { 'X-Phone-Verify-Token': phoneVerifyToken } : {}),
+        ...(smsVerifyToken ? { 'X-Sms-Verify-Token': smsVerifyToken } : {}),
       },
     })
   },

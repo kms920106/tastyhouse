@@ -49,6 +49,7 @@ public final class IntegrationFixtures {
         "SHOP_DELIVERY_AREA",
         "MEMBER_DELIVERY_ADDRESS",
         "MEMBER_WITHDRAWAL",
+        "MEMBER_SOCIAL_ACCOUNT",
         "ADMIN_DONG",
         "SHOP_BREAK_TIME",
         "SHOP_BUSINESS_HOUR",

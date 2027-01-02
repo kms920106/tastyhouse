@@ -25,7 +25,8 @@ class MemberSocialSignUpService implements MemberSocialSignUpUseCase {
             provider, command.tempToken(), command.username(), command.nickname(), command.fullName(),
             genderType, command.birthDate(), command.phoneNumber(),
             command.pushNotificationEnabled(), command.marketingInfoEnabled(),
-            command.eventInfoEnabled(), command.referrerNickname()
+            command.eventInfoEnabled(), command.smsVerifyToken(), command.mailVerifyToken(),
+            command.referrerNickname()
         );
     }
 }

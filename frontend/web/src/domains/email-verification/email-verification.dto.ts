@@ -8,5 +8,5 @@ export interface ConfirmEmailVerificationCodeRequest {
 }
 
 export interface EmailVerifyTokenResponse {
-  emailVerifyToken: string
+  mailVerifyToken: string
 }

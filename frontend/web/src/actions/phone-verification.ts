@@ -22,7 +22,7 @@ export async function confirmPhoneVerificationCode({
   verificationCode: string
 }): Promise<{
   error?: string
-  data?: { phoneVerifyToken: string }
+  data?: { smsVerifyToken: string }
 }> {
   return phoneVerificationRepository.confirmVerificationCode({ phoneNumber, verificationCode })
 }

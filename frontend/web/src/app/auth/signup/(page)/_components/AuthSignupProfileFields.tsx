@@ -76,7 +76,7 @@ export default function AuthSignupProfileFields({
 }: Props) {
   return (
     <>
-      <input type="hidden" name="phoneVerifyToken" value={phoneVerification.phoneVerifyToken} />
+      <input type="hidden" name="smsVerifyToken" value={phoneVerification.smsVerifyToken} />
 
       {/* 이름 */}
       <AppFormField label="이름" required error={errors.fullName}>

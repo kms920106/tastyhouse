@@ -16,6 +16,7 @@ import com.tastyhouse.application.shared.event.DomainEventPublisher;
 import com.tastyhouse.application.shared.exception.ApplicationException;
 import com.tastyhouse.application.shared.exception.WebErrorCode;
 import com.tastyhouse.application.shared.port.out.UniqueConstraintConflictException;
+import com.tastyhouse.application.shared.port.out.UsernameConflictException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -109,6 +110,42 @@ class MemberRegistrationServiceTest {
         verify(memberSavePort).saveImmediately(any());
     }
 
+    @Test
+    @DisplayName("소셜 가입: 이미 쓰는 아이디면 저장하지 않고 MEMBER_USERNAME_DUPLICATED다")
+    void signUpSocialRejectsRegisteredUsername() {
+        when(memberLoadPort.existsByUsername("phone@example.com")).thenReturn(true);
+
+        assertRejected(() -> signUpSocial(PHONE_NUMBER), WebErrorCode.MEMBER_USERNAME_DUPLICATED);
+        verify(memberSavePort, never()).saveImmediately(any());
+    }
+
+    @Test
+    @DisplayName("소셜 가입: 이미 쓰는 닉네임이면 저장하지 않고 MEMBER_NICKNAME_DUPLICATED다")
+    void signUpSocialRejectsRegisteredNickname() {
+        when(memberLoadPort.existsByNickname("번호회원")).thenReturn(true);
+
+        assertRejected(() -> signUpSocial(PHONE_NUMBER), WebErrorCode.MEMBER_NICKNAME_DUPLICATED);
+        verify(memberSavePort, never()).saveImmediately(any());
+    }
+
+    @Test
+    @DisplayName("일반 가입: 조회를 통과했어도 저장이 아이디 제약과 충돌하면 MEMBER_USERNAME_DUPLICATED이고 가입 이벤트를 발행하지 않는다")
+    void signUpTranslatesUsernameSaveConflict() {
+        givenUsernameSaveConflict();
+
+        assertRejected(this::signUp, WebErrorCode.MEMBER_USERNAME_DUPLICATED);
+        verify(domainEventPublisher, never()).publish(any());
+    }
+
+    @Test
+    @DisplayName("소셜 가입: 조회를 통과했어도 저장이 아이디 제약과 충돌하면 MEMBER_USERNAME_DUPLICATED이고 가입 이벤트를 발행하지 않는다")
+    void signUpSocialTranslatesUsernameSaveConflict() {
+        givenUsernameSaveConflict();
+
+        assertRejected(() -> signUpSocial(PHONE_NUMBER), WebErrorCode.MEMBER_USERNAME_DUPLICATED);
+        verify(domainEventPublisher, never()).publish(any());
+    }
+
     private void givenPhoneNumberInUse() {
         when(memberLoadPort.existsByPhoneNumberAndStatusNot(PHONE_NUMBER, MemberStatus.DELETED)).thenReturn(true);
     }
@@ -116,6 +153,11 @@ class MemberRegistrationServiceTest {
     private void givenSaveConflict() {
         when(memberSavePort.saveImmediately(any()))
             .thenThrow(new UniqueConstraintConflictException("번호 충돌", new IllegalStateException()));
+    }
+
+    private void givenUsernameSaveConflict() {
+        when(memberSavePort.saveImmediately(any()))
+            .thenThrow(new UsernameConflictException("아이디 충돌", new IllegalStateException()));
     }
 
     private Member givenSaved() {
@@ -142,8 +184,12 @@ class MemberRegistrationServiceTest {
     }
 
     private static void assertPhoneConflict(Runnable signUp) {
+        assertRejected(signUp, WebErrorCode.MEMBER_PHONE_ALREADY_REGISTERED);
+    }
+
+    private static void assertRejected(Runnable signUp, WebErrorCode expected) {
         assertThatThrownBy(signUp::run)
             .isInstanceOfSatisfying(ApplicationException.class,
-                e -> assertThat(e.getErrorCode()).isEqualTo(WebErrorCode.MEMBER_PHONE_ALREADY_REGISTERED));
+                e -> assertThat(e.getErrorCode()).isEqualTo(expected));
     }
 }

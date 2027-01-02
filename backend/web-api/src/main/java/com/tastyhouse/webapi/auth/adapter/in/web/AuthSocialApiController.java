@@ -94,7 +94,7 @@ class AuthSocialApiController {
         ));
     }
 
-    @Operation(summary = "소셜 회원가입", description = "소셜 임시 토큰과 추가 정보로 소셜 회원가입을 완료하고 JWT를 발급합니다.")
+    @Operation(summary = "소셜 회원가입", description = "소셜 임시 토큰과 추가 정보로 소셜 회원가입을 완료하고 JWT를 발급합니다. 휴대폰 인증 토큰(smsVerifyToken)과 이메일 인증 토큰(mailVerifyToken)이 필요하며, 인증한 번호·이메일이 입력한 phoneNumber·username과 같아야 합니다.")
     @RateLimit(limit = 10, windowSeconds = 60, keyType = RateLimitKeyType.IP, keyPrefix = "rate_limit:social_signup")
     @PostMapping("/v1/signup/social")
     public ResponseEntity<ApiResponse<AuthJwtResponse>> signUpSocialAccount(@Valid @RequestBody SocialSignUpRequest request) {

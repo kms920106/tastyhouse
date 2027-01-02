@@ -65,9 +65,9 @@ export async function verifyMemberPassword(data: VerifyPasswordRequest) {
 export async function updateMemberPersonalInfo(
   data: UpdatePersonalInfoRequest,
   verifyToken: string,
-  phoneVerifyToken?: string,
+  smsVerifyToken?: string,
 ) {
-  return memberRepository.updateMyPersonalInfo(data, verifyToken, phoneVerifyToken)
+  return memberRepository.updateMyPersonalInfo(data, verifyToken, smsVerifyToken)
 }
 
 export async function updateMemberPassword(data: UpdatePasswordRequest, verifyToken: string) {

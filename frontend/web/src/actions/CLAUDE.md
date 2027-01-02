@@ -590,13 +590,13 @@ export async function getLatestPlaces(params: PaginationParams) { ... }
 export async function socialSignUpAction({
   username,
   password,
-  phoneVerifyToken,
+  smsVerifyToken,
 }: {
   username: string
   password: string
-  phoneVerifyToken: string
+  smsVerifyToken: string
 }) {
-  return authRepository.signUpSocial({ username, password, phoneVerifyToken })
+  return authRepository.signUpSocial({ username, password, smsVerifyToken })
 }
 
 export async function getLatestPlaces({ page, size }: { page: number; size: number }) {

@@ -6,7 +6,6 @@ import java.util.List;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -19,7 +18,7 @@ import com.tastyhouse.webapi.auth.adapter.in.web.request.SocialSignUpRequest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class SocialSignUpRequestPhoneNumberTest {
+class SocialSignUpRequestUsernameTest {
 
     private static ValidatorFactory validatorFactory;
     private static Validator validator;
@@ -35,28 +34,21 @@ class SocialSignUpRequestPhoneNumberTest {
         validatorFactory.close();
     }
 
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"user", "user@", "user@example", "@example.com", "사용자@example.com"})
+    @DisplayName("이메일 형식이 아닌 아이디는 형식 위반 1건으로 거절한다")
+    void rejectsNonEmailUsername(String username) {
+        assertThat(violatedConstraints(SocialSignUpRequest.class, "username", username)).isEqualTo(List.of(Pattern.class));
+    }
+
     @Test
-    @DisplayName("휴대폰번호가 없으면 필수 입력 위반 1건으로 거절한다")
-    void rejectsMissingPhoneNumber() {
-        assertThat(violatedConstraints(null)).isEqualTo(List.of(NotNull.class));
+    @DisplayName("이메일 형식의 아이디는 통과한다")
+    void acceptsEmailUsername() {
+        assertThat(violatedConstraints(SocialSignUpRequest.class, "username", "user@example.com")).isEmpty();
     }
 
-    @ParameterizedTest(name = "\"{0}\"")
-    @ValueSource(strings = {"0212345678", "", "010-1234-5678", "010123456789"})
-    @DisplayName("01로 시작하는 10~11자리 숫자가 아니면 형식 위반 1건으로 거절한다")
-    void rejectsMalformedPhoneNumber(String phoneNumber) {
-        assertThat(violatedConstraints(phoneNumber)).isEqualTo(List.of(Pattern.class));
-    }
-
-    @ParameterizedTest(name = "\"{0}\"")
-    @ValueSource(strings = {"01012345678", "0111234567"})
-    @DisplayName("01로 시작하는 10~11자리 숫자는 통과한다")
-    void acceptsMobilePhoneNumber(String phoneNumber) {
-        assertThat(violatedConstraints(phoneNumber)).isEmpty();
-    }
-
-    private static List<Class<? extends Annotation>> violatedConstraints(String phoneNumber) {
-        return validator.validateValue(SocialSignUpRequest.class, "phoneNumber", phoneNumber).stream()
+    private static List<Class<? extends Annotation>> violatedConstraints(Class<?> requestType, String field, String value) {
+        return validator.validateValue(requestType, field, value).stream()
             .<Class<? extends Annotation>>map(violation ->
                 violation.getConstraintDescriptor().getAnnotation().annotationType())
             .toList();

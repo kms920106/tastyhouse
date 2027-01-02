@@ -46,7 +46,7 @@ export interface SocialLinkResponse {
 }
 
 export interface PhoneLoginRequest {
-  phoneVerifyToken: string
+  smsVerifyToken: string
 }
 
 export interface PhoneLoginResponse {
@@ -57,7 +57,7 @@ export interface PhoneLoginResponse {
 export interface SocialAccountLinkRequest {
   provider: SocialProvider
   tempToken: string
-  phoneVerifyToken: string
+  smsVerifyToken: string
 }
 
 export interface KakaoLoginRequest {
@@ -90,8 +90,8 @@ export interface SignupRequest {
   marketingInfoEnabled: boolean
   eventInfoEnabled: boolean
   pushNotificationEnabled: boolean
-  emailVerifyToken: string
-  phoneVerifyToken: string
+  mailVerifyToken: string
+  smsVerifyToken: string
 }
 
 export interface SocialSignUpRequest {
@@ -103,6 +103,8 @@ export interface SocialSignUpRequest {
   gender: MemberGender
   birthDate: number
   phoneNumber: string
+  smsVerifyToken: string
+  mailVerifyToken: string
   pushNotificationEnabled?: boolean
   marketingInfoEnabled?: boolean
   eventInfoEnabled?: boolean

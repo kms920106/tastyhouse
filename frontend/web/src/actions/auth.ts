@@ -1,7 +1,14 @@
 'use server'
 
-import { isLoginDeniedErrorCode, SocialProfile } from '@/domains/auth'
-import type { LoginDeniedErrorCode } from '@/domains/auth'
+import {
+  getSignupRetryField,
+  isLoginDeniedErrorCode,
+  isSignupGuidedErrorCode,
+  isSocialTempTokenExpiredErrorCode,
+  SOCIAL_SIGNUP_EXPIRED_MESSAGE,
+  SocialProfile,
+} from '@/domains/auth'
+import type { LoginDeniedErrorCode, SignupRetryField } from '@/domains/auth'
 import { authRepository } from '@/domains/auth/auth.repository'
 import type { SocialProvider } from '@/domains/auth/auth.types'
 import type { MemberGender } from '@/domains/member'
@@ -32,6 +39,36 @@ function resolveLoginFailureMessage(
     return error
   }
   return fallback
+}
+
+const SIGN_UP_ERROR = '회원가입에 실패했습니다. 다시 시도해 주세요.'
+
+function resolveSignupFailure(response: { error?: string; errorCode?: string }): SignupResult {
+  const { error, errorCode } = response
+  if (!error || !isSignupGuidedErrorCode(errorCode)) {
+    return { success: false, error: SIGN_UP_ERROR }
+  }
+  return { success: false, error, retryField: getSignupRetryField(errorCode) ?? undefined }
+}
+
+// 소셜 가입 2단계에는 휴대폰 입력칸이 없고 임시 토큰이 휴대폰 토큰보다 먼저 만료되므로,
+// 휴대폰 문제는 소셜 로그인부터 다시 하게 한다.
+function resolveSocialSignUpFailure(response: {
+  error?: string
+  errorCode?: string
+}): SocialSignUpResult {
+  const { error, errorCode } = response
+  if (
+    isSocialTempTokenExpiredErrorCode(errorCode) ||
+    errorCode === 'MEMBER_SIGNUP_PHONE_REQUIRED'
+  ) {
+    return { success: false, error: SOCIAL_SIGNUP_EXPIRED_MESSAGE, restartLogin: true }
+  }
+  if (error && errorCode === 'SOCIAL_ACCOUNT_ALREADY_REGISTERED') {
+    return { success: false, error, restartLogin: true }
+  }
+  const { retryField, ...failure } = resolveSignupFailure(response)
+  return retryField === 'phone' ? { ...failure, restartLogin: true } : { ...failure, retryField }
 }
 
 export type LoginResult = {
@@ -165,21 +202,25 @@ export type SocialLinkAccountResult =
       tempToken: string
       socialProfile: SocialProfile | null
     }
-  | { success: false; error: string }
+  | { success: false; error: string; restartLogin?: boolean }
 
 export async function socialLinkAccountAction(
   provider: SocialProvider,
   tempToken: string,
-  phoneVerifyToken: string,
+  smsVerifyToken: string,
 ): Promise<SocialLinkAccountResult> {
   const LINK_ERROR = '계정 연동에 실패했습니다. 다시 시도해 주세요.'
 
   const linkResponse = await authRepository.linkSocialAccount({
     provider,
     tempToken,
-    phoneVerifyToken,
+    smsVerifyToken,
   })
-  const { data, error } = linkResponse
+  const { data, error, errorCode } = linkResponse
+
+  if (isSocialTempTokenExpiredErrorCode(errorCode)) {
+    return { success: false, error: SOCIAL_SIGNUP_EXPIRED_MESSAGE, restartLogin: true }
+  }
 
   if (error || !data) {
     return {
@@ -214,8 +255,8 @@ export type PhoneLoginResult =
   | { success: true; needsSignUp: true }
   | { success: false; error: string }
 
-export async function phoneLoginAction(phoneVerifyToken: string): Promise<PhoneLoginResult> {
-  const { data, error } = await authRepository.phoneLogin({ phoneVerifyToken })
+export async function phoneLoginAction(smsVerifyToken: string): Promise<PhoneLoginResult> {
+  const { data, error } = await authRepository.phoneLogin({ smsVerifyToken })
 
   if (error || !data) {
     return { success: false, error: '휴대폰 인증 로그인에 실패했습니다. 다시 시도해 주세요.' }
@@ -267,7 +308,12 @@ export async function facebookLoginAction(accessToken: string): Promise<Facebook
   return { success: false, error: '페이스북 로그인에 실패했습니다. 다시 시도해 주세요.' }
 }
 
-export type SocialSignUpResult = { success: false; error: string }
+export type SocialSignUpResult = {
+  success: false
+  error: string
+  retryField?: Exclude<SignupRetryField, 'phone'>
+  restartLogin?: boolean
+}
 
 export async function socialSignUpAction({
   provider,
@@ -278,6 +324,8 @@ export async function socialSignUpAction({
   gender,
   birthDate,
   phoneNumber,
+  smsVerifyToken,
+  mailVerifyToken,
   pushNotificationEnabled,
   marketingInfoEnabled,
   eventInfoEnabled,
@@ -291,14 +339,14 @@ export async function socialSignUpAction({
   gender: MemberGender
   birthDate: number
   phoneNumber: string
+  smsVerifyToken: string
+  mailVerifyToken: string
   pushNotificationEnabled?: boolean
   marketingInfoEnabled?: boolean
   eventInfoEnabled?: boolean
   referrerNickname?: string
 }): Promise<SocialSignUpResult | null> {
-  const SIGN_UP_ERROR = '회원가입에 실패했습니다. 다시 시도해 주세요.'
-
-  const { data, error } = await authRepository.signUpSocial({
+  const signUpResponse = await authRepository.signUpSocial({
     provider,
     tempToken,
     username,
@@ -307,14 +355,17 @@ export async function socialSignUpAction({
     gender,
     birthDate,
     phoneNumber,
+    smsVerifyToken,
+    mailVerifyToken,
     pushNotificationEnabled,
     marketingInfoEnabled,
     eventInfoEnabled,
     referrerNickname,
   })
+  const { data, error } = signUpResponse
 
   if (error || !data) {
-    return { success: false, error: SIGN_UP_ERROR }
+    return resolveSocialSignUpFailure(signUpResponse)
   }
 
   const { accessToken, refreshToken } = data
@@ -327,6 +378,7 @@ export async function socialSignUpAction({
 export type SignupResult = {
   success: false
   error: string
+  retryField?: SignupRetryField
 }
 
 export async function signupFormAction(
@@ -345,12 +397,12 @@ export async function signupFormAction(
     birthYear && birthMonth && birthDay ? `${birthYear}${birthMonth}${birthDay}` : ''
   const gender = formData.get('gender')?.toString() ?? ''
   const referrerNickname = formData.get('verifiedReferrerNickname')?.toString() ?? ''
-  const emailVerifyToken = formData.get('emailVerifyToken')?.toString() ?? ''
-  const phoneVerifyToken = formData.get('phoneVerifyToken')?.toString() ?? ''
+  const mailVerifyToken = formData.get('mailVerifyToken')?.toString() ?? ''
+  const smsVerifyToken = formData.get('smsVerifyToken')?.toString() ?? ''
   const agreedMarketing = formData.has('agreedMarketing')
   const agreedPushNotification = formData.has('agreedPushNotification')
 
-  const { error } = await authRepository.signup({
+  const signupResponse = await authRepository.signup({
     username: email,
     password,
     fullName,
@@ -362,12 +414,12 @@ export async function signupFormAction(
     marketingInfoEnabled: agreedMarketing,
     eventInfoEnabled: agreedMarketing,
     pushNotificationEnabled: agreedPushNotification,
-    emailVerifyToken,
-    phoneVerifyToken,
+    mailVerifyToken,
+    smsVerifyToken,
   })
 
-  if (error) {
-    return { success: false, error: '회원가입에 실패했습니다. 다시 시도해 주세요.' }
+  if (signupResponse.error) {
+    return resolveSignupFailure(signupResponse)
   }
 
   redirect('/auth/signup/complete')

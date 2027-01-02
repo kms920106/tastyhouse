@@ -14,8 +14,8 @@ public record UpdatePersonalInfoRequest(
     @Schema(description = "이름", example = "홍길동", requiredMode = Schema.RequiredMode.REQUIRED)
     String fullName,
 
-    @Pattern(regexp = "^\\d{10,11}$", message = "휴대폰번호는 10~11자리 숫자여야 합니다.")
-    @Schema(description = "휴대폰번호 (10~11자리 숫자)", example = "01012345678")
+    @Pattern(regexp = "^01[0-9]{8,9}$", message = "올바른 휴대폰번호 형식이 아닙니다.")
+    @Schema(description = "휴대폰번호 (숫자만, 01로 시작하는 10~11자리)", example = "01012345678")
     String phoneNumber,
 
     @Schema(description = "생년월일 (YYYYMMDD)", example = "19900101")

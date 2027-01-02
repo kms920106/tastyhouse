@@ -152,8 +152,11 @@ export default function AuthSignupForm({ onOpenTermsDialog }: Props) {
   useEffect(() => {
     if (state && !state.success) {
       toast(state.error)
+      if (state.retryField === 'email') emailVerification.resetVerified()
+      if (state.retryField === 'phone') phoneVerification.resetVerified()
+      if (state.retryField === 'nickname') setIsNicknameChecked(false)
     }
-  }, [state])
+  }, [state]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const allChecked = TERMS_LIST.every(({ key }) => agreedTerms[key])

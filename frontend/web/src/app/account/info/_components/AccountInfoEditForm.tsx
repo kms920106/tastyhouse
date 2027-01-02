@@ -143,7 +143,7 @@ export default function AccountInfoEditForm({ verifyToken }: Props) {
             eventInfoEnabled: eventNotification,
           },
           verifyToken,
-          phoneVerification.isVerified ? phoneVerification.phoneVerifyToken : undefined,
+          phoneVerification.isVerified ? phoneVerification.smsVerifyToken : undefined,
         )
 
         if (response?.error) {

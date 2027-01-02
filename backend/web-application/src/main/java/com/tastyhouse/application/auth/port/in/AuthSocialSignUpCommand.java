@@ -15,6 +15,8 @@ public record AuthSocialSignUpCommand(
     boolean pushNotificationEnabled,
     boolean marketingInfoEnabled,
     boolean eventInfoEnabled,
+    String smsVerifyToken,
+    String mailVerifyToken,
     String referrerNickname
 ) {
 

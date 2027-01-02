@@ -122,6 +122,7 @@ HTTP 경계에 노출되는 **모든 Request/Response record는 Swagger(springdo
 - **필드 레벨**: 모든 필드에 `@Schema(description = ..., example = ...)`를 답니다. **컬렉션 필드(`List<...>`)나 중첩 record 필드는 example을 생략할 수 있으나 description은 필수**입니다 — 예시 값을 만들기 어렵거나 하위 record가 자체적으로 필드 설명을 가지므로 상위에서 example로 중복 표현할 필요가 없기 때문입니다.
 - **Request record**: Bean Validation 어노테이션(`@NotBlank`/`@NotNull`/`@Min` 등)을 필드 위에 먼저 두고, **그 다음 줄에 `@Schema`** 를 둡니다. 필수 필드는 `requiredMode = Schema.RequiredMode.REQUIRED`를 명시해 Validation 제약과 Swagger 스키마상 필수 표시를 일치시킵니다.
 - **자유 입력 문자열의 길이**: 사용자가 쓴 글이 `VARCHAR(n)` 컬럼에 그대로 저장되면 `@Size(max = n)`을 등록·수정 Request에 모두 답니다. 빠뜨리면 길이를 넘긴 요청이 400이 아니라 DB 저장 오류(500)가 됩니다. 도메인이나 application 서비스가 이미 길이를 검사하는 필드(예: `ShopIntroductionUpdateRequest.message` — `ShopLifecycleService`가 `SHOP_INTRODUCTION_TOO_LONG`으로 거절)와 enum 후보 필드는 제외합니다. 이런 필드에 `@Size`를 달면 전용 에러코드가 `INVALID_INPUT`으로 바뀝니다.
+- **휴대폰번호**: web-api의 Request record가 `phoneNumber`를 받으면 `@Pattern(regexp = "^01[0-9]{8,9}$", message = "올바른 휴대폰번호 형식이 아닙니다.")`를 답니다. 도메인 `PhoneNumber`와 같은 형식이라, 다르게 적으면 인증할 수 없는 번호가 형식 검사를 통과한 뒤 엉뚱한 안내로 거절됩니다. 사무실 번호도 받는 연락처(`contactPhone`)는 이름을 다르게 지어 대상에서 뺍니다. 가드는 `backend/web-api/src/test/java/com/tastyhouse/webapi/validation/PhoneNumberPatternConventionTest.java`입니다([결정 0140](../../../docs/domain/member.md#decision-0140)).
 - **enum 후보 필드**: 도메인 enum 경계 규칙에 따라 `String`/`List<String>`으로 받는 필드는 기존처럼 `allowableValues = {...}`를 유지하면서, 같은 `@Schema` 안에 `description`을 병기합니다(`allowableValues`만 있고 `description`이 없는 상태로 남기지 않습니다).
 
 ```java

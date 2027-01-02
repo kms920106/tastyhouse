@@ -19,6 +19,10 @@ public record SocialSignUpRequest(
 
     @Schema(description = "사용자 아이디 (이메일 형식)", example = "user@example.com")
     @NotBlank(message = "아이디를 입력해주세요.")
+    @Pattern(
+        regexp = "^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$",
+        message = "유효한 이메일 형식으로 입력해주세요."
+    )
     @Size(max = 50, message = "아이디는 50자 이하로 입력해주세요.")
     String username,
 
@@ -54,6 +58,13 @@ public record SocialSignUpRequest(
     @Schema(description = "이벤트 정보 수신 동의", example = "false")
     boolean eventInfoEnabled,
 
+    @Schema(description = "SMS 휴대폰 인증 토큰 (필수)", requiredMode = Schema.RequiredMode.REQUIRED)
+    String smsVerifyToken,
+
+    @Schema(description = "이메일 인증 토큰 (필수)", requiredMode = Schema.RequiredMode.REQUIRED)
+    @NotBlank(message = "이메일 인증 토큰을 입력해주세요.")
+    String mailVerifyToken,
+
     @Schema(description = "추천인 닉네임 (선택)", example = "맛집탐험가")
     @Size(min = 2, max = 20, message = "추천인 닉네임은 2~20자로 입력해주세요.")
     String referrerNickname
@@ -62,7 +73,8 @@ public record SocialSignUpRequest(
     public com.tastyhouse.application.auth.port.in.AuthSocialSignUpCommand toCommand() {
         return new com.tastyhouse.application.auth.port.in.AuthSocialSignUpCommand(
             provider, tempToken, username, nickname, fullName, gender, birthDate, phoneNumber,
-            pushNotificationEnabled, marketingInfoEnabled, eventInfoEnabled, referrerNickname
+            pushNotificationEnabled, marketingInfoEnabled, eventInfoEnabled,
+            smsVerifyToken, mailVerifyToken, referrerNickname
         );
     }
 }

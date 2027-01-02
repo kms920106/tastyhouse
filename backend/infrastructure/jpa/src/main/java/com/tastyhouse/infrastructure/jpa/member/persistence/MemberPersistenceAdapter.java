@@ -15,6 +15,7 @@ import com.tastyhouse.domain.member.vo.MemberId;
 import com.tastyhouse.application.member.port.out.write.MemberLoadPort;
 import com.tastyhouse.application.member.port.out.write.MemberSavePort;
 import com.tastyhouse.application.shared.port.out.UniqueConstraintConflictException;
+import com.tastyhouse.application.shared.port.out.UsernameConflictException;
 import com.tastyhouse.infrastructure.jpa.shared.persistence.UniqueConstraintViolations;
 
 import static com.tastyhouse.infrastructure.jpa.member.persistence.QMemberJpaEntity.memberJpaEntity;
@@ -23,6 +24,7 @@ import static com.tastyhouse.infrastructure.jpa.member.persistence.QMemberJpaEnt
 class MemberPersistenceAdapter implements MemberLoadPort, MemberSavePort {
 
     private static final String PHONE_NUMBER_UNIQUE_CONSTRAINT = "uk_member_phone_number_active";
+    private static final String USERNAME_UNIQUE_CONSTRAINT = "username";
 
     private final JPAQueryFactory queryFactory;
     private final MemberJpaRepository memberJpaRepository;
@@ -146,6 +148,9 @@ class MemberPersistenceAdapter implements MemberLoadPort, MemberSavePort {
         } catch (DataIntegrityViolationException e) {
             if (UniqueConstraintViolations.isViolationOf(e, PHONE_NUMBER_UNIQUE_CONSTRAINT)) {
                 throw new UniqueConstraintConflictException("회원 휴대폰 번호 유니크 제약 충돌", e);
+            }
+            if (UniqueConstraintViolations.isViolationOf(e, USERNAME_UNIQUE_CONSTRAINT)) {
+                throw new UsernameConflictException("회원 아이디 유니크 제약 충돌", e);
             }
             throw e;
         }

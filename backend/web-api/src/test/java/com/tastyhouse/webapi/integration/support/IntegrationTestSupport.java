@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -18,6 +19,7 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
+import com.tastyhouse.application.auth.port.out.SocialOAuthClientPort;
 import com.tastyhouse.application.auth.token.MemberJwtTokenProvider;
 import com.tastyhouse.application.file.port.out.FileStoragePort;
 import com.tastyhouse.application.payment.port.out.PgPaymentGatewayPort;
@@ -49,6 +51,9 @@ public abstract class IntegrationTestSupport {
     @MockBean
     protected PgPaymentGatewayPort pgPaymentGatewayPort;
 
+    @SpyBean(name = "kakaoOAuthClient")
+    protected SocialOAuthClientPort kakaoOAuthClient;
+
     @Autowired
     protected MockMvc mockMvc;
 
@@ -67,7 +72,7 @@ public abstract class IntegrationTestSupport {
         fixtures = new IntegrationFixtures(jdbc);
         tokens = new AccessTokenIssuer(memberJwtTokenProvider);
         fixtures.cleanUp();
-        reset(pgPaymentGatewayPort, fileStoragePort);
+        reset(pgPaymentGatewayPort, fileStoragePort, kakaoOAuthClient);
         given(pgPaymentGatewayPort.supports(any())).willReturn(true);
     }
 

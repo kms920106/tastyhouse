@@ -21,13 +21,12 @@ import type {
 } from './auth.dto'
 
 const AUTH_BASE = '/api/auth/v1'
-const AUTH_SIGNUP_ENDPOINT = '/api/auth/signup'
 const PASSWORD_RESET_BASE = `${AUTH_BASE}/password-reset`
 
 export const authRepository = {
   // 회원가입
   async signup(payload: SignupRequest) {
-    return api.post<void>(AUTH_SIGNUP_ENDPOINT, payload)
+    return api.post<void>(`${AUTH_BASE}/signup`, payload)
   },
 
   // 로그인
