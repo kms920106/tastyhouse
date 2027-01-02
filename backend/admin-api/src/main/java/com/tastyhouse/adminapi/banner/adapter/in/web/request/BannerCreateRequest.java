@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import com.tastyhouse.application.banner.port.in.BannerCreateCommand;
@@ -20,6 +21,7 @@ public record BannerCreateRequest(
     String title,
 
     @NotNull(message = "이미지 파일 ID는 필수입니다.")
+    @Positive(message = "이미지 파일 ID는 양수여야 합니다.")
     @Schema(description = "업로드된 이미지 파일 ID", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
     Long imageFileId,
 

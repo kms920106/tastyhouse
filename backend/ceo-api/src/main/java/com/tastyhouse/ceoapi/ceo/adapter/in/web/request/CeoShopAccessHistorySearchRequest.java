@@ -3,6 +3,7 @@ package com.tastyhouse.ceoapi.ceo.adapter.in.web.request;
 import java.time.LocalDate;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Positive;
 import org.springframework.format.annotation.DateTimeFormat;
 
 public record CeoShopAccessHistorySearchRequest(
@@ -14,6 +15,7 @@ public record CeoShopAccessHistorySearchRequest(
     )
     String actionType,
 
+    @Positive(message = "가게 ID는 양수여야 합니다.")
     @Schema(description = "가게 ID. 미지정 시 전체 가게", example = "12")
     Long shopId,
 

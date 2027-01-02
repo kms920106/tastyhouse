@@ -24,7 +24,8 @@ class ApplicationLayerScanConfigTest {
             "com.tastyhouse.security",
             "com.tastyhouse.logging",
             "com.tastyhouse.apicommon.ratelimit",
-            "com.tastyhouse.apicommon.exception"
+            "com.tastyhouse.apicommon.exception",
+            "com.tastyhouse.apicommon.identifier"
         );
     }
 

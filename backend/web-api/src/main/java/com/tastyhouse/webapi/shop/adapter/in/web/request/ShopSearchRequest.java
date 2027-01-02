@@ -3,9 +3,11 @@ package com.tastyhouse.webapi.shop.adapter.in.web.request;
 import java.util.List;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Positive;
 
 @Schema(description = "매장 검색 요청")
 public record ShopSearchRequest(
+    @Positive(message = "인근 지하철역 ID는 양수여야 합니다.")
     @Schema(description = "인근 지하철역 ID", example = "1")
     Long stationId,
 

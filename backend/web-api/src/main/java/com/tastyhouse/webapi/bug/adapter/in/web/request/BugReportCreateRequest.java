@@ -4,6 +4,7 @@ import java.util.List;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import com.tastyhouse.application.bug.port.in.BugReportCreateCommand;
@@ -37,7 +38,7 @@ public record BugReportCreateRequest(
 
     @Size(max = 5, message = "사진은 최대 5장까지 첨부할 수 있습니다")
     @Schema(description = "첨부 이미지 파일 ID 목록 (최대 5장)", example = "[1, 2, 3]")
-    List<Long> uploadedFileIds
+    List<@Positive(message = "이미지 파일 ID는 양수여야 합니다.") Long> uploadedFileIds
 ) {
 
     public BugReportCreateCommand toCommand(Long reporterId) {

@@ -9,6 +9,7 @@ import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 
 import com.tastyhouse.application.reservation.port.in.ReservationCreateCommand;
 
@@ -16,6 +17,7 @@ import com.tastyhouse.application.reservation.port.in.ReservationCreateCommand;
 public record ReservationCreateRequest(
 
     @NotNull(message = "가게 ID는 필수입니다")
+    @Positive(message = "가게 ID는 양수여야 합니다.")
     @Schema(description = "가게 ID", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
     Long shopId,
 

@@ -22,7 +22,7 @@
 
 **QueryDSL도 infrastructure도 절대 쓰지 않는다** — `src/main`에 `com.querydsl.*` import·`@QueryProjection` 선언·`com.tastyhouse.infrastructure..` import가 **전면 0건**이며 이 모듈의 `architecture/LayerRulesTest`(ArchUnit)가 `shouldNotDependOnQuerydsl`·`shouldNotDependOnInfrastructurePersistence`·`controllersShouldNotDependOnQueryPorts`로 차단한다. 명령 서비스의 읽기 포트 주입 금지(`commandServicesShouldNotDependOnQueryPorts`)는 `application-core`의 `LayerRulesTest`가 갖는다.
 
-**부트스트랩에 `scanBasePackages`가 없다**: `CeoApiApplication`은 `@SpringBootApplication` + `@EnableConfigurationProperties(CeoSeedProperties.class)`와 static 중첩 `ApplicationLayerScanConfig`(필터 없는 `com.tastyhouse.application` 스캔)만 갖는다 — `scanBasePackages`/`@ComponentScan basePackages` 나열도 `excludeFilters`도 없다. 라이브러리 모듈은 두 번째 static 중첩 클래스 `ModuleScanConfig`(`@ComponentScan(basePackages = {"com.tastyhouse.infrastructure", "com.tastyhouse.security", "com.tastyhouse.logging", "com.tastyhouse.apicommon.ratelimit", "com.tastyhouse.apicommon.exception"})`, 문자열이라 `runtimeOnly` 유지)가 스캔하고, 이 앱에 실리지 않는 모듈은 애초에 클래스패스에 없어(예: `infrastructure:oauth`는 web 전용) 제외 필터가 필요 없기 때문이다. 공용 `GlobalExceptionHandler`는 `apicommon.exception` 스캔으로 뜬다(빈 이름 `globalExceptionHandler`). `application`은 부트스트랩 중첩 `ApplicationLayerScanConfig`가 배선한다 — 직접 `@ComponentScan`을 달면 Spring 6.1에서 앱 기본 스캔이 사라지므로 중첩 클래스여야 한다. `domain`은 `@Component`/`@Service`/`@Configuration`이 0건이라(도메인 서비스는 POJO, 빈 등록은 infra `<ctx>/config/<Ctx>DomainConfig`) 스캔 대상이 아니다. 조립의 상한은 루트 [CLAUDE.md 컴포지션 루트 규칙](../docs/conventions/modules.md#컴포지션-루트-규칙-조립은-실행-앱-모듈의-것--챕터-03) 참고. ([결정 0038](../AGENTS.md#decision-0038))
+**부트스트랩에 `scanBasePackages`가 없다**: `CeoApiApplication`은 `@SpringBootApplication` + `@EnableConfigurationProperties(CeoSeedProperties.class)`와 static 중첩 `ApplicationLayerScanConfig`(필터 없는 `com.tastyhouse.application` 스캔)만 갖는다 — `scanBasePackages`/`@ComponentScan basePackages` 나열도 `excludeFilters`도 없다. 라이브러리 모듈은 두 번째 static 중첩 클래스 `ModuleScanConfig`(`@ComponentScan(basePackages = {"com.tastyhouse.infrastructure", "com.tastyhouse.security", "com.tastyhouse.logging", "com.tastyhouse.apicommon.ratelimit", "com.tastyhouse.apicommon.exception", "com.tastyhouse.apicommon.identifier"})`, 문자열이라 `runtimeOnly` 유지)가 스캔하고, 이 앱에 실리지 않는 모듈은 애초에 클래스패스에 없어(예: `infrastructure:oauth`는 web 전용) 제외 필터가 필요 없기 때문이다. 공용 `GlobalExceptionHandler`는 `apicommon.exception` 스캔으로 뜬다(빈 이름 `globalExceptionHandler`). `application`은 부트스트랩 중첩 `ApplicationLayerScanConfig`가 배선한다 — 직접 `@ComponentScan`을 달면 Spring 6.1에서 앱 기본 스캔이 사라지므로 중첩 클래스여야 한다. `domain`은 `@Component`/`@Service`/`@Configuration`이 0건이라(도메인 서비스는 POJO, 빈 등록은 infra `<ctx>/config/<Ctx>DomainConfig`) 스캔 대상이 아니다. 조립의 상한은 루트 [CLAUDE.md 컴포지션 루트 규칙](../docs/conventions/modules.md#컴포지션-루트-규칙-조립은-실행-앱-모듈의-것--챕터-03) 참고. ([결정 0038](../AGENTS.md#decision-0038))
 
 ## Key Files
 | File | Description |
@@ -231,7 +231,7 @@ TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock \
 |---|---|---|
 | `scansApplicationLayerWithoutFilters` | `assertScansApplicationLayerWithoutFilters(CeoApiApplication.class)` | 부트스트랩의 중첩 클래스 중 `@ComponentScan`/`@ComponentScans`를 가진 것이 정확히 `ApplicationLayerScanConfig`·`ModuleScanConfig` 2개 · `ApplicationLayerScanConfig`는 static `@Configuration`이고 `basePackages == {"com.tastyhouse.application"}`, `value`·`basePackageClasses` 비어 있음, `useDefaultFilters == true`, include·exclude 필터 없음 |
 | `bootstrapShouldNotDeclareScanOrImportDirectly` | `assertBootstrapDoesNotDeclareScanOrImport(CeoApiApplication.class)` | 부트스트랩 자체에 직접 선언된 `@ComponentScan`·`@ComponentScans`·`@Import`가 없음 · `@SpringBootApplication`의 `scanBasePackages`·`scanBasePackageClasses`가 비어 있음 |
-| `scansLibraryModulesByPackageName` | `assertScansModulesWithoutFilters(CeoApiApplication.class, …)` | `ModuleScanConfig`(static `@Configuration`)의 `basePackages`가 정확히 `infrastructure`·`security`·`logging`·`apicommon.ratelimit`·`apicommon.exception`(전부 `com.tastyhouse.` 접두, 순서 포함)이고 필터 없음 · 각 패키지에서 컴포넌트가 1개 이상 발견됨 |
+| `scansLibraryModulesByPackageName` | `assertScansModulesWithoutFilters(CeoApiApplication.class, …)` | `ModuleScanConfig`(static `@Configuration`)의 `basePackages`가 정확히 `infrastructure`·`security`·`logging`·`apicommon.ratelimit`·`apicommon.exception`·`apicommon.identifier`(전부 `com.tastyhouse.` 접두, 순서 포함)이고 필터 없음 · 각 패키지에서 컴포넌트가 1개 이상 발견됨 |
 | `libraryModulesShouldNotSelfRegisterAsAutoConfiguration` | `assertNoTastyhouseAutoConfiguration()` | Boot `ImportCandidates`의 `AutoConfiguration.imports` 후보에 `com.tastyhouse.` 항목이 없음(imports 파일 재유입 차단) |
 
 중첩 클래스는 단순명으로 찾으므로 이름을 바꾸거나 지우면 "must declare nested ApplicationLayerScanConfig"(또는 `ModuleScanConfig`)로 실패한다. 단정은 순수 자바 리플렉션 `getDeclaredAnnotation`으로 읽는다 — Spring `MergedAnnotations`는 `@SpringBootApplication` → `@EnableAutoConfiguration` → `@Import`를 따라가 "`@Import` 없음" 단정이 항상 실패하므로 쓰지 않는다. **스캔 목록을 바꾸면 이 테스트의 기대 목록도 함께 고친다.**
@@ -239,6 +239,13 @@ TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock \
 **왜 막는가**: application 계층 스캔에 필터가 생기거나 `basePackages`가 바뀌면 자기 앱 빈이 조용히 빠지거나 엉뚱한 패키지가 섞이고, `ModuleScanConfig`의 패키지 이름 하나가 틀리면 그 라이브러리 모듈의 빈이 예외 없이 사라진다. 어느 쪽도 컴파일은 통과한다. 다른 앱 모듈이 클래스패스에 섞이는 사고는 위 `ApplicationModuleClasspathTest`가 막는다.
 
 **왜 중첩 클래스인가**: Spring Framework 6.1.5 `ConfigurationClassParser`는 직접 붙은 `@ComponentScan`을 먼저 모으고 하나라도 있으면 메타 애노테이션(`@SpringBootApplication` 안의 스캔)을 무시한다. `@SpringBootApplication` 클래스에 직접 달면 앱 자기 패키지 스캔과 Boot의 `TypeExcludeFilter`·`AutoConfigurationExcludeFilter`가 조용히 사라지므로 금지다(위 마지막 단정이 이를 막는다). 중첩 `@Configuration`은 별도 설정 클래스로 처리돼 안전하며, 부작용으로 application 클래스패스 스캔이 기동 시 2회 돌지만 빈 집합은 같다.
+
+### `RequestIdPositiveConventionTest` — Request의 ID 필드는 `@Positive`를 단다
+
+**대상**: `backend/ceo-api/src/test/java/com/tastyhouse/ceoapi/validation/RequestIdPositiveConventionTest.java`
+→ `requestIdsUsePositive()`
+
+`*Request` record의 `Long` 타입 `id`·`…Id` 필드와 `List<Long>` 타입 `…Ids` 필드의 원소에 `@Positive`가 있는지 검사한다. 대상이 79개보다 적게 잡히면 스캔이 깨진 것으로 보고 실패한다. 빠뜨리면 0 이하 ID가 400이 아니라 500이 된다. 규칙은 `backend/docs/conventions/api-layer.md`의 "ID 필드" 항목, 경위는 [결정 0142](../AGENTS.md#decision-0142).
 
 ### `seedersShouldDependOnUseCasesOnly` — 이 앱에만 있는 규칙
 

@@ -3,9 +3,11 @@ package com.tastyhouse.adminapi.order.adapter.in.web.request;
 import java.time.LocalDateTime;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Positive;
 
 @Schema(description = "주문 검색 요청")
 public record OrderSearchRequest(
+    @Positive(message = "가게 ID는 양수여야 합니다.")
     @Schema(description = "가게 ID", example = "1")
     Long shopId,
 

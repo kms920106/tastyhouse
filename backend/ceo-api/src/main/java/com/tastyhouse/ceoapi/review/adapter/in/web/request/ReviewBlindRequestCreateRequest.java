@@ -4,6 +4,7 @@ import java.util.List;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import com.tastyhouse.application.review.port.in.ReviewBlindRequestCreateCommand;
@@ -25,7 +26,7 @@ public record ReviewBlindRequestCreateRequest(
 
     @Size(max = 3, message = "증빙 서류는 최대 3개까지 첨부할 수 있습니다.")
     @Schema(description = "증빙 서류 파일 ID 목록(선택, 최대 3개). 신분증·위임장·사업자등록증 등을 첨부합니다.")
-    List<Long> attachmentFileIds
+    List<@Positive(message = "증빙 서류 파일 ID는 양수여야 합니다.") Long> attachmentFileIds
 ) {
 
     public ReviewBlindRequestCreateCommand toCommand(Long ceoId, Long shopId, Long reviewId) {

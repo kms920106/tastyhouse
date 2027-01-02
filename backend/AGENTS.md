@@ -208,7 +208,7 @@ domain → 의존 없음 (production 의존 0개)
 - 실행 가능한(bootJar) 모듈은 `web-api`/`admin-api`/`ceo-api`/`batch-module` 넷뿐이다. 나머지(`domain`/`application-core`/`{web,admin,ceo,batch}-application`/`infrastructure:*` 24개/`security-core`/`security-module`/`api-common-module`/`logging-module`/테스트 전용 `cross-app-integration-test`)는 `bootJar` 비활성 + plain jar.
   - **중첩 프로젝트 컨테이너 주의**: `include 'infrastructure:persistence'`는 소스가 없는 빈 프로젝트 `:infrastructure`를 함께 만든다. 루트 `build.gradle`의 `subprojects` 일괄 설정이 이 컨테이너에까지 `bootJar`를 걸면 빌드가 깨지므로, 일괄 설정 대상에서 제외되는지 확인한다.
 - **application 계층은 infrastructure를 컴파일 클래스패스에 두지 않는다**: application 계층이 infra를 모른다는 규칙을 ArchUnit이 아니라 **빌드 그래프가 1차로 강제**한다 — `import com.tastyhouse.infrastructure...` 한 줄이 실제 컴파일 에러가 된다(`domain`의 프레임워크-프리 게이트와 같은 방식). 그래서 `@Transactional`을 위한 `spring-tx`를 명시 선언한다. ArchUnit 규칙(`shouldNotDependOnInfrastructure`)은 누군가 build.gradle에 의존을 되돌리는 회귀를 막는 2차 방어선이다.
-- **모듈 등록은 앱 부트스트랩의 문자열 스캔이다**: 라이브러리 모듈은 `AutoConfiguration.imports`로 자기 등록하지 않는다. 각 앱 부트스트랩이 static 중첩 클래스 `ApplicationLayerScanConfig`(`com.tastyhouse.application` 스캔, 필터 없음)와 `ModuleScanConfig`(`@Configuration(proxyBeanMethods = false)` + `@ComponentScan(basePackages = {...})` 문자열 패키지)를 갖는다 — `ModuleScanConfig`는 web `infrastructure`·`security`·`logging`·`apicommon.ratelimit`, admin·ceo는 여기에 `apicommon.exception` 추가, batch `infrastructure`·`logging`. 문자열 스캔이라 컴파일 클래스패스가 필요 없어 `runtimeOnly` 헥사고날 게이트가 유지된다(`@Import(Class)`는 그 이유로 불가). 앱의 `@Import`와 `scanBasePackages`는 없다. 모듈 설정 클래스는 `{Xxx}ModuleConfig`(`@Configuration`, 스캔 없음)이고, 이 설정들에 `@ConditionalOnBean`/`@ConditionalOnMissingBean`을 쓰지 않는다(일반 설정에서는 순서 의존이라 조용히 틀린다 — 환경 조건 `@ConditionalOnWebApplication`/`@ConditionalOnProperty`만 허용). imports 재유입은 4앱 `ApplicationLayerScanConfigTest`의 `assertNoTastyhouseAutoConfiguration`이 막는다. "클래스패스 존재 = 활성화" 원칙이 적용되며, 활성화 목록은 앱 스캔 목록이다([결정 0038](#decision-0038)). 상세는 `backend/docs/conventions/modules.md`의 모듈 등록 컨벤션 절.
+- **모듈 등록은 앱 부트스트랩의 문자열 스캔이다**: 라이브러리 모듈은 `AutoConfiguration.imports`로 자기 등록하지 않는다. 각 앱 부트스트랩이 static 중첩 클래스 `ApplicationLayerScanConfig`(`com.tastyhouse.application` 스캔, 필터 없음)와 `ModuleScanConfig`(`@Configuration(proxyBeanMethods = false)` + `@ComponentScan(basePackages = {...})` 문자열 패키지)를 갖는다 — `ModuleScanConfig`는 web `infrastructure`·`security`·`logging`·`apicommon.ratelimit`·`apicommon.identifier`, admin·ceo는 여기에 `apicommon.exception` 추가, batch `infrastructure`·`logging`. 문자열 스캔이라 컴파일 클래스패스가 필요 없어 `runtimeOnly` 헥사고날 게이트가 유지된다(`@Import(Class)`는 그 이유로 불가). 앱의 `@Import`와 `scanBasePackages`는 없다. 모듈 설정 클래스는 `{Xxx}ModuleConfig`(`@Configuration`, 스캔 없음)이고, 이 설정들에 `@ConditionalOnBean`/`@ConditionalOnMissingBean`을 쓰지 않는다(일반 설정에서는 순서 의존이라 조용히 틀린다 — 환경 조건 `@ConditionalOnWebApplication`/`@ConditionalOnProperty`만 허용). imports 재유입은 4앱 `ApplicationLayerScanConfigTest`의 `assertNoTastyhouseAutoConfiguration`이 막는다. "클래스패스 존재 = 활성화" 원칙이 적용되며, 활성화 목록은 앱 스캔 목록이다([결정 0038](#decision-0038)). 상세는 `backend/docs/conventions/modules.md`의 모듈 등록 컨벤션 절.
 - **새 도메인 서비스는 스캔 엔트리가 아니라 `@Service`로 등록한다**: 쓰는 앱이 하나면 그 앱의 `{앱}-application`, 두 앱 이상이면 `application-core`의 `<ctx>/service/`에 `@Service`로 둔다. domain 모듈 클래스(순수 계산기·정책)처럼 애노테이션을 달 수 없는 빈만 `application-core`의 `shared/config/SharedBeanConfig`에 `@Bean`으로 둔다.
 - **모듈 경계 원칙 — 2차원 경계**: 모듈 경계는 **계층 × 앱** 두 축이다.
   - **계층 축**: `domain`(순수 도메인) → application 계층(`application-core` + `{앱}-application`, 유스케이스) → api 모듈(인바운드 어댑터). `infrastructure/` 아래 24모듈은 **driven 18 + 조립 6**이다. `infrastructure:{jpa,mysql,mybatis,redis,restclient,firebase,aws-s3,aws-ses,aws-sns,kakao-oauth,naver-oauth,apple-oauth,facebook-oauth,tosspayments,javamail,solapi,bbq,admdongkor}` 18모듈이 아웃바운드(driven) 어댑터 쪽이다(`restclient`는 포트를 구현하지 않는 HTTP 코어, `mysql`은 DB 연결 코어지만 기술 코어라 여기에 센다). **조립 6모듈** — `persistence`(DB — jpa + mysql)·`file-storage`·`oauth`·`pg`·`mail`·`sms` — 은 전부 자바 코드가 없고 도메인 포트를 구현하지 않는 컴포지션 루트 조각으로, 앱이 DB·외부 연동을 쓸 때 직접 의존하는 좌표다(`backend/docs/conventions/modules.md`의 "모듈 지도").
@@ -2726,3 +2726,41 @@ backend 고유 컨벤션의 상세판은 전부 `backend/CLAUDE.md` 한 파일�
 - 메뉴 정가와 메뉴 평점을 먼저 봉인했다. 메뉴 정가에 적용한 내용은 [결정 0121](../docs/domain/product.md#decision-0121)이 소유한다.
 - 가드는 도메인 메서드 호출만 본다. bulk UPDATE·SQL로 컬럼을 직접 바꾸는 코드는 리뷰가 잡아야 한다.
 - 이미 어긋난 데이터는 코드가 고치지 않는다. 사람이 보정 SQL을 적용한다.
+
+<a id="decision-0142"></a>
+
+### 0142. 0 이하 ID는 HTTP 경계에서 400으로 거절한다
+
+- 상태: 채택
+- 결정 커밋: 미정
+- 대체한 결정: —
+
+#### 맥락
+
+ID VO(`ShopId` 등)는 1 이상만 허용하고, 아니면 `IllegalArgumentException`을 던진다. 두 전역 핸들러는 이 예외를 500으로 내린다. 그래서 같은 0이라도 API마다 500·404·400·200 중 하나가 나왔고, 잘못된 요청이 서버 장애처럼 보였다. VO를 쓰는 곳이 늘면 500도 늘어난다.
+
+#### 이전 규칙
+
+없음. 일부 Request만 `@Positive`를 달았다.
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| 경로 변수·`@RequestParam` ID ≤ 0 | API마다 다름 | `PositiveIdInterceptor`가 400(`errorCode` 없음, 숫자가 아닌 값과 같은 형식) |
+| 본문·검색 조건 ID ≤ 0 | API마다 다름 | `@Positive`로 400 `INVALID_INPUT` |
+| 강제 | 없음 | 세 앱 `RequestIdPositiveConventionTest`, 스캔 목록은 `ApplicationLayerScanConfigTest` |
+
+#### 근거
+
+| 방법 | 판단 |
+|---|---|
+| 공통 인터셉터 + Request `@Positive` | 채택. 새 API의 경로 ID도 자동으로 보호되고, Request는 가드가 누락을 잡는다 |
+| `IllegalArgumentException`을 전역에서 400으로 변환 | 기각. DB에서 잘못된 값을 읽은 서버 결함까지 요청 오류로 숨긴다 |
+| 경로 변수마다 `@Positive` | 기각. 390곳에 붙여야 하고 빠뜨리기 쉽다. 컨트롤러 파라미터에 제약이 붙으면 같은 메서드의 `@Valid` 본문 오류까지 `HandlerMethodValidationException`이 될 수 있고, 지금 핸들러는 이를 500으로 내린다 |
+
+#### 결과·감수한 손실
+
+- 경로 ID 오류의 400에는 `errorCode`가 없다. 숫자가 아닌 값의 기존 응답과 같은 형식이다.
+- ceo `ShopStorePriceVerificationApiController`의 `items`는 JSON 문자열이라 인터셉터와 가드가 안의 ID를 보지 못한다. 0 이하면 여전히 500이다.
+- 미인증 요청은 그대로 401이다. 인증 필터가 인터셉터보다 먼저 돈다.

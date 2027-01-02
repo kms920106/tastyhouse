@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import com.tastyhouse.application.product.port.in.ProductOwnerCreateCommand;
@@ -14,9 +15,11 @@ import com.tastyhouse.application.product.port.in.ProductOwnerCreateCommand;
 @Schema(description = "메뉴 등록 요청")
 public record ProductCreateRequest(
     @NotNull(message = "가게 ID는 필수입니다.")
+    @Positive(message = "가게 ID는 양수여야 합니다.")
     @Schema(description = "대상 가게 ID", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
     Long shopId,
 
+    @Positive(message = "메뉴그룹 ID는 양수여야 합니다.")
     @Schema(description = "메뉴그룹 ID. 지정하지 않으면 미분류 메뉴가 된다.", example = "10")
     Long productCategoryId,
 

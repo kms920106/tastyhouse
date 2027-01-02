@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 
 import com.tastyhouse.application.shop.port.in.ShopSuspensionBulkCreateCommand;
 
@@ -14,7 +15,7 @@ import com.tastyhouse.application.shop.port.in.ShopSuspensionBulkCreateCommand;
 public record ShopSuspensionBulkCreateRequest(
     @NotEmpty(message = "가게 ID 목록은 필수입니다.")
     @Schema(description = "임시중지 대상 가게 ID 목록", example = "[1, 2, 3]", requiredMode = Schema.RequiredMode.REQUIRED)
-    List<Long> shopIds,
+    List<@Positive(message = "가게 ID는 양수여야 합니다.") Long> shopIds,
 
     @NotBlank(message = "임시중지 사유는 필수입니다.")
     @Schema(description = "임시중지 사유", example = "BAD_WEATHER",

@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import com.tastyhouse.application.review.port.in.ReviewUpdateCommand;
@@ -39,7 +40,7 @@ public record ReviewUpdateRequest(
 
     @Size(max = 5, message = "이미지는 최대 5장까지 첨부할 수 있습니다")
     @Schema(description = "업로드된 파일 ID 목록 (최대 5장)", example = "[1, 2, 3]")
-    List<Long> uploadedFileIds,
+    List<@Positive(message = "파일 ID는 양수여야 합니다.") Long> uploadedFileIds,
 
     @Schema(description = "태그 목록 (기존 태그 포함하여 전체 목록 전달)", example = "[\"샌드위치\", \"아보카도\"]")
     List<@Size(max = 255, message = "태그는 255자 이내로 입력해주세요") String> tags,

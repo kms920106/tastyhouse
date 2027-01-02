@@ -1,6 +1,7 @@
 package com.tastyhouse.webapi.member.adapter.in.web.request;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import com.tastyhouse.application.member.port.in.MemberProfileUpdateCommand;
@@ -15,6 +16,7 @@ public record UpdateProfileRequest(
     @Schema(description = "상태메시지", example = "오늘도 맛있는 하루!")
     String statusMessage,
 
+    @Positive(message = "프로필 이미지 파일 ID는 양수여야 합니다.")
     @Schema(description = "프로필 이미지 파일 ID", example = "42")
     Long profileImageFileId
 ) {

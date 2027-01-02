@@ -36,7 +36,7 @@ class LayerRulesTest {
             .or().areAnnotatedWith("org.aspectj.lang.annotation.Aspect")
             .or().areAnnotatedWith("org.springframework.web.bind.annotation.RestControllerAdvice")
             .should().notBePublic()
-            .because("rate limit 설정·aspect와 공용 예외 핸들러는 앱 ModuleScanConfig의 문자열 스캔으로만 등록된다 — "
+            .because("rate limit 설정·aspect, ID 검사 설정(ApiCommonIdentifierConfig)과 공용 예외 핸들러는 앱 ModuleScanConfig의 문자열 스캔으로만 등록된다 — "
                 + "앱이 쓰는 표현 계약(ApiResponse·@RateLimit·ProblemDetails 등)만 public이다");
 
         rule.check(classes);

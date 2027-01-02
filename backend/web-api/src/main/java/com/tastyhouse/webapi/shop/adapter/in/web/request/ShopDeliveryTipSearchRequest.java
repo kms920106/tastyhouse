@@ -3,9 +3,11 @@ package com.tastyhouse.webapi.shop.adapter.in.web.request;
 import java.util.Locale;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Positive;
 
 @Schema(description = "가게 배달팁 조회 요청")
 public record ShopDeliveryTipSearchRequest(
+    @Positive(message = "배달 주소 ID는 양수여야 합니다.")
     @Schema(description = "배달 주소 ID. 주문금액과 함께 주면 확정 배달팁을 계산합니다. 없으면 범위만 반환합니다.", example = "12")
     Long deliveryAddressId,
 

@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import com.tastyhouse.application.event.port.in.EventCreateCommand;
@@ -24,9 +25,11 @@ public record EventCreateRequest(
     @Schema(description = "부제목", example = "최대 50% 할인")
     String subtitle,
 
+    @Positive(message = "썸네일 이미지 파일 ID는 양수여야 합니다.")
     @Schema(description = "썸네일 이미지 파일 ID", example = "10")
     Long thumbnailImageFileId,
 
+    @Positive(message = "배너 이미지 파일 ID는 양수여야 합니다.")
     @Schema(description = "배너 이미지 파일 ID", example = "11")
     Long bannerImageFileId,
 

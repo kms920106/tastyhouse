@@ -2,6 +2,7 @@ package com.tastyhouse.ceoapi.product.adapter.in.web.request;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
@@ -9,6 +10,7 @@ import com.tastyhouse.application.product.port.in.ProductPriceItemCommand;
 
 @Schema(description = "메뉴 가격 행")
 public record ProductPriceItemRequest(
+    @Positive(message = "가격 행 ID는 양수여야 합니다.")
     @Schema(description = "가격 행 ID. 신규 추가면 비웁니다", example = "10")
     Long id,
 

@@ -4,11 +4,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 
 @Schema(description = "점주 고객 의견 목록 조회 조건")
 public record ProductFeedbackSearchRequest(
 
     @NotNull(message = "가게 ID는 필수입니다.")
+    @Positive(message = "가게 ID는 양수여야 합니다.")
     @Schema(description = "대상 가게 ID", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
     Long shopId,
 

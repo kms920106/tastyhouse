@@ -53,7 +53,7 @@ JWT 필터체인·Spring Security 정책·Redis 캐시·요청 제한(rate limit
 
 ### Common Patterns
 - **JWT 인증 메커니즘(access/refresh 발급·검증·필터·EntryPoint·AccessDeniedHandler)은 `security-module`의 `com.tastyhouse.security.jwt`에 공유**된다. `web-application`의 `MemberJwtTokenProvider`(`@Component`)가 그 공용 provider를 상속해 `memberId` 클레임·`MemberUserDetails` 재구성을 주입하고, **web 전용 검증 토큰(휴대폰/이메일/개인정보/비밀번호 재설정) 발급 메서드만 추가**한다. **공용 필터 빈은 `security-module`의 `SecurityModuleConfig`가 등록**하므로 이 앱에 조립 코드가 없다 — `config/jwt/JwtConfig`는 삭제됐다.
-- **부트스트랩은 `@Import`가 없고 스캔 중첩 클래스 둘만 갖는다**: `WebApiApplication`은 클래스 애노테이션으로 `@SpringBootApplication`만 갖고, static 중첩 `ApplicationLayerScanConfig`(`@ComponentScan` — 필터 없이 `com.tastyhouse.application`을 스캔한다. 클래스패스에 코어와 `web-application`만 있으므로 그 둘의 빈이 뜬다)를 품는다. 클래스에 `@ComponentScan`을 직접 달지 않는 것은 Spring 6.1에서 직접 선언이 `@SpringBootApplication`의 기본 스캔을 지우기 때문이다. 가드는 아래 `ApplicationLayerScanConfigTest`. 라이브러리 모듈(`infrastructure:*`·`security-module`·`logging-module`·`api-common-module`)은 두 번째 static 중첩 클래스 `ModuleScanConfig`(`@Configuration(proxyBeanMethods = false)` + `@ComponentScan(basePackages = {"com.tastyhouse.infrastructure", "com.tastyhouse.security", "com.tastyhouse.logging", "com.tastyhouse.apicommon.ratelimit"})`)가 문자열로 스캔해 등록한다. web은 `apicommon.exception`을 넣지 않는다(자체 핸들러). 문자열이라 `runtimeOnly` 경계가 유지된다. `domain`은 `@Component`/`@Service`/`@Configuration`이 0건이라(도메인 서비스는 POJO, 빈 등록은 infra `<ctx>/config/<Ctx>DomainConfig`) 애초에 스캔 대상이 아니다. 조립의 상한은 루트 [CLAUDE.md 컴포지션 루트 규칙](../docs/conventions/modules.md#컴포지션-루트-규칙-조립은-실행-앱-모듈의-것--챕터-03) 참고. ([결정 0038](../AGENTS.md#decision-0038))
+- **부트스트랩은 `@Import`가 없고 스캔 중첩 클래스 둘만 갖는다**: `WebApiApplication`은 클래스 애노테이션으로 `@SpringBootApplication`만 갖고, static 중첩 `ApplicationLayerScanConfig`(`@ComponentScan` — 필터 없이 `com.tastyhouse.application`을 스캔한다. 클래스패스에 코어와 `web-application`만 있으므로 그 둘의 빈이 뜬다)를 품는다. 클래스에 `@ComponentScan`을 직접 달지 않는 것은 Spring 6.1에서 직접 선언이 `@SpringBootApplication`의 기본 스캔을 지우기 때문이다. 가드는 아래 `ApplicationLayerScanConfigTest`. 라이브러리 모듈(`infrastructure:*`·`security-module`·`logging-module`·`api-common-module`)은 두 번째 static 중첩 클래스 `ModuleScanConfig`(`@Configuration(proxyBeanMethods = false)` + `@ComponentScan(basePackages = {"com.tastyhouse.infrastructure", "com.tastyhouse.security", "com.tastyhouse.logging", "com.tastyhouse.apicommon.ratelimit", "com.tastyhouse.apicommon.identifier"})`)가 문자열로 스캔해 등록한다. web은 `apicommon.exception`을 넣지 않는다(자체 핸들러). 문자열이라 `runtimeOnly` 경계가 유지된다. `domain`은 `@Component`/`@Service`/`@Configuration`이 0건이라(도메인 서비스는 POJO, 빈 등록은 infra `<ctx>/config/<Ctx>DomainConfig`) 애초에 스캔 대상이 아니다. 조립의 상한은 루트 [CLAUDE.md 컴포지션 루트 규칙](../docs/conventions/modules.md#컴포지션-루트-규칙-조립은-실행-앱-모듈의-것--챕터-03) 참고. ([결정 0038](../AGENTS.md#decision-0038))
 - **정책은 web-api에 잔류**: `config/security/`의 `SecurityConfig`(공개 경로·CORS 헤더 `X-Verify-Token` 등)·`PublicPaths`. `config/jwt/` 디렉터리는 없다.
 - **`jwt.secret`은 admin-api와 반드시 달라야 한다**(web=`JWT_SECRET_WEB`). 동일 시크릿이면 회원 토큰이 admin 인증을 통과한다 — 상세는 `security-module/AGENTS.md`.
 - 소셜 로그인은 `auth/{kakao,naver,apple,facebook}` — 실제 외부 호출은 벤더 모듈 `infrastructure:{kakao,naver,apple,facebook}-oauth`에 위임한다(앱은 스타터 `infrastructure:oauth`만 선언한다).
@@ -240,7 +240,7 @@ TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock \
 |---|---|---|
 | `scansApplicationLayerWithoutFilters` | `assertScansApplicationLayerWithoutFilters(WebApiApplication.class)` | 부트스트랩의 중첩 클래스 중 `@ComponentScan`/`@ComponentScans`를 가진 것이 정확히 `ApplicationLayerScanConfig`·`ModuleScanConfig` 2개 · `ApplicationLayerScanConfig`는 static `@Configuration`이고 `basePackages == {"com.tastyhouse.application"}`, `value`·`basePackageClasses` 비어 있음, `useDefaultFilters == true`, include·exclude 필터 없음 |
 | `bootstrapShouldNotDeclareScanOrImportDirectly` | `assertBootstrapDoesNotDeclareScanOrImport(WebApiApplication.class)` | 부트스트랩 자체에 직접 선언된 `@ComponentScan`·`@ComponentScans`·`@Import`가 없음 · `@SpringBootApplication`의 `scanBasePackages`·`scanBasePackageClasses`가 비어 있음 |
-| `scansLibraryModulesByPackageName` | `assertScansModulesWithoutFilters(WebApiApplication.class, …)` | `ModuleScanConfig`(static `@Configuration`)의 `basePackages`가 정확히 `infrastructure`·`security`·`logging`·`apicommon.ratelimit`(전부 `com.tastyhouse.` 접두, 순서 포함)이고 필터 없음 · 각 패키지에서 컴포넌트가 1개 이상 발견됨 |
+| `scansLibraryModulesByPackageName` | `assertScansModulesWithoutFilters(WebApiApplication.class, …)` | `ModuleScanConfig`(static `@Configuration`)의 `basePackages`가 정확히 `infrastructure`·`security`·`logging`·`apicommon.ratelimit`·`apicommon.identifier`(전부 `com.tastyhouse.` 접두, 순서 포함)이고 필터 없음 · 각 패키지에서 컴포넌트가 1개 이상 발견됨 |
 | `libraryModulesShouldNotSelfRegisterAsAutoConfiguration` | `assertNoTastyhouseAutoConfiguration()` | Boot `ImportCandidates`의 `AutoConfiguration.imports` 후보에 `com.tastyhouse.` 항목이 없음(imports 파일 재유입 차단) |
 
 중첩 클래스는 단순명으로 찾으므로 이름을 바꾸거나 지우면 "must declare nested ApplicationLayerScanConfig"(또는 `ModuleScanConfig`)로 실패한다. 단정은 순수 자바 리플렉션 `getDeclaredAnnotation`으로 읽는다 — Spring `MergedAnnotations`는 `@SpringBootApplication` → `@EnableAutoConfiguration` → `@Import`를 따라가 "`@Import` 없음" 단정이 항상 실패하므로 쓰지 않는다. **스캔 목록을 바꾸면 이 테스트의 기대 목록도 함께 고친다.**
@@ -248,6 +248,13 @@ TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock \
 **왜 막는가**: application 계층 스캔에 필터가 생기거나 `basePackages`가 바뀌면 자기 앱 빈이 조용히 빠지거나 엉뚱한 패키지가 섞이고, `ModuleScanConfig`의 패키지 이름 하나가 틀리면 그 라이브러리 모듈의 빈이 예외 없이 사라진다. 어느 쪽도 컴파일은 통과한다. 다른 앱 모듈이 클래스패스에 섞이는 사고는 위 `ApplicationModuleClasspathTest`가 막는다.
 
 **왜 중첩 클래스인가**: Spring Framework 6.1.5 `ConfigurationClassParser`는 직접 붙은 `@ComponentScan`을 먼저 모으고 하나라도 있으면 메타 애노테이션(`@SpringBootApplication` 안의 스캔)을 무시한다. `@SpringBootApplication` 클래스에 직접 달면 앱 자기 패키지 스캔과 Boot의 `TypeExcludeFilter`·`AutoConfigurationExcludeFilter`가 조용히 사라지므로 금지다(위 마지막 단정이 이를 막는다). 중첩 `@Configuration`은 별도 설정 클래스로 처리돼 안전하며, 부작용으로 application 클래스패스 스캔이 기동 시 2회 돌지만 빈 집합은 같다.
+
+### `RequestIdPositiveConventionTest` — Request의 ID 필드는 `@Positive`를 단다
+
+**대상**: `backend/web-api/src/test/java/com/tastyhouse/webapi/validation/RequestIdPositiveConventionTest.java`
+→ `requestIdsUsePositive()`
+
+`*Request` record의 `Long` 타입 `id`·`…Id` 필드와 `List<Long>` 타입 `…Ids` 필드의 원소에 `@Positive`가 있는지 검사한다. 대상이 23개보다 적게 잡히면 스캔이 깨진 것으로 보고 실패한다. 빠뜨리면 0 이하 ID가 400이 아니라 500이 된다. 규칙은 `backend/docs/conventions/api-layer.md`의 "ID 필드" 항목, 경위는 [결정 0142](../AGENTS.md#decision-0142).
 
 ### `shouldDependOnOauthSpiOnlyNotProviderPackages` — 3앱 중 web-api에만 있다
 

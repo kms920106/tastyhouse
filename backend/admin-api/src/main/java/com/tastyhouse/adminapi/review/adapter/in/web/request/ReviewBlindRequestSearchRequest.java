@@ -3,10 +3,12 @@ package com.tastyhouse.adminapi.review.adapter.in.web.request;
 import java.time.LocalDate;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Positive;
 import org.springframework.format.annotation.DateTimeFormat;
 
 @Schema(description = "리뷰 게시중단 요청 심사 목록 조회 조건")
 public record ReviewBlindRequestSearchRequest(
+    @Positive(message = "상점 ID는 양수여야 합니다.")
     @Schema(description = "상점 ID", example = "1")
     Long shopId,
 

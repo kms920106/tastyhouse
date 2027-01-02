@@ -5,16 +5,19 @@ import java.math.BigDecimal;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import com.tastyhouse.application.shop.port.in.ShopCreateCommand;
 
 @Schema(description = "가게 등록 요청")
 public record ShopCreateRequest(
+    @Positive(message = "점주 ID는 양수여야 합니다.")
     @Schema(description = "소유 점주 ID (미지정 시 점주 미배정 가게)", example = "1")
     Long ceoId,
 
     @NotNull(message = "지하철역 ID는 필수입니다.")
+    @Positive(message = "지하철역 ID는 양수여야 합니다.")
     @Schema(description = "지하철역 ID", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
     Long stationId,
 
@@ -43,6 +46,7 @@ public record ShopCreateRequest(
     @Schema(description = "전화번호", example = "02-1234-5678")
     String phoneNumber,
 
+    @Positive(message = "썸네일 이미지 파일 ID는 양수여야 합니다.")
     @Schema(description = "썸네일 이미지 파일 ID", example = "10")
     Long thumbnailImageFileId
 ) {

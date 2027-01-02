@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import com.tastyhouse.application.menureview.port.in.MenuReviewCreateCommand;
@@ -12,6 +13,7 @@ import com.tastyhouse.application.menureview.port.in.MenuReviewCreateCommand;
 public record MenuReviewCreateRequest(
 
     @NotNull(message = "주문 상품 ID는 필수입니다")
+    @Positive(message = "주문 상품 ID는 양수여야 합니다.")
     @Schema(description = "주문 상품 ID. 평가 가능 메뉴 목록에서 받은 값을 그대로 보냅니다.", example = "10", requiredMode = Schema.RequiredMode.REQUIRED)
     Long orderProductId,
 

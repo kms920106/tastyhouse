@@ -22,6 +22,7 @@
 | `src/main/java/com/tastyhouse/apicommon/common/` | `ApiResponse<T>`(성공 응답 + `Pagination`), `PaginationResponse<T>`(표준 4필드 페이징), `PageRequest`(`@ModelAttribute` 페이징 요청) |
 | `src/main/java/com/tastyhouse/apicommon/exception/` | `GlobalExceptionHandler`(`@RestControllerAdvice`) — admin-api·ceo-api 부트스트랩의 중첩 `ModuleScanConfig`가 이 패키지를 스캔해 직접 등록한다(빈 이름 `globalExceptionHandler`). web-api는 자체 핸들러가 있어 이 패키지를 스캔하지 않는다. `ApiErrorCode`·`ProblemDetails`도 여기 있다 |
 | `src/main/java/com/tastyhouse/apicommon/ratelimit/` | rate limit **표현 관심사 전부** — `@RateLimit`·`RateLimitKeyType`·`RateLimitAspect`(키 조립: IP·요청 필드 해석)·`RateLimitException`·`ApiCommonRateLimitConfig`. 카운터 계약 `RateLimitCounterPort`는 **`security-core`(`com.tastyhouse.security.ratelimit`) 소유**(아래 [security-core에 두는 이유](#ratelimitcounterport를-security-core로-옮긴-이유)), 카운터 구현은 `infrastructure:redis`의 `RedisRateLimitCounter` |
+| `src/main/java/com/tastyhouse/apicommon/identifier/` | 경로 변수·요청 파라미터의 0 이하 ID를 400으로 거절하는 `PositiveIdInterceptor`와 등록 설정 `ApiCommonIdentifierConfig`. Request 본문·검색 조건의 ID는 각 Request record의 `@Positive`가 맡는다 |
 
 ## 등록 방식 — 앱 `ModuleScanConfig`의 패키지 스캔
 
@@ -31,7 +32,8 @@
 |---|---|
 | 예외 핸들러 `GlobalExceptionHandler`(`@RestControllerAdvice`) | admin·ceo의 `ModuleScanConfig`가 `com.tastyhouse.apicommon.exception`을 스캔해 직접 등록한다(빈 이름 `globalExceptionHandler`, 주입처 없음). web은 그 패키지를 스캔하지 않는다 |
 | rate limit aspect | **`ApiCommonRateLimitConfig`**(`@Configuration(proxyBeanMethods = false)` + `@ConditionalOnWebApplication(SERVLET)`)의 `@Bean RateLimitAspect`. web·admin·ceo의 `ModuleScanConfig`가 `com.tastyhouse.apicommon.ratelimit`을 스캔해 등록한다(스캔하는 세 앱은 전부 Redis 카운터를 갖는다) |
-| 앱의 배선 | 각 앱 `ModuleScanConfig`의 패키지 문자열 1~2항목. 문자열이라 `implementation` 의존 그대로 컴파일 게이트와 무관하다 |
+| ID 검사 인터셉터 | **`ApiCommonIdentifierConfig`**(`WebMvcConfigurer` + `@ConditionalOnWebApplication(SERVLET)`)가 `addInterceptors`로 등록한다. web·admin·ceo의 `ModuleScanConfig`가 `com.tastyhouse.apicommon.identifier`를 스캔한다 |
+| 앱의 배선 | 각 앱 `ModuleScanConfig`의 패키지 문자열 2~3항목. 문자열이라 `implementation` 의존 그대로 컴파일 게이트와 무관하다 |
 
 - **web 자체 핸들러와 공용 핸들러가 조용히 겹치지 않는다** — 둘 다 기본 빈 이름이 `globalExceptionHandler`이므로, web이 실수로 `apicommon.exception`을 스캔하면 이름이 겹쳐 스캔 시점에 기동이 실패한다.
 
@@ -39,11 +41,11 @@
 
 "어느 앱이 어느 패키지를 스캔하는가"가 런타임 동작을 결정한다.
 
-| 앱 | `globalExceptionHandler`(공용) | `rateLimitAspect` |
-|---|---|---|
-| `AdminApiApplication` / `CeoApiApplication` | 등록 — `apicommon.exception` 스캔 | 등록 — `apicommon.ratelimit` 스캔 |
-| `WebApiApplication` | 미등록 — 스캔 안 함(같은 이름의 빈은 web 자체 `webapi.exception.GlobalExceptionHandler`) | 등록 — 스캔 |
-| `BatchApplication` | 미등록 — 스캔 안 함(jar도 클래스패스에 없다) | 미등록 — 동일 |
+| 앱 | `globalExceptionHandler`(공용) | `rateLimitAspect` | ID 검사 인터셉터 |
+|---|---|---|---|
+| `AdminApiApplication` / `CeoApiApplication` | 등록 — `apicommon.exception` 스캔 | 등록 — `apicommon.ratelimit` 스캔 | 등록 — `apicommon.identifier` 스캔 |
+| `WebApiApplication` | 미등록 — 스캔 안 함(같은 이름의 빈은 web 자체 `webapi.exception.GlobalExceptionHandler`) | 등록 — 스캔 | 등록 — 스캔 |
+| `BatchApplication` | 미등록 — 스캔 안 함(jar도 클래스패스에 없다) | 미등록 — 동일 | 미등록 — 동일 |
 
 목록은 각 앱 `ApplicationLayerScanConfigTest`의 `assertScansModulesWithoutFilters`가 정확 일치로 검사한다.
 
@@ -93,6 +95,19 @@ web-api뿐 아니라 admin-api·ceo-api의 로그인 엔드포인트도 `@RateLi
 "batch에 없으니 불필요"라는 이유로 지우지 않는다. 환경 조건이라 일반 `@Configuration`에서도 정확하게 판정된다.
 예외 핸들러의 재유입 방어는 조건이 아니라 batch·web `ModuleScanConfig`가 `apicommon.exception`을 스캔하지 않는 것이 담당한다.
 
+### ID 검사 인터셉터의 파라미터 이름 초기화를 지우지 않는다
+
+**대상**: `backend/api-common-module/src/main/java/com/tastyhouse/apicommon/identifier/PositiveIdInterceptor.java`
+→ `resolveName(MethodParameter, String)`의 `initParameterNameDiscovery`
+
+Spring은 컨트롤러를 부를 때에야 파라미터 이름을 읽을 준비를 한다. 인터셉터는 그보다 먼저 돌므로, 이 호출이 없으면
+그 API의 첫 요청에서 이름이 `null`이다. 이 저장소의 경로 변수는 애노테이션에 이름을 적지 않아 전부 여기에 해당한다.
+초기화 뒤에도 이름이 없으면 통과시키지 않고 `IllegalStateException`을 던진다 — 통과시키면 검사가 꺼진 사실을 아무도 모른다.
+가드는 `PositiveIdInterceptorTest`의 `rejectsZeroOnFirstRequest`이며, 그 테스트의 전용 엔드포인트를 다른 테스트가 부르지 않는다.
+
+거절할 때는 `MethodArgumentTypeMismatchException`을 던진다. 두 전역 핸들러가 이미 400으로 바꾸는 예외라 `/tags/abc`와
+`/tags/0`의 응답 형식이 같아진다. 숫자가 아닌 값은 여기서 거절하지 않고 Spring의 변환 단계에 맡긴다([결정 0142](../AGENTS.md#decision-0142)).
+
 ### `RateLimitException`을 에러코드 enum에 다시 결합하지 않는다
 
 **대상**: `backend/api-common-module/src/main/java/com/tastyhouse/apicommon/ratelimit/RateLimitException.java`
@@ -121,7 +136,7 @@ rate limiting은 domain에 대응 개념이 없는 순수 보안 관심사이므
 
 **대상**: `backend/api-common-module/src/test/java/com/tastyhouse/apicommon/architecture/LayerRulesTest.java` → `scannedComponentsShouldNotBePublic`
 
-`RateLimitAspect`·`ApiCommonRateLimitConfig`·`exception/GlobalExceptionHandler`는 package-private이다. 가드는 `@Configuration`·`@Aspect`·`@RestControllerAdvice`의 `public`을 금지한다. **public으로 남는 것**: `ApiResponse`·`PageRequest`·`PaginationResponse`·`RateLimit`·`RateLimitKeyType`·`RateLimitException`·`ProblemDetails` — 3개 api 모듈이 공용 계약으로 import한다. 근거와 전체 범주는 `backend/docs/conventions/code-style.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
+`RateLimitAspect`·`ApiCommonRateLimitConfig`·`ApiCommonIdentifierConfig`·`exception/GlobalExceptionHandler`는 package-private이다. 가드는 `@Configuration`·`@Aspect`·`@RestControllerAdvice`의 `public`을 금지한다. **public으로 남는 것**: `ApiResponse`·`PageRequest`·`PaginationResponse`·`RateLimit`·`RateLimitKeyType`·`RateLimitException`·`ProblemDetails` — 3개 api 모듈이 공용 계약으로 import한다. 근거와 전체 범주는 `backend/docs/conventions/code-style.md`의 "접근 제어자 규칙 (내부 구현은 package-private)" 절.
 
 ### `ApiErrorCode`는 `application`이 아니라 이 모듈이 소유하고, `AUTH_REQUIRED`·`INVALID_INPUT`은 미러다
 
@@ -144,7 +159,7 @@ rate limiting은 domain에 대응 개념이 없는 순수 보안 관심사이므
 
 **대상**: 각 앱 부트스트랩의 `ModuleScanConfig` → `basePackages`
 
-앱은 이 모듈의 패키지를 골라 스캔한다 — admin·ceo는 `apicommon.exception`·`apicommon.ratelimit`, web은 `apicommon.ratelimit`만.
+앱은 이 모듈의 패키지를 골라 스캔한다 — admin·ceo는 `apicommon.exception`·`apicommon.ratelimit`·`apicommon.identifier`, web은 `apicommon.ratelimit`·`apicommon.identifier`.
 나머지 공용 자산(`ApiResponse`·`PageRequest` 등)은 **빈이 아니라 타입**이라 등록할 것이 없다.
 앱별로 켜고 꺼야 하는 빈만 스캔 목록에 패키지 단위로 올린다.
 

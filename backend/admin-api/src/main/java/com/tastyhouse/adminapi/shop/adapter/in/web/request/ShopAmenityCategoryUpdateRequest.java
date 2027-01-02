@@ -3,6 +3,7 @@ package com.tastyhouse.adminapi.shop.adapter.in.web.request;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import com.tastyhouse.application.shop.port.in.ShopAmenityCategoryUpdateCommand;
@@ -15,10 +16,12 @@ public record ShopAmenityCategoryUpdateRequest(
     String displayName,
 
     @NotNull(message = "활성 아이콘 파일 ID는 필수입니다.")
+    @Positive(message = "활성 아이콘 파일 ID는 양수여야 합니다.")
     @Schema(description = "활성 상태 아이콘 파일 ID", example = "20", requiredMode = Schema.RequiredMode.REQUIRED)
     Long activeImageFileId,
 
     @NotNull(message = "비활성 아이콘 파일 ID는 필수입니다.")
+    @Positive(message = "비활성 아이콘 파일 ID는 양수여야 합니다.")
     @Schema(description = "비활성 상태 아이콘 파일 ID", example = "21", requiredMode = Schema.RequiredMode.REQUIRED)
     Long inactiveImageFileId,
 

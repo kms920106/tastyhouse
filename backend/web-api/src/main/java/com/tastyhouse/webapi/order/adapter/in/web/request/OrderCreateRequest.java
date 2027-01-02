@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 
 import com.tastyhouse.application.order.port.in.OrderCreateCommand;
 import com.tastyhouse.application.order.port.in.OrderLineCommand;
@@ -16,6 +17,7 @@ import com.tastyhouse.application.order.port.in.OrderLineCommand;
 @Schema(description = "주문 생성 요청")
 public record OrderCreateRequest(
     @NotNull(message = "매장 ID는 필수입니다")
+    @Positive(message = "매장 ID는 양수여야 합니다.")
     @Schema(description = "매장 ID", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
     Long shopId,
 
@@ -28,9 +30,11 @@ public record OrderCreateRequest(
     @Schema(description = "주문 상품 목록", requiredMode = Schema.RequiredMode.REQUIRED)
     List<OrderProductRequest> orderProducts,
 
+    @Positive(message = "회원 쿠폰 ID는 양수여야 합니다.")
     @Schema(description = "사용할 회원 쿠폰 ID", example = "5")
     Long memberCouponId,
 
+    @Positive(message = "배달 주소 ID는 양수여야 합니다.")
     @Schema(description = "배달 주소 ID. 주문 방법이 DELIVERY면 필수입니다. 서버는 이 주소에 저장된 좌표로만 거리를 계산합니다", example = "12")
     Long deliveryAddressId,
 

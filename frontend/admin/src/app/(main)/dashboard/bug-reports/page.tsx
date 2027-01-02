@@ -6,6 +6,12 @@ import { parseNonNegativeInt, parseSearchString } from "@/lib/utils";
 
 import { BugReports } from "./_components/bug-reports";
 
+function parsePositiveInt(value: string | string[] | undefined): number | undefined {
+  const raw = Array.isArray(value) ? value[0] : value;
+  const parsed = Number(raw);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
+
 /** 값이 허용된 enum 중 하나일 때만 반환, 아니면 undefined. (잘못된 URL 방어) */
 function parseEnumParam<T extends string>(value: string | string[] | undefined, allowed: readonly T[]): T | undefined {
   const raw = parseSearchString(value);
@@ -26,8 +32,7 @@ export default async function Page({ searchParams }: PageProps<"/dashboard/bug-r
 
   const title = parseSearchString(titleParam);
   const content = parseSearchString(contentParam);
-  const memberIdRaw = parseSearchString(memberIdParam);
-  const memberId = memberIdRaw !== undefined && Number.isInteger(Number(memberIdRaw)) ? Number(memberIdRaw) : undefined;
+  const memberId = parsePositiveInt(memberIdParam);
   const status = parseEnumParam(statusParam, BUG_STATUS);
   const category = parseEnumParam(categoryParam, BUG_CATEGORY);
   const priority = parseEnumParam(priorityParam, BUG_PRIORITY);

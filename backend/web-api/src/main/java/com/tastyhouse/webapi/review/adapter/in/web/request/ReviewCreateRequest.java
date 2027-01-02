@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import com.tastyhouse.application.review.port.in.ReviewCreateCommand;
@@ -14,10 +15,12 @@ import com.tastyhouse.application.review.port.in.ReviewCreateCommand;
 @Schema(description = "리뷰 등록 요청")
 public record ReviewCreateRequest(
 
+    @Positive(message = "주문 상품 ID는 양수여야 합니다.")
     @Schema(description = "주문 상품 ID (주문 기반 리뷰 시 필수, 일반 리뷰 시 null)", example = "10")
     Long orderProductId,
 
     @NotNull(message = "상품 ID는 필수입니다")
+    @Positive(message = "상품 ID는 양수여야 합니다.")
     @Schema(description = "상품 ID", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
     Long productId,
 
@@ -46,7 +49,7 @@ public record ReviewCreateRequest(
 
     @Size(max = 5, message = "이미지는 최대 5장까지 첨부할 수 있습니다")
     @Schema(description = "업로드된 파일 ID 목록 (최대 5장)", example = "[1, 2, 3]")
-    List<Long> uploadedFileIds,
+    List<@Positive(message = "파일 ID는 양수여야 합니다.") Long> uploadedFileIds,
 
     @Schema(description = "태그 목록", example = "[\"샌드위치\", \"아보카도\"]")
     List<@Size(max = 255, message = "태그는 255자 이내로 입력해주세요") String> tags,

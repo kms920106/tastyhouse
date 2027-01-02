@@ -8,6 +8,7 @@ import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 @Schema(description = "행정동 경계 조회 요청")
@@ -39,6 +40,6 @@ public record AdminDongBoundarySearchRequest(
 
     @Size(max = 200, message = "한 번에 조회할 수 있는 행정동은 최대 200개입니다.")
     @Schema(description = "행정동 ID 목록(bbox와 배타적)")
-    List<Long> adminDongIds
+    List<@Positive(message = "행정동 ID는 양수여야 합니다.") Long> adminDongIds
 ) {
 }

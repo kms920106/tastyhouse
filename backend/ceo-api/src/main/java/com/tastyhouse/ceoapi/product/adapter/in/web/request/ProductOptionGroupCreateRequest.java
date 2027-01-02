@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import com.tastyhouse.application.product.port.in.ProductOptionGroupOwnerCreateCommand;
@@ -11,10 +12,12 @@ import com.tastyhouse.application.product.port.in.ProductOptionGroupOwnerCreateC
 @Schema(description = "옵션그룹 등록 요청")
 public record ProductOptionGroupCreateRequest(
     @NotNull(message = "가게 ID는 필수입니다.")
+    @Positive(message = "가게 ID는 양수여야 합니다.")
     @Schema(description = "대상 가게 ID", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
     Long shopId,
 
     @NotNull(message = "메뉴 ID는 필수입니다.")
+    @Positive(message = "메뉴 ID는 양수여야 합니다.")
     @Schema(description = "이 옵션그룹을 최초로 연결할 메뉴 ID. 연결 0건인 고아 그룹을 만들지 않기 위해 "
         + "필수다.", example = "100", requiredMode = Schema.RequiredMode.REQUIRED)
     Long productId,

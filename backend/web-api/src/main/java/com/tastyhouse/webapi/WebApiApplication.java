@@ -22,7 +22,8 @@ public class WebApiApplication {
         "com.tastyhouse.infrastructure",
         "com.tastyhouse.security",
         "com.tastyhouse.logging",
-        "com.tastyhouse.apicommon.ratelimit"
+        "com.tastyhouse.apicommon.ratelimit",
+        "com.tastyhouse.apicommon.identifier"
     })
     static class ModuleScanConfig {
     }

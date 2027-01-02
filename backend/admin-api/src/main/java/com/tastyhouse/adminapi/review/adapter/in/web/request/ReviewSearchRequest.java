@@ -1,15 +1,19 @@
 package com.tastyhouse.adminapi.review.adapter.in.web.request;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Positive;
 
 @Schema(description = "리뷰 검색 요청")
 public record ReviewSearchRequest(
+    @Positive(message = "상점 ID는 양수여야 합니다.")
     @Schema(description = "상점 ID", example = "1")
     Long shopId,
 
+    @Positive(message = "상품 ID는 양수여야 합니다.")
     @Schema(description = "상품 ID", example = "1")
     Long productId,
 
+    @Positive(message = "작성 회원 ID는 양수여야 합니다.")
     @Schema(description = "작성 회원 ID", example = "1")
     Long memberId,
 

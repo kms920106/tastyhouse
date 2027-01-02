@@ -92,7 +92,8 @@ application 5            application-core  ← 2개 앱 이상이 쓰는 것 + �
     "com.tastyhouse.security",
     "com.tastyhouse.logging",
     "com.tastyhouse.apicommon.ratelimit",
-    "com.tastyhouse.apicommon.exception"
+    "com.tastyhouse.apicommon.exception",
+    "com.tastyhouse.apicommon.identifier"
 })
 static class ModuleScanConfig {
 }
@@ -100,8 +101,8 @@ static class ModuleScanConfig {
 
 | 앱 | basePackages |
 |---|---|
-| web-api | `infrastructure` · `security` · `logging` · `apicommon.ratelimit` |
-| admin-api · ceo-api | `infrastructure` · `security` · `logging` · `apicommon.ratelimit` · `apicommon.exception` |
+| web-api | `infrastructure` · `security` · `logging` · `apicommon.ratelimit` · `apicommon.identifier` |
+| admin-api · ceo-api | `infrastructure` · `security` · `logging` · `apicommon.ratelimit` · `apicommon.exception` · `apicommon.identifier` |
 | batch-module | `infrastructure` · `logging` |
 
 - **왜 `@Import(XxxModuleConfig.class)`가 아니라 문자열 스캔인가**: 앱은 infra 모듈을 `runtimeOnly`로 의존해 그 클래스를 컴파일 시점에 볼 수 없다. `@Import`하려면 `implementation`으로 올려야 하고, 그 순간 헥사고날 컴파일 게이트(컨트롤러가 `com.tastyhouse.infrastructure..`를 import하면 컴파일 에러)가 사라진다. 패키지 이름 문자열은 컴파일 클래스패스가 필요 없다.
@@ -111,7 +112,7 @@ static class ModuleScanConfig {
 
 ### 현재 규칙 — 새 라이브러리 모듈·패키지를 추가할 때 (imports 제거)
 
-1. **빈은 이미 스캔되는 루트 아래에 둔다** — infra 모듈이면 `com.tastyhouse.infrastructure.{모듈}`(위 패키지 규칙), 그 밖에는 기존 스캔 루트(`security`·`logging`·`apicommon.ratelimit`·`apicommon.exception`) 아래. 클래스패스에 올라오기만 하면 앱 `ModuleScanConfig`가 잡는다.
+1. **빈은 이미 스캔되는 루트 아래에 둔다** — infra 모듈이면 `com.tastyhouse.infrastructure.{모듈}`(위 패키지 규칙), 그 밖에는 기존 스캔 루트(`security`·`logging`·`apicommon.ratelimit`·`apicommon.exception`·`apicommon.identifier`) 아래. 클래스패스에 올라오기만 하면 앱 `ModuleScanConfig`가 잡는다.
 2. **`@EnableConfigurationProperties`가 필요하면 그 모듈 루트에 평범한 `{Xxx}ModuleConfig`를 둔다** — `@Configuration(proxyBeanMethods = false)`, 자기 패키지 `@ComponentScan` 없음(앱이 스캔한다). 등록할 것이 없으면 만들지 않는다.
 3. **`AutoConfiguration.imports` 파일을 다시 만들지 않는다.** 가드: 4앱 `ApplicationLayerScanConfigTest`의 `ApplicationLayerScanAssertions#assertNoTastyhouseAutoConfiguration`(Boot `ImportCandidates`에 `com.tastyhouse.` 항목이 하나라도 있으면 실패).
 4. **이 설정 클래스들에 `@ConditionalOnBean`/`@ConditionalOnMissingBean`을 쓰지 않는다** — auto-config가 아닌 일반 설정에서는 빈 정의 처리 순서에 결과가 좌우돼 조용히 빈이 빠지거나 남는다. 앱별 차이는 스캔 범위로, 환경별 차이는 `@ConditionalOnWebApplication`/`@ConditionalOnProperty`로 표현한다.
@@ -150,6 +151,7 @@ static class ModuleScanConfig {
 | `logging-module` | 없음 | — | — |
 | `api-common-module`(예외) | 없음 | `GlobalExceptionHandler`(`@RestControllerAdvice`)를 admin·ceo가 `apicommon.exception` 스캔으로 직접 등록. 빈 이름 `globalExceptionHandler` | 조건 없음 — web은 그 패키지를 스캔하지 않는다 |
 | `api-common-module`(rate limit) | `ApiCommonRateLimitConfig` | `@Bean RateLimitAspect` | `@ConditionalOnWebApplication(SERVLET)` |
+| `api-common-module`(ID 검사) | `ApiCommonIdentifierConfig` | `WebMvcConfigurer`로 `PositiveIdInterceptor` 등록(경로·요청 파라미터의 0 이하 ID를 400으로 거절) | `@ConditionalOnWebApplication(SERVLET)` |
 | `infrastructure:restclient` · `aws-ses` · `aws-sns` · `javamail` | 없음 | — | — |
 | `infrastructure:firebase` · `aws-s3` · `kakao-oauth` · `naver-oauth` · `apple-oauth` · `facebook-oauth` · `tosspayments` · `solapi` · `bbq` · `admdongkor` | `FirebaseModuleConfig` · `AwsS3ModuleConfig` · `KakaoOAuthModuleConfig` · `NaverOAuthModuleConfig` · `AppleOAuthModuleConfig` · `FacebookOAuthModuleConfig` · `TossPaymentsModuleConfig` · `SolapiModuleConfig` · `BbqModuleConfig` · `AdmdongkorModuleConfig` | 각자의 `@EnableConfigurationProperties`만 | 없음(벤더 클래스의 `@ConditionalOnProperty`는 스캔된 클래스에 있다) |
 | `infrastructure:mysql`, 조립 스타터 6개 (`persistence`·`file-storage`·`oauth`·`pg`·`mail`·`sms`) | 없음 | 자바 코드가 없다 | — |
@@ -173,6 +175,7 @@ static class ModuleScanConfig {
 | Redis | ● | ● | **—** | `infrastructure` 스캔 | batch는 클래스패스에 없다. 토큰 저장소 어댑터 3종(`Redis{RefreshToken,Blacklist,SocialTempToken}Repository`)도 이 모듈에 있다 |
 | ApiCommon(예외 핸들러) | 스캔 안 함 | ● 스캔(`apicommon.exception`) | 스캔 안 함 | 조건 없음 | web은 자체 핸들러를 쓴다 |
 | ApiCommonRateLimit | ● 스캔 | ● 스캔 | 스캔 안 함 | `@ConditionalOnWebApplication(SERVLET)` | 포트 소유 `security-core`, 구현 `infrastructure:redis` |
+| ApiCommonIdentifier | ● 스캔 | ● 스캔 | 스캔 안 함 | `@ConditionalOnWebApplication(SERVLET)` | batch는 HTTP 요청을 받지 않는다 |
 | Security | ● | ● | — | `security` 스캔 + `@ConditionalOnWebApplication(SERVLET)` | batch는 jar도 없다 |
 | Logging | ● | ● | ● | `logging` 스캔 | 의도 |
 | restclient | ● | ● (admin) / — (ceo) | ● | `infrastructure` 스캔 | 앱이 직접 선언하지 않고 web은 oauth(경유 kakao/naver/apple/facebook-oauth)·pg(경유 tosspayments)·solapi, admin은 pg(경유 tosspayments), batch는 bbq·admdongkor·pg(경유 tosspayments)를 통해 전이로 실린다. ceo에는 없다(아래 [벤더 선택은 스타터 모듈이 한다](#벤더-선택은-앱이-아니라-스타터-모듈이-한다-챕터-03)) |
