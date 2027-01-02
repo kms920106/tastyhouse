@@ -11,26 +11,28 @@
 요구사항 문서 한 벌에서 커밋 가능한 코드까지 아래 순서로 진행합니다. **리뷰는 검증보다 먼저, 보안 영향 경로가 바뀐 경우에만** 합니다.
 
 ```
-1. 플랜 작성       /task-plan     → docs/tasks/{backend,frontend,api-verify,playwright}.md 생성
+1. 플랜 작성       /task-plan     → docs/tasks/{slug}/{backend,frontend,api-verify,playwright}.md 생성
         ↓
-2. backend 구현    /task-autopilot → docs/tasks/backend.md 기준으로 구현  ┐ 인자 없이 /task-autopilot 한 번이면
+2. backend 구현    /task-autopilot → docs/tasks/{slug}/backend.md 기준으로 구현  ┐ /task-autopilot {slug} 한 번이면
                      (./gradlew build → integration_guard.py run)
         ↓
-3. frontend 구현   /task-autopilot → docs/tasks/frontend.md 기준으로 구현  ┘ 2 → 3을 순서대로 실행
+3. frontend 구현   /task-autopilot → docs/tasks/{slug}/frontend.md 기준으로 구현  ┘ 2 → 3을 순서대로 실행
         ↓
 (조건부) 리뷰      /task-review-loop → 보안 영향 경로가 바뀌었을 때만(5-3절). 리뷰·수정을 끝낸 최종 코드를 검증으로 넘김
         ↓
-4. 검증            /task-verify → docs/tasks/api-verify.md(jar 기동 + curl) → playwright.md(MCP Playwright) 순서로 한 세션에서 실행
-        ├─ 이슈 있음 → 4'. 이슈 수정  /task-autopilot docs/tasks/*-issue-v{N}.md (다른 탭) → 4 재실행
+4. 검증            /task-verify → docs/tasks/{slug}/api-verify.md(jar 기동 + curl) → playwright.md(MCP Playwright) 순서로 한 세션에서 실행
+        ├─ 이슈 있음 → 4'. 이슈 수정  /task-autopilot docs/tasks/{slug}/*-issue-v{N}.md (다른 탭) → 4 재실행
         │              같은 이슈 재현 또는 3라운드 초과 시 반복 중단 → 플랜 재검토
         └─ 이슈 없음 → 마무리: 추천 커밋 메시지, 커밋 가능
 ```
 
 **리뷰를 검증 앞에 두는 이유:** 리뷰에서 코드를 고치면 그 전에 한 검증은 무효가 됩니다. 리뷰를 먼저 끝내면 최종 코드를 한 번만 검증하면 됩니다. **조건부로 두는 이유:** 검증은 플랜이 적은 시나리오만 확인하므로, 시나리오 밖의 결함이 치명적인 인증·결제·IP 판별 같은 영역만 코드를 직접 읽는 리뷰로 보완합니다. 판정 기준은 아래 "리뷰 대상 판정" 절입니다.
 
+**`{slug}`는 작업 폴더 이름입니다.** 플랜 세션이 작업마다 `docs/tasks/{slug}/` 폴더를 만들고, 이후 단계의 문서와 이슈 파일이 모두 그 안에 쌓입니다. 2~4단계 명령에서 slug를 생략하면 `docs/tasks/` 아래 폴더를 찾아 하나면 그대로 쓰고, 여러 개면 선택지로 묻습니다. 경위는 [결정 0141](#decision-0141)입니다.
+
 **단계마다 세션을 새로 여는 것을 권장합니다.** 플랜·구현·검증은 요구되는 컨텍스트가 다르고, 한 세션에 몰아넣으면 앞 단계의 판단이 뒤 단계를 편향시킵니다. 특히 4단계 검증은 MCP Playwright가 필요해 세션 조건 자체가 다릅니다.
 
-**2·3단계 순서는 지킵니다.** frontend가 호출할 API가 없으면 구현 검증이 불가능하므로 backend가 먼저입니다. `/task-autopilot`을 인자 없이 실행하면 이 순서로 두 단계를 이어서 수행합니다(2단계 참조).
+**2·3단계 순서는 지킵니다.** frontend가 호출할 API가 없으면 구현 검증이 불가능하므로 backend가 먼저입니다. `/task-autopilot {slug}`를 실행하면 이 순서로 두 단계를 이어서 수행합니다(2단계 참조).
 
 
 **각 세션은 끝날 때 다음 명령을 알려 줍니다.** 아래 "세션 종료 시 다음 명령" 절을 참조합니다.
@@ -45,38 +47,38 @@ plan 계열 명령과 `/task-*` 명령으로 시작한 세션은 응답 **맨 �
 **다른 탭에서 실행할 명령**
 
 ```
-/task-verify
+/task-verify {slug}
 ```
 ````
 
-- 명령이 여러 개면 코드 블록 안에 한 줄에 하나씩 적습니다. 덩어리 폴더 작업이면 slug나 경로를 붙입니다.
+- 명령이 여러 개면 코드 블록 안에 한 줄에 하나씩 적습니다. 구현·검증·리뷰 루프 명령에는 실제 slug나 경로를 붙입니다.
 - 다음 명령이 없으면(질문 대기·실패로 중단·지적 없음 등) 코드 블록 대신 `다음 명령 없음: {사유}` 한 줄을 적습니다.
 - **작업이 아직 진행 중인데 턴이 끝나면**(백그라운드 빌드·테스트·서브에이전트 결과 대기 등) "다른 탭에서 실행할 명령" 제목을 붙이지 않고 `다음 명령 없음: 진행 중({기다리는 것})` 한 줄만 적습니다. 제목이 붙으면 사람이 완료 보고로 오해합니다. 제목과 실제 다음 명령은 작업이 끝난 최종 보고에만 적습니다([결정 0090](#decision-0090)).
-- **`/task-verify`를 안내하는 행은 검증 문서가 있을 때만 적용합니다.** 대상 폴더(덩어리면 그 폴더, 아니면 `docs/tasks/`)에 `api-verify.md`와 `playwright.md`가 **둘 다 없으면** `/task-verify` 대신 `다음 명령 없음: 검증 문서 없음(의도된 생략), 커밋 가능` 한 줄을 적습니다. plan 세션이 검증 문서를 생략한 작업(신규·변경 엔드포인트와 화면 변경이 없는 테스트 인프라·리팩터링·문서 작업)은 빌드와 테스트로 검증이 끝났기 때문입니다([결정 0086](#decision-0086)).
+- **`/task-verify`를 안내하는 행은 검증 문서가 있을 때만 적용합니다.** 작업 폴더에 `api-verify.md`와 `playwright.md`가 **둘 다 없으면** `/task-verify` 대신 `다음 명령 없음: 검증 문서 없음(의도된 생략), 커밋 가능` 한 줄을 적습니다. plan 세션이 검증 문서를 생략한 작업(신규·변경 엔드포인트와 화면 변경이 없는 테스트 인프라·리팩터링·문서 작업)은 빌드와 테스트로 검증이 끝났기 때문입니다([결정 0086](#decision-0086)).
 
 | 세션 | 결과 | 다음 명령 |
 |---|---|---|
-| plan 계열(`/task-plan` 포함) | `docs/tasks` 문서 작성 완료 | `/task-autopilot` (덩어리면 `/task-autopilot {slug}`) |
-| `/task-autopilot` (스펙) | 구현·빌드·통합 테스트 성공(대상 없음 포함), **리뷰 대상 경로 변경 있음** | `/task-review-loop` (덩어리면 기준 스펙 경로를 붙임). `*.sql`을 적용하지 못했으면 블록 위에 "DB 적용 후 실행" |
-| `/task-autopilot` (스펙) | 구현·빌드·통합 테스트 성공(대상 없음 포함), 리뷰 대상 경로 변경 없음 | `/task-verify` (덩어리면 `/task-verify {slug}`). `*.sql`을 적용하지 못했으면 블록 위에 "DB 적용 후 실행" |
+| plan 계열(`/task-plan` 포함) | `docs/tasks` 문서 작성 완료 | `/task-autopilot {slug}` (덩어리가 여럿이면 진행 순서대로 한 줄씩) |
+| `/task-autopilot` (스펙) | 구현·빌드·통합 테스트 성공(대상 없음 포함), **리뷰 대상 경로 변경 있음** | `/task-review-loop docs/tasks/{slug}/{backend 또는 frontend}.md`. `*.sql`을 적용하지 못했으면 블록 위에 "DB 적용 후 실행" |
+| `/task-autopilot` (스펙) | 구현·빌드·통합 테스트 성공(대상 없음 포함), 리뷰 대상 경로 변경 없음 | `/task-verify {slug}`. `*.sql`을 적용하지 못했으면 블록 위에 "DB 적용 후 실행" |
 | `/task-autopilot` (스펙) | 구현·빌드·통합 테스트 성공(대상 없음 포함), 리뷰 대상 경로 변경 없음, **검증 문서 둘 다 없음** | `다음 명령 없음: 검증 문서 없음(의도된 생략), 커밋 가능` |
 | `/task-autopilot` (스펙) | backend 빌드 실패로 중단 | `다음 명령 없음: 빌드 실패` |
-| `/task-autopilot` (이슈 파일) | 수정·빌드·통합 테스트 성공(대상 없음 포함) | `/task-verify` |
+| `/task-autopilot` (이슈 파일) | 수정·빌드·통합 테스트 성공(대상 없음 포함) | `/task-verify {slug}` |
 | `/task-autopilot` (스펙·이슈 파일) | 통합 테스트 실패(종료 1) | `다음 명령 없음: 통합 테스트 실패` |
 | `/task-autopilot` (스펙·이슈 파일) | Docker 미기동(종료 2) | `다음 명령 없음: Docker 미기동으로 통합 테스트 미실행(Docker 기동 후 python3 backend/scripts/integration_guard.py run)` |
 | `/task-autopilot` (스펙·이슈 파일) | 테스트 도중 대상 파일 변경(종료 3) | `다음 명령 없음: 통합 테스트 도중 대상 파일 변경, run 재실행 필요` |
-| `/task-verify` | 이슈 있음 | 이슈 파일마다 `/task-autopilot docs/tasks/…-issue-v{N}.md` |
+| `/task-verify` | 이슈 있음 | 이슈 파일마다 `/task-autopilot docs/tasks/{slug}/…-issue-v{N}.md` |
 | `/task-verify` | 이슈 있음, **직전 라운드와 같은 이슈 재현 또는 N이 3 초과** | `다음 명령 없음: {같은 이슈 재현 \| 3라운드 초과}, 플랜 재검토 필요` |
 | `/task-verify` | 이슈 없음 | `다음 명령 없음: 검증 완료, 커밋 가능` (보고에 추천 커밋 메시지) |
 | `/task-verify` | 검증 문서 둘 다 없음, 생략 사유가 기록돼 있음 | `다음 명령 없음: 검증 대상 문서 없음(의도된 생략), 커밋 가능` |
 | `/task-review` | 지적 1건 이상 | `/task-fix-review` |
 | `/task-review` | 지적 없음 | `다음 명령 없음: 지적 없음, 커밋 가능` |
-| `/task-fix-review` | 수정 1건 이상, 통합 테스트 성공(대상 없음 포함) | `/task-review`. backend 코드가 바뀌었으면 `/task-verify`도 함께 |
+| `/task-fix-review` | 수정 1건 이상, 통합 테스트 성공(대상 없음 포함) | `/task-review`. backend 코드가 바뀌었으면 `/task-verify {slug}`도 함께 |
 | `/task-fix-review` | 통합 테스트 실패(종료 1) | `다음 명령 없음: 통합 테스트 실패` |
 | `/task-fix-review` | Docker 미기동(종료 2) | `다음 명령 없음: Docker 미기동으로 통합 테스트 미실행(Docker 기동 후 python3 backend/scripts/integration_guard.py run)` |
 | `/task-fix-review` | 테스트 도중 대상 파일 변경(종료 3) | `다음 명령 없음: 통합 테스트 도중 대상 파일 변경, run 재실행 필요` |
 | `/task-fix-review` | 전부 "수정 안 함" | `다음 명령 없음: 수정 없음, 커밋 가능` |
-| `/task-review-loop` | HIGH·MEDIUM 0으로 종료 | `/task-verify` (리뷰·수정을 마친 최종 코드를 검증) |
+| `/task-review-loop` | HIGH·MEDIUM 0으로 종료 | `/task-verify {slug}` (리뷰·수정을 마친 최종 코드를 검증) |
 | `/task-review-loop` | HIGH·MEDIUM 0으로 종료, **검증 문서 둘 다 없음** | `다음 명령 없음: 검증 문서 없음(의도된 생략), 커밋 가능` |
 | `/task-review-loop` | 반복 지적·라운드 한도·수정 없음으로 중단 | `/task-fix-review` |
 | `/task-review-loop` | 통합 테스트 실패(종료 1) | `다음 명령 없음: 통합 테스트 실패` |
@@ -136,7 +138,7 @@ plan 계열 명령과 `/task-*` 명령으로 시작한 세션은 응답 **맨 �
 | 없음 | 무엇을 계획할지 선택지로 묻습니다(`docs/tasks/` 아래 요구사항 파일 후보 제시) |
 | 파일 경로(`docs/…`, 확장자 있는 값) | 그 파일을 요구사항 원문으로 읽습니다 |
 | 문장 | 요구사항 또는 설계 질문으로 씁니다 |
-| `{덩어리-slug}:` 접두사 | 산출물을 `docs/tasks/{덩어리-slug}/`에 씁니다 |
+| `{slug}:` 접두사 | 작업 폴더 이름을 지정합니다. 없으면 플랜 세션이 작업 내용에 맞는 영문 이름을 정합니다 |
 | `합의` 포함 | `/oh-my-claudecode:ralplan`으로 진행합니다. 방식 A/B를 비교해 고르는 결정형 플랜에 권장합니다 |
 
 ```
@@ -145,11 +147,11 @@ plan 계열 명령과 `/task-*` 명령으로 시작한 세션은 응답 **맨 �
 
 **플랜 세션이 먼저 확인하는 것**
 
-- 쓰려는 위치에 산출물이 이미 있으면 `백업 후 덮어쓰기`(`docs/tasks/_backup-{YYYYMMDD-HHMM}/`) · `하위 폴더로 분리` · `그대로 덮어쓰기` 중 하나를 고르게 합니다.
+- 작업 폴더에 산출물이 이미 있으면 `백업 후 덮어쓰기`(`docs/tasks/{slug}/_backup-{YYYYMMDD-HHMM}/`) · `새 폴더에 작성` · `그대로 덮어쓰기` 중 하나를 고르게 합니다.
 - 대상 앱·모듈이 불분명하면 선택지로 묻습니다.
 - 플랜 유형을 기능형 / 결정형 / 리팩터링·인프라형 중 하나로 정하고, 유형에 따라 만들 문서를 고릅니다. 결정형은 `backend.md` 앞부분에 선택지 비교표(현행 유지 포함)와 권장안·기각 사유를 담습니다.
 
-**산출물** — `docs/tasks/` 아래에 고정된 파일명으로 생성됩니다.
+**산출물** — 작업마다 `docs/tasks/{slug}/` 폴더를 만들고 그 안에 고정된 파일명으로 생성합니다. 작업이 하나여도 폴더를 만듭니다.
 
 | 파일 | 내용 |
 |---|---|
@@ -163,41 +165,41 @@ plan 계열 명령과 `/task-*` 명령으로 시작한 세션은 응답 **맨 �
 
 **플랜 세션은 이 문서들을 쓰고 끝납니다.** 승인 창에서 플랜을 승인해도 그 세션은 코드를 고치지 않습니다. 구현은 **다른 탭에 새 세션을 열어** 아래 2단계의 `/task-autopilot` 명령으로 시작합니다(규칙: 루트 `CLAUDE.md`의 "플랜 세션은 `docs/tasks` 문서 작성에서 끝납니다" 절).
 
-### 작업이 여러 기능으로 나뉘면 하위 폴더로 갈립니다
+### 작업이 여러 기능으로 나뉘면 폴더를 나눕니다
 
-플랜 세션이 판단하기에 **독립적으로 구현·검증할 수 있는 기능이 여럿**이면, 덩어리마다 하위 폴더를 만들어 각각 문서 한 벌을 작성합니다.
+플랜 세션이 판단하기에 **독립적으로 구현·검증할 수 있는 기능이 여럿**이면, 덩어리마다 작업 폴더를 따로 만들어 각각 문서 한 벌을 작성합니다.
 
 ```
 docs/tasks/
   README.md                 ← 덩어리 목록·진행 순서·의존 관계 (먼저 읽으세요)
-  {덩어리-slug}/
+  {slug}/
     backend.md  frontend.md  playwright.md  schema.sql
 ```
 
-이때 **2~5단계 명령에 덩어리 slug를 붙이고, 덩어리 하나씩 순서대로 진행합니다.**
+이때 **덩어리 하나씩 순서대로 진행합니다.**
 
 ```
-/task-autopilot {덩어리-slug}
+/task-autopilot {slug}
 ```
 
 ```
-/task-verify {덩어리-slug}
+/task-verify {slug}
 ```
 
 **진행 순서는 `docs/tasks/README.md`가 정합니다.** 뒤 덩어리가 앞 덩어리의 화면 위에 얹히거나, 주문 경로처럼 파급이 큰 변경이 뒤에 배치돼 있어 임의 순서로 착수하면 막힙니다.
 
-검증에서 이슈가 나오면 이슈 파일도 그 덩어리 폴더 안에 만듭니다(`docs/tasks/{덩어리-slug}/playwright-issue-v1.md`).
+검증에서 이슈가 나오면 이슈 파일도 그 작업 폴더 안에 만듭니다(`docs/tasks/{slug}/playwright-issue-v1.md`).
 
-> **파일명이 고정이라 새 플랜을 쓰면 기존 문서를 덮어씁니다.** `docs/tasks/*`는 `.gitignore` 대상이라 git 히스토리에도 없습니다. `/task-plan`은 덮어쓰기 전에 백업 여부를 묻지만, OMC plan 명령을 직접 쓰면 묻지 않으므로 미리 백업합니다.
+> **파일명이 고정이라 같은 slug로 플랜을 다시 쓰면 기존 문서를 덮어씁니다.** `docs/tasks/*`는 `.gitignore` 대상이라 git 히스토리에도 없습니다. `/task-plan`은 덮어쓰기 전에 백업 여부를 묻지만, OMC plan 명령을 직접 쓰면 묻지 않으므로 미리 백업합니다.
 
 ---
 
 ## 2. backend 구현
 
-**기본은 한 번에 실행합니다.** 인자 없이(또는 `all`, `{덩어리-slug}`) 실행하면 `backend.md` → `frontend.md` 순서로, 있는 문서만 이어서 구현합니다.
+**기본은 한 번에 실행합니다.** slug를 주고 실행하면 `backend.md` → `frontend.md` 순서로, 있는 문서만 이어서 구현합니다.
 
 ```
-/task-autopilot
+/task-autopilot {slug}
 ```
 
 - backend 빌드(`./gradlew build`)가 실패하면 frontend는 시작하지 않고 멈춥니다.
@@ -207,10 +209,10 @@ docs/tasks/
 한쪽만 구현하려면 인자를 줍니다.
 
 ```
-/task-autopilot backend
+/task-autopilot {slug}/backend
 ```
 
-덩어리 폴더 작업이면 `/task-autopilot {덩어리-slug}/backend`, 경로를 직접 줘도 됩니다(`/task-autopilot docs/tasks/backend.md`). 이 명령은 `.claude/commands/task-autopilot.md`에 있으며, 인자를 `docs/tasks/…` 경로로 바꿔 `/oh-my-claudecode:autopilot`에 넘기고 커밋 금지·브라우저 검증 제외 같은 공통 규칙을 함께 전달합니다. 규칙 본문은 `CLAUDE.md`가 소유합니다.
+경로를 직접 줘도 됩니다(`/task-autopilot docs/tasks/{slug}/backend.md`). 이 명령은 `.claude/commands/task-autopilot.md`에 있으며, 인자를 `docs/tasks/…` 경로로 바꿔 `/oh-my-claudecode:autopilot`에 넘기고 커밋 금지·브라우저 검증 제외 같은 공통 규칙을 함께 전달합니다. 규칙 본문은 `CLAUDE.md`가 소유합니다.
 
 **스키마 변경이 있으면 구현 세션이 빌드 뒤 로컬 DB에 SQL을 적용합니다.** 이 저장소에는 마이그레이션 도구가 없고 `ddl-auto: validate`라, 미적용 상태면 backend가 부팅 자체를 거부합니다.
 
@@ -228,10 +230,10 @@ Schema-validation: missing table [CEO_LOGIN_HISTORY]
 위 2단계의 묶음 실행이 이 단계까지 포함합니다. frontend만 따로 구현하려면 다음 명령을 씁니다.
 
 ```
-/task-autopilot frontend
+/task-autopilot {slug}/frontend
 ```
 
-하위 폴더 작업이면 `/task-autopilot {덩어리-slug}/frontend`입니다. 구현 전에 스펙의 API를 실제 Java 컨트롤러와 대조하도록 명령에 포함되어 있습니다.
+구현 전에 스펙의 API를 실제 Java 컨트롤러와 대조하도록 명령에 포함되어 있습니다.
 
 **구현 세션은 브라우저를 열지 않습니다.** 화면을 만들어도 개발 서버를 띄우거나 Playwright로 조작하지 않고, `npm run build`도 돌리지 않습니다. 화면 동작 확인은 전부 다음 단계의 몫입니다.
 
@@ -239,7 +241,7 @@ Schema-validation: missing table [CEO_LOGIN_HISTORY]
 
 ## 4. 검증 + 이슈 문서 (수정은 다른 세션)
 
-검증 명령은 **이슈를 발견해도 코드를 고치지 않고 `docs/tasks`에 이슈 문서만 남긴 뒤 끝납니다.** 수정은 다른 탭의 새 세션이 그 문서를 받아 수행합니다. 플랜 → 구현을 문서로 나눈 것과 같은 구조이며, 검증 세션의 컨텍스트에 수정 작업이 섞이지 않고 사람이 이슈를 한 번 읽고 수정 여부를 정할 수 있습니다.
+검증 명령은 **이슈를 발견해도 코드를 고치지 않고 작업 폴더에 이슈 문서만 남긴 뒤 끝납니다.** 수정은 다른 탭의 새 세션이 그 문서를 받아 수행합니다. 플랜 → 구현을 문서로 나눈 것과 같은 구조이며, 검증 세션의 컨텍스트에 수정 작업이 섞이지 않고 사람이 이슈를 한 번 읽고 수정 여부를 정할 수 있습니다.
 
 | 검증 대상 | 명령 | 입력 문서 | 이슈 파일 | 검증 수단 |
 |---|---|---|---|---|
@@ -257,10 +259,10 @@ Schema-validation: missing table [CEO_LOGIN_HISTORY]
 ### 4-1. 기본 — 검증 + 이슈 문서
 
 ```
-/task-verify
+/task-verify {slug}
 ```
 
-덩어리 폴더 작업이면 `/task-verify {덩어리-slug}`처럼 slug를 붙입니다. 한쪽만 돌리려면 `api` 또는 `ui`, 시나리오만 고르려면 번호를 줍니다(`/task-verify api`, `/task-verify ui E1, E5, E10`, `/task-verify A1, A3`). API 이슈가 있어도 UI까지 돌리려면 `UI도`를 붙입니다.
+한쪽만 돌리려면 `api` 또는 `ui`, 시나리오만 고르려면 번호를 줍니다(`/task-verify {slug} api`, `/task-verify {slug} ui E1, E5, E10`, `/task-verify {slug} A1, A3`). API 이슈가 있어도 UI까지 돌리려면 `UI도`를 붙입니다.
 
 | | 이슈 없을 때 | 이슈 있을 때 |
 |---|---|---|
@@ -275,11 +277,11 @@ Schema-validation: missing table [CEO_LOGIN_HISTORY]
 보고에 나온 명령을 새 탭에 붙여넣습니다. 번호를 생략하면 같은 위치에서 가장 큰 번호의 이슈 파일을 씁니다.
 
 ```
-/task-autopilot docs/tasks/playwright-issue-v1.md
+/task-autopilot docs/tasks/{slug}/playwright-issue-v1.md
 ```
 
 ```
-/task-autopilot docs/tasks/api-issue-v1.md
+/task-autopilot docs/tasks/{slug}/api-issue-v1.md
 ```
 
 수정 세션은 코드를 고치고 이슈 파일의 **조치 상태**를 갱신하며, backend 변경이 있으면 빌드까지 합니다. 재검증은 하지 않으므로 끝나면 4-1 명령을 다시 실행합니다. 이슈가 사라질 때까지 4-1 ↔ 4-2를 반복합니다.
@@ -298,7 +300,7 @@ Schema-validation: missing table [CEO_LOGIN_HISTORY]
 탭을 옮기는 번거로움 없이 맡기고 싶을 때만 인자에 `자동수정`을 붙입니다.
 
 ```
-/task-verify 자동수정
+/task-verify {slug} 자동수정
 ```
 
 검증 → 이슈 파일 작성 → 수정 세션 자동 호출(headless) → 재검증을 반복하며, 이슈가 없어짐 / 같은 이슈 재현 / 3라운드 초과 중 하나에서 멈춥니다. 수정 세션은 코드 수정만 하고, 빌드·재기동은 검증 세션이 합니다(headless 세션은 `gradlew`가 승인 거부됩니다). 토큰 사용이 크므로 기본으로 쓰지 않습니다.
@@ -307,7 +309,7 @@ Schema-validation: missing table [CEO_LOGIN_HISTORY]
 
 | 파일 | 언제 생기나 | 내용 |
 |---|---|---|
-| `docs/tasks/playwright-issue-v1.md` | UI 검증 첫 라운드에서 이슈 발견 시 | 재현 절차 / 기대 동작 / 실제 동작 / 관련 파일·API / 추정 원인 / 조치 상태 |
+| `docs/tasks/{slug}/playwright-issue-v1.md` | UI 검증 첫 라운드에서 이슈 발견 시 | 재현 절차 / 기대 동작 / 실제 동작 / 관련 파일·API / 추정 원인 / 조치 상태 |
 | `api-issue-v1.md`, `-v2.md`… | API 검증에서 이슈 발견 시 | 재현 curl / 기대 응답 / 실제 응답 / 관련 파일·API / 추정 원인 / 조치 상태. 이전 라운드 파일은 지우지 않습니다 |
 | `playwright-issue-v2.md`, `-v3.md` | 재검증 라운드에서 또 나올 때 | 위와 동일. **이전 라운드 파일은 지우지 않습니다** — 같은 이슈가 반복되는지 대조하는 근거입니다 |
 | `/tmp/{playwright,api}-fix-v{N}.log` | `자동수정` 실행 시 | 수정 세션이 무엇을 했는지 |
@@ -324,10 +326,10 @@ Schema-validation: missing table [CEO_LOGIN_HISTORY]
 /task-review
 ```
 
-기준 스펙을 지정하려면 인자로 넘깁니다(없으면 `docs/tasks/`에서 이번 변경과 맞는 `backend.md`·`frontend.md`를 찾습니다).
+기준 스펙을 지정하려면 인자로 넘깁니다(없으면 `docs/tasks/`의 작업 폴더에서 이번 변경과 맞는 `backend.md`·`frontend.md`를 찾습니다).
 
 ```
-/task-review docs/tasks/{덩어리-slug}/backend.md
+/task-review docs/tasks/{slug}/backend.md
 ```
 
 소스는 고치지 않고 심각도 순 지적 목록만 냅니다. 보고 맨 위에 `요약: HIGH n · MEDIUM n · LOW n · INFO n (총 n건, 건너뜀 n건) · 미확인 n건` 한 줄이 붙고(`총`은 코드에서 발견한 지적만, 확인하지 못한 항목은 `미확인`), 등급은 HIGH(커밋 전 필수 수정) / MEDIUM(고치는 편이 좋음) / LOW(영향 작음) / INFO(코드 변경 불필요) 네 단계로 고정입니다. 지적 목록은 `docs/tasks/review-latest.md`에도 저장됩니다(인계 파일, 매 리뷰마다 덮어씀 — 지적이 0건이어도 덮어써서 지난 리뷰가 남지 않게 합니다). 지적 0건이라도 스펙 대조·하드 규칙·동작 추적·기존 판정 네 가지를 근거 표로 보여야 "지적 없음"이 선언되고, 확인 못 한 것이 있으면 "지적 없음(미확인 n건 제외)"로 표기합니다.
@@ -347,15 +349,14 @@ Schema-validation: missing table [CEO_LOGIN_HISTORY]
 HIGH·MEDIUM이 0이 될 때까지 5-1과 5-2를 손으로 번갈아 돌리는 대신, 한 번의 실행으로 반복합니다.
 
 ```
-/task-review-loop
-/task-review-loop docs/tasks/{덩어리-slug}/backend.md
+/task-review-loop docs/tasks/{slug}/backend.md
 ```
 
 리뷰 서브에이전트와 수정 서브에이전트를 번갈아 호출하므로 리뷰·수정 컨텍스트 분리는 유지됩니다(IDE 탭을 자동으로 여는 것은 아닙니다). 안전장치는 검증 루프와 같습니다 — 최대 3라운드, 같은 지적이 연속 반복되면 중단, 수정이 하나도 없으면 중단. 리뷰 에이전트는 opus, 수정 에이전트는 sonnet(복잡한 지적은 opus)으로 고정되어 세션 모델과 무관합니다. LOW·INFO는 수정하지 않고 커밋도 하지 않으며 추천 커밋 메시지만 냅니다. 서브에이전트를 여러 번 띄우므로 토큰 소모가 큽니다. 그래서 모든 변경이 아니라 "리뷰 대상 판정"에 걸린 변경에만 씁니다. **검증(`/task-verify`) 전에 실행합니다** — 루프가 코드를 고치므로, 검증 뒤에 돌리면 검증을 다시 해야 합니다.
 
 ### 판정 기록 — `docs/tasks/review-decisions.md`
 
-`/task-fix-review`는 지적마다 판정(수정함 / 수정 안 함)·근거·재지적 허용 조건을 이 파일 한 곳에 행으로 추가합니다. 스펙이 하위 폴더에 있어도 위치는 같고, 덩어리는 표의 칸으로 구분합니다. 덩어리 칸에는 `docs/tasks` 바로 아래 **최상위 폴더 이름**만 적습니다(`pg-confirm-recovery/07-review-followup-3`의 스펙이어도 `pg-confirm-recovery`) — 리뷰 후속 스펙이 새 하위 폴더로 생겨도 재지적 차단과 라운드 번호가 이어지게 하기 위해서입니다. 다음 `/task-review`는 이 파일을 먼저 읽어 **이미 판정된 지적을 다시 내지 않습니다**(대상 코드가 다시 바뀌었거나 허용 조건에 해당하면 예외).
+`/task-fix-review`는 지적마다 판정(수정함 / 수정 안 함)·근거·재지적 허용 조건을 이 파일 한 곳에 행으로 추가합니다. 작업 폴더마다 만들지 않고, 작업은 표의 덩어리 칸으로 구분합니다. 덩어리 칸에는 `docs/tasks` 바로 아래 **최상위 폴더 이름**만 적습니다(`pg-confirm-recovery/07-review-followup-3`의 스펙이어도 `pg-confirm-recovery`) — 리뷰 후속 스펙이 새 하위 폴더로 생겨도 재지적 차단과 라운드 번호가 이어지게 하기 위해서입니다. 다음 `/task-review`는 이 파일을 먼저 읽어 **이미 판정된 지적을 다시 내지 않습니다**(대상 코드가 다시 바뀌었거나 허용 조건에 해당하면 예외).
 
 > **이 기록은 로컬에만 있습니다.** `docs/tasks/*`가 `.gitignore` 대상이라 커밋되지 않으므로, 재지적을 막는 효과는 그 파일이 있는 PC의 세션에서만 생깁니다. 다른 사람이 같은 변경을 리뷰하면 기록 없이 처음부터 진행합니다. 작업 단위의 휘발성 산출물로 둔 것이 의도입니다.
 
@@ -407,9 +408,9 @@ HIGH·MEDIUM이 0이 될 때까지 5-1과 5-2를 손으로 번갈아 돌리는 �
 
 **알림 시험.** Actions 화면의 "Run workflow"(또는 `gh workflow run backend-integration.yml -f simulate=failure`)에서 `simulate`를 고르면 8분짜리 빌드 없이 알림만 시험합니다. `failure`는 일부러 실패해 실패 알림을, 그 직후 `success`는 빌드를 건너뛰고 성공해 복구 알림을 보냅니다. 값을 주지 않으면(`none`) 평소처럼 전체를 실행합니다. 시험 실행은 Actions 기록에 남습니다.
 
-**커밋한 뒤 문서 보관.** 커밋이 성공하면 AI가 그 작업의 `docs/tasks` 문서를 `docs/tasks-archive/{YYYY-MM-DD}-{slug}/`로 옮깁니다. 리뷰나 검증이 남은 작업은 옮기지 않습니다. 사람이 터미널에서 직접 커밋했으면 AI에게 "끝난 작업 문서를 보관해줘"라고 요청합니다. 보관 폴더도 커밋되지 않으므로 이 PC에만 있고, 필요 없으면 지워도 됩니다. 규칙은 루트 `CLAUDE.md`의 "GIT 규칙"이 소유하고, 경위는 [결정 0138](#decision-0138)입니다.
+**커밋한 뒤 문서 보관.** 커밋이 성공하면 AI가 그 작업의 `docs/tasks/{slug}/` 폴더를 `docs/tasks-archive/{YYYY-MM-DD}-{slug}/`로 옮깁니다. 리뷰나 검증이 남은 작업은 옮기지 않습니다. 사람이 터미널에서 직접 커밋했으면 AI에게 "끝난 작업 문서를 보관해줘"라고 요청합니다. 보관 폴더도 커밋되지 않으므로 이 PC에만 있고, 필요 없으면 지워도 됩니다. 규칙은 루트 `CLAUDE.md`의 "GIT 규칙"이 소유하고, 경위는 [결정 0138](#decision-0138)입니다.
 
-덩어리 작업은 덩어리마다 커밋을 나눕니다. 앞 덩어리를 커밋한 뒤 다음 덩어리를 `/task-autopilot {덩어리-slug}`로 시작합니다.
+덩어리 작업은 덩어리마다 커밋을 나눕니다. 앞 덩어리를 커밋한 뒤 다음 덩어리를 `/task-autopilot {slug}`로 시작합니다.
 
 ---
 
@@ -1178,3 +1179,41 @@ AI는 `docs/tasks/*.sql`을 작성만 하고 사람이 DB에 적용했습니다.
 - DB마다 어디까지 적용했는지는 여전히 기록되지 않습니다. Flyway 도입은 별도로 판단합니다.
 - 이 규칙은 AI가 커밋할 때만 지켜집니다. 사람이 직접 커밋하면 따로 요청해야 합니다.
 - 이미 커밋된 문서에 남은 `docs/tasks/{작업}` 인용은 이번에 고치지 않았습니다.
+
+<a id="decision-0141"></a>
+
+### 0141. 플랜 산출물은 작업이 하나여도 `docs/tasks/{slug}/` 폴더에 쓴다
+
+- 상태: 채택
+- 결정 커밋: 미정
+- 대체한 결정: —
+
+#### 맥락
+
+작업이 하나면 `docs/tasks/` 바로 아래에, 여럿이면 하위 폴더에 문서를 썼습니다. 파일명이 고정이라 새 플랜을 쓸 때마다 이전 작업의 문서를 덮어쓸지 물어야 했고, 여러 탭에서 다른 작업을 함께 진행하면 문서가 섞였습니다.
+
+#### 이전 규칙
+
+기본 위치는 `docs/tasks/`이고, `{slug}:` 접두사를 붙이거나 작업이 여러 덩어리일 때만 `docs/tasks/{slug}/`를 썼습니다.
+
+#### 결정
+
+| 항목 | before | after |
+|---|---|---|
+| 작업이 하나일 때의 위치 | `docs/tasks/*.md` | `docs/tasks/{slug}/*.md` |
+| slug를 정하는 주체 | 사용자가 접두사로 지정 | 접두사가 있으면 그 이름, 없으면 플랜 세션이 정함 |
+| slug 없이 실행한 `/task-autopilot`·`/task-verify` | `docs/tasks/`를 읽음 | 작업 폴더를 찾아 하나면 사용, 여러 개면 선택지로 질문 |
+| 다음 명령 안내 | 덩어리 작업에만 slug를 붙임 | 항상 slug나 경로를 붙임 |
+| 다시 계획할 때의 백업 위치 | `docs/tasks/_backup-…/` | `docs/tasks/{slug}/_backup-…/` |
+| `docs/tasks/` 바로 아래 파일 | 산출물 전부 | `README.md`(덩어리 목록)·`review-decisions.md`·`review-latest.md`·요구사항 원문 |
+
+#### 근거
+
+- 작업마다 폴더가 다르면 덮어쓸 일이 줄고, 끝난 작업을 보관할 때 폴더만 옮기면 됩니다.
+- 여러 덩어리를 묶는 상위 폴더는 두지 않았습니다. 명령이 한 단계 아래만 보면 되고, 판정 기록의 덩어리 칸(첫 폴더 이름)도 그대로 쓸 수 있습니다.
+- 가장 최근 폴더를 자동으로 고르는 안은 기각했습니다. 여러 탭에서 작업하면 다른 작업을 구현하거나 검증할 수 있습니다.
+
+#### 결과·감수한 손실
+
+- 진행 중인 작업이 둘 이상이면 명령에 slug를 붙이거나 질문에 답해야 합니다.
+- `review-latest.md`는 여전히 한 곳이라, 두 작업의 리뷰를 동시에 돌리면 나중 결과가 덮어씁니다.

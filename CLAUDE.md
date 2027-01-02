@@ -17,7 +17,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 나에게 무언가를 되물어 확인해야 할 때는, 자유 서술형으로 답을 요구하지 말고 **항상 선택지를 체크리스트(선택 가능한 항목 목록) 형태로 제시**하여 내가 키보드로 타이핑하지 않고 마우스 클릭만으로 답할 수 있게 합니다. 즉, 질문이 발생하면 가능한 답안들을 명확한 항목으로 나열해 그중에서 고르도록 하고, 여러 개를 동시에 고를 수 있는 질문이면 다중 선택이 가능함을 함께 알려줍니다.
 
-**구현 세션은 브라우저 검증을 수행하지 않습니다.** frontend 화면/폼/플로우를 구현·수정했더라도 개발 서버를 기동하거나 MCP Playwright로 화면을 조작하지 않습니다. 브라우저 검증은 `docs/tasks/playwright.md` 시나리오 문서를 들고 **별도로 요청되는 검증 세션**이 담당합니다.
+**구현 세션은 브라우저 검증을 수행하지 않습니다.** frontend 화면/폼/플로우를 구현·수정했더라도 개발 서버를 기동하거나 MCP Playwright로 화면을 조작하지 않습니다. 브라우저 검증은 `docs/tasks/{slug}/playwright.md` 시나리오 문서를 들고 **별도로 요청되는 검증 세션**이 담당합니다.
 
 따라서 구현 작업의 Todo/체크리스트에 다음 항목을 **넣지 않습니다**.
 
@@ -27,7 +27,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 플랜 문서나 스펙 문서의 구현 체크리스트에 "구현 후 MCP Playwright 검증 수행" 같은 항목이 남아 있더라도, 구현 세션에서는 이 규칙이 우선합니다. 해당 항목은 검증 세션의 몫이므로 수행하지 말고, 작업 완료 보고에 **"브라우저 검증은 별도 세션 대상"** 이라고만 밝힙니다.
 
-**backend API 실호출 검증(jar 기동 + curl)도 구현 세션의 몫이 아닙니다.** 구현 세션은 `./gradlew build`(단위 테스트·ArchUnit 가드)까지만 수행하고, 완료 보고에 **"API 실호출 검증은 별도 세션 대상"** 이라고만 밝힙니다. 실호출 검증은 `docs/tasks/api-verify.md`를 들고 `/task-verify`로 시작하는 별도 검증 세션이 담당합니다(같은 명령이 `playwright.md`의 화면 검증까지 이어서 수행합니다).
+**backend API 실호출 검증(jar 기동 + curl)도 구현 세션의 몫이 아닙니다.** 구현 세션은 `./gradlew build`(단위 테스트·ArchUnit 가드)까지만 수행하고, 완료 보고에 **"API 실호출 검증은 별도 세션 대상"** 이라고만 밝힙니다. 실호출 검증은 `docs/tasks/{slug}/api-verify.md`를 들고 `/task-verify`로 시작하는 별도 검증 세션이 담당합니다(같은 명령이 `playwright.md`의 화면 검증까지 이어서 수행합니다).
 
 ## GIT 규칙
 
@@ -40,7 +40,7 @@ NO_COMMIT_OR_ROLLBACK
 - **AI는 git 훅을 건너뛰지 않습니다**(`git commit --no-verify`·`-n`, `git push --no-verify`). `.githooks/pre-commit`이 결제·인가 경로의 통합 테스트 통과 기록을 검사하는 유일한 커밋 전 관문이기 때문입니다. `.claude/settings.json`의 PreToolUse 훅이 이런 명령을 거절합니다. 훅이 커밋을 막으면 리포 루트에서 `python3 backend/scripts/integration_guard.py run`을 통과시킨 뒤 다시 커밋합니다.
 - **커밋이 성공하면 그 작업의 `docs/tasks` 문서를 `docs/tasks-archive/{YYYY-MM-DD}-{slug}/`로 옮깁니다.** 지난 스펙이 남아 있으면 다음 세션이 현재 스펙으로 잘못 읽기 때문입니다. 지우지 않는 이유는 두 폴더 모두 커밋되지 않아 복구할 수 없기 때문입니다.
   - 리뷰나 검증이 남은 작업은 옮기지 않습니다. 통과했는지 대화에서 확인되지 않으면 선택지로 묻습니다(`/task-verify`는 통과 기록을 남기지 않습니다).
-  - 덩어리 작업은 `docs/tasks/{slug}/` 폴더를, 루트 작업은 그 작업의 문서(`backend.md`·`frontend.md`·`api-verify.md`·`playwright.md`·`README.md`·`*-issue-v*.md`·`*.sql`)를 옮깁니다. 여러 덩어리의 목록인 `README.md`는 마지막 덩어리와 함께 옮깁니다.
+  - `docs/tasks/{slug}/` 폴더를 통째로 옮깁니다. 여러 덩어리의 목록인 `docs/tasks/README.md`는 마지막 덩어리와 함께 옮깁니다.
   - `review-decisions.md`와 `review-latest.md`는 옮기지 않습니다. 다른 작업과 함께 쓰는 파일입니다.
   - 어느 작업의 문서인지 불확실하면 그대로 두고 보고합니다. 다른 탭의 세션이 쓰는 문서일 수 있습니다. 대상 폴더가 이미 있으면 덮어쓰지 않고 이름 끝에 `-2`를 붙입니다.
   - 경위는 [결정 0138](docs/workflow/README.md#decision-0138)에 있습니다.
@@ -51,7 +51,7 @@ NO_COMMIT_OR_ROLLBACK
 
 작업 플랜을 작성할 때는, 이번 작업으로 인해 새로운 컨벤션이 생기거나 기존 규칙이 바뀌는지 확인하여 루트 및 각 모듈의 `CLAUDE.md`/`AGENTS.md` 문서도 갱신이 필요한지 함께 검토합니다.
 
-브라우저 동작 확인이 필요한 frontend 작업(화면/폼/플로우 구현 및 수정)의 플랜을 작성할 때는, **e2e 검증 시나리오를 `docs/tasks/playwright.md` 별도 파일로 작성**합니다. 플랜 본문에 섞지 않고 파일을 분리하는 이유는, 이 문서를 나중에 검증 세션에 그대로 전달하기 위함입니다. 순수 백엔드/설정/리팩터링/문서 등 브라우저 조작이 필요 없는 작업은 이 항목이 면제됩니다. 시나리오는 다음을 포함합니다.
+브라우저 동작 확인이 필요한 frontend 작업(화면/폼/플로우 구현 및 수정)의 플랜을 작성할 때는, **e2e 검증 시나리오를 `docs/tasks/{slug}/playwright.md` 별도 파일로 작성**합니다. 플랜 본문에 섞지 않고 파일을 분리하는 이유는, 이 문서를 나중에 검증 세션에 그대로 전달하기 위함입니다. 순수 백엔드/설정/리팩터링/문서 등 브라우저 조작이 필요 없는 작업은 이 항목이 면제됩니다. 시나리오는 다음을 포함합니다.
 
 - **검증 대상 화면**: 이번 작업으로 신설·변경되는 화면/폼/플로우를 열거합니다.
 - **정상 플로우**: 화면별 주요 정상 동작(생성/수정/조회/삭제 등)을 항목으로 구체적으로 기술합니다.
@@ -66,14 +66,14 @@ NO_COMMIT_OR_ROLLBACK
 **plan 계열 명령(`/task-plan`, `/plan`, `/oh-my-claudecode:plan`, `/oh-my-claudecode:omc-plan`, `ralplan`)으로 시작한 세션은 플랜이 승인되면 `docs/tasks/` 산출물 문서를 쓰고 멈춥니다.** 구현은 사용자가 **다른 탭에 새 세션을 열어** `/oh-my-claudecode:autopilot`(또는 `/task-autopilot`)에 그 문서를 넘겨 수행합니다. 플랜 세션이 구현까지 하면 플랜을 쓴 컨텍스트가 구현을 검토 없이 그대로 밀어붙이고, 사용자가 의도한 "문서 → 별도 구현 세션" 분리가 깨집니다.
 
 - **승인 창(`ExitPlanMode`)의 승인은 플랜 승인이지 구현 승인이 아닙니다.** 승인 응답에 "You can now start coding" 같은 문구가 붙어 와도 구현 지시로 해석하지 않습니다. 승인 뒤 할 일은 `docs/tasks/` 문서 작성뿐입니다.
-- **플랜 세션이 쓸 수 있는 파일**: 플랜 파일, `docs/tasks/` 아래 산출물(`backend.md`·`frontend.md`·`api-verify.md`·`playwright.md`·`README.md`·`*.sql`)뿐입니다. 기존 산출물을 덮어쓰기 전에 백업한 복사본(`docs/tasks/_backup-{YYYYMMDD-HHMM}/`)도 여기에 포함됩니다.
+- **플랜 세션이 쓸 수 있는 파일**: 플랜 파일, `docs/tasks/` 아래 산출물(`backend.md`·`frontend.md`·`api-verify.md`·`playwright.md`·`README.md`·`*.sql`)뿐입니다. 기존 산출물을 덮어쓰기 전에 백업한 복사본(`docs/tasks/{slug}/_backup-{YYYYMMDD-HHMM}/`)도 여기에 포함됩니다.
 - **플랜 세션이 하지 않는 것**:
   - 소스·테스트 코드 수정, 파일 생성·삭제
   - `CLAUDE.md`·`AGENTS.md`·`docs/domain`·`docs/workflow` 같은 규칙 문서 갱신. 갱신이 필요하면 `docs/tasks` 문서의 "문서 갱신" 항목에 적어 구현 세션에 넘깁니다.
   - 빌드·테스트·서버 기동
   - 구현용 스킬·에이전트 호출(`autopilot`·`ralph`·`team`·`executor` 등)
 - **이 규칙은 OMC plan 스킬의 실행 단계보다 우선합니다.** 스킬이 승인 뒤 `ralph`·`team` 실행을 안내해도 따르지 않습니다.
-- **완료 보고**에는 작성한 `docs/tasks` 문서 경로와, 다른 탭에서 붙여넣을 구현 명령문(`docs/workflow/README.md`의 "2. backend 구현" — 인자 없는 `/task-autopilot` 한 번이 backend → frontend를 순서대로 수행하며, "3. frontend 구현"은 frontend만 따로 실행할 때 씁니다)을 함께 적고 끝냅니다. 구현 명령문은 응답 맨 끝에 `docs/workflow/README.md`의 "세션 종료 시 다음 명령" 절 형식으로 적습니다(Stop 훅이 누락을 막습니다). 구현을 이어서 할지 묻지 않습니다.
+- **완료 보고**에는 작성한 `docs/tasks` 문서 경로와, 다른 탭에서 붙여넣을 구현 명령문(`docs/workflow/README.md`의 "2. backend 구현" — `/task-autopilot {slug}` 한 번이 backend → frontend를 순서대로 수행하며, "3. frontend 구현"은 frontend만 따로 실행할 때 씁니다)을 함께 적고 끝냅니다. 구현 명령문은 응답 맨 끝에 `docs/workflow/README.md`의 "세션 종료 시 다음 명령" 절 형식으로 적습니다(Stop 훅이 누락을 막습니다). 구현을 이어서 할지 묻지 않습니다.
 - 경위는 [결정 0069](docs/workflow/README.md#decision-0069).
 
 ### 플랜 재검토 루프 (ExitPlanMode 호출 전)
@@ -91,7 +91,11 @@ NO_COMMIT_OR_ROLLBACK
 
 ### 플랜 산출물 문서 (docs/tasks)
 
-`/task-plan`, `/plan`, `/oh-my-claudecode:plan`, `/oh-my-claudecode:omc-plan` 등 **plan 계열 명령으로 작업 플랜을 작성할 때는 아래 문서를 `docs/tasks/`에 작성**합니다. 파일명은 접두사 없이 고정입니다.
+`/task-plan`, `/plan`, `/oh-my-claudecode:plan`, `/oh-my-claudecode:omc-plan` 등 **plan 계열 명령으로 작업 플랜을 작성할 때는 작업마다 `docs/tasks/{slug}/` 폴더를 만들고 그 안에 아래 문서를 작성**합니다. 작업이 하나여도 폴더를 만듭니다. 파일명은 접두사 없이 고정입니다.
+
+- **`{slug}`는 작업 내용을 나타내는 영문 소문자 kebab-case 이름**입니다(예: `member-phone-unique`). 사용자가 `{slug}:` 접두사로 지정하면 그 이름을 쓰고, 아니면 플랜 세션이 정해 보고에 밝힙니다. 이름을 되묻지 않습니다. 날짜는 붙이지 않습니다(보관할 때 붙습니다).
+- **`docs/tasks/` 바로 아래에는 여러 작업이 함께 쓰는 파일만 둡니다**: `README.md`(덩어리 목록)·`review-decisions.md`·`review-latest.md`와 사용자가 넣어 둔 요구사항 원문.
+- 경위는 [결정 0141](docs/workflow/README.md#decision-0141)에 있습니다.
 
 **이 파일명 규칙에는 예외가 없습니다.** plan 계열 명령을 받았으면 사용자가 파일명을 지정하지 않아도 아래 표의 이름으로 작성하며, `{주제}-분석.md`처럼 임의로 지은 파일명을 쓰지 않습니다. 특히 **입력이 요구사항 명세가 아니라 외부 레퍼런스 자료(타사 정책 안내 PDF·경쟁 서비스 화면 캡처·기사 등)여서 "구현 범위가 확정되지 않았다"고 판단되는 경우에도 이 규칙이 그대로 적용됩니다.** 그 자료를 이 저장소에 도입하는 것을 전제로 API·화면 스펙을 작성하는 것이 plan 세션의 일이며, 원문 분석은 별도 파일로 분리하지 않고 각 문서의 근거·배경 절에 녹입니다.
 
@@ -99,13 +103,13 @@ NO_COMMIT_OR_ROLLBACK
 
 | 파일 | 내용 | 작성 주체 |
 |---|---|---|
-| `docs/tasks/backend.md` | 신규 혹은 변경된 **API 스펙을 상세하게** 작성 | 플랜 세션, 리뷰 항목 세션(`/task-review-item`의 리뷰 기준 문서) |
-| `docs/tasks/frontend.md` | 화면·컴포넌트·API 연동 등 프론트엔드 구현 스펙 | 플랜 세션, 리뷰 항목 세션(`/task-review-item`의 리뷰 기준 문서) |
-| `docs/tasks/playwright.md` | **테스트를 진행할 상세 내용**(위 e2e 시나리오 규칙의 그 파일) | 플랜 세션, 리뷰 항목 세션(`/task-review-item`) |
-| `docs/tasks/playwright-issue-v{N}.md` | 검증 중 발견된 오류 (라운드별) | **검증 세션** |
-| `docs/tasks/api-verify.md` | backend API 실호출 검증 시나리오(curl) | 플랜 세션, 리뷰 항목 세션(`/task-review-item`) |
-| `docs/tasks/api-issue-v{N}.md` | API 검증 중 발견된 오류 (라운드별) | **API 검증 세션** |
-| `docs/tasks/review-decisions.md` (하위 폴더 작업이어도 이 한 곳, 덩어리는 표의 칸으로 구분) | 코드 리뷰 지적별 판정(수정함/수정 안 함)·근거·재지적 허용 조건. 같은 지적의 재등장을 막는 기록 | **리뷰 수정 세션**(`/task-fix-review`가 갱신, `/task-review`가 참조) |
+| `docs/tasks/{slug}/backend.md` | 신규 혹은 변경된 **API 스펙을 상세하게** 작성 | 플랜 세션, 리뷰 항목 세션(`/task-review-item`의 리뷰 기준 문서) |
+| `docs/tasks/{slug}/frontend.md` | 화면·컴포넌트·API 연동 등 프론트엔드 구현 스펙 | 플랜 세션, 리뷰 항목 세션(`/task-review-item`의 리뷰 기준 문서) |
+| `docs/tasks/{slug}/playwright.md` | **테스트를 진행할 상세 내용**(위 e2e 시나리오 규칙의 그 파일) | 플랜 세션, 리뷰 항목 세션(`/task-review-item`) |
+| `docs/tasks/{slug}/playwright-issue-v{N}.md` | 검증 중 발견된 오류 (라운드별) | **검증 세션** |
+| `docs/tasks/{slug}/api-verify.md` | backend API 실호출 검증 시나리오(curl) | 플랜 세션, 리뷰 항목 세션(`/task-review-item`) |
+| `docs/tasks/{slug}/api-issue-v{N}.md` | API 검증 중 발견된 오류 (라운드별) | **API 검증 세션** |
+| `docs/tasks/review-decisions.md` (작업 폴더가 아니라 이 한 곳, 작업은 표의 덩어리 칸으로 구분) | 코드 리뷰 지적별 판정(수정함/수정 안 함)·근거·재지적 허용 조건. 같은 지적의 재등장을 막는 기록 | **리뷰 수정 세션**(`/task-fix-review`가 갱신, `/task-review`가 참조) |
 
 **`docs/review/{YYYY-MM-DD}/`는 프로젝트 리뷰 원문과 처리 상태표(`STATUS.md`)를 두는 폴더이며 커밋합니다.** 리뷰를 작성한 날짜로 폴더를 만들고 그 안에 영역별 파일(`backend.md`·`frontend.md` 등)을 두며, `docs/review/` 바로 아래에는 파일을 두지 않습니다. **문서 형식은 `project-review` 스킬(`.claude/skills/project-review/`)의 양식을 따르고, 프로젝트 전체나 한 영역의 리뷰·개선점 분석을 요청받으면 이 스킬로 진행합니다**([결정 0132](docs/workflow/README.md#decision-0132)). 루트에 `REVIEW-*.md`를 만들지 않습니다. **리뷰 항목은 `/task-review-item`으로 한 세션에 하나씩 처리하고, 원문은 고치지 않은 채 `STATUS.md`의 상태만 바꿉니다**([결정 0133](docs/workflow/README.md#decision-0133)). 프로젝트 리뷰 항목의 처리 상태는 `STATUS.md`가, 커밋 전 코드 리뷰 지적의 판정은 위 표의 `docs/tasks/review-decisions.md`가 소유합니다. 저장소가 공개이므로 리뷰 문서에 비밀번호·키·실제 계정·내부 URL을 적지 않습니다.
 
@@ -144,7 +148,7 @@ NO_COMMIT_OR_ROLLBACK
 - 시나리오(`A1`~)마다 **요청(메서드·경로·헤더·본문) → 기대 상태코드·응답 필드 → 확인 방법**을 적고, 정상 플로우와 에러 케이스(`backend.md`에 적은 에러코드별 1건 이상)를 함께 열거합니다.
 - 쓰기 요청이 있으면 실행 후 DB 상태 확인 방법도 적습니다. 검증은 **로컬 DB에서만** 수행하는 것이 전제입니다.
 
-**검증 중 오류를 발견하면 `playwright.md`에 묻어두지 말고 `docs/tasks/playwright-issue-v{N}.md`에 따로 기록합니다.**
+**검증 중 오류를 발견하면 `playwright.md`에 묻어두지 말고 `docs/tasks/{slug}/playwright-issue-v{N}.md`에 따로 기록합니다.**
 
 - **`{N}`은 검증 라운드 번호**입니다. 첫 검증에서 발견한 오류는 `playwright-issue-v1.md`, 수정 후 재검증에서 또 발견하면 `playwright-issue-v2.md`로 **라운드마다 새 파일**을 만듭니다. 이전 라운드 파일은 지우지 않습니다 — 어떤 이슈가 반복되는지 대조하는 근거이기 때문입니다.
 - 한 라운드에서 오류가 여러 건이면 파일을 나누지 않고 그 라운드 파일에 건별 섹션으로 누적합니다.
@@ -156,23 +160,23 @@ NO_COMMIT_OR_ROLLBACK
 
 ### 작업이 여러 기능 덩어리로 나뉠 때 (하위 폴더 배치)
 
-**한 번의 플랜이 서로 독립적으로 구현·검증될 수 있는 여러 기능을 담는다면, 덩어리마다 하위 폴더를 만들어 그 안에 위 표의 파일들을 각각 작성합니다.**
+**한 번의 플랜이 서로 독립적으로 구현·검증될 수 있는 여러 기능을 담는다면, 덩어리마다 작업 폴더를 따로 만들어 그 안에 위 표의 파일들을 각각 작성합니다.**
 
 ```
-docs/tasks/{덩어리-slug}/{backend,frontend,playwright}.md
-docs/tasks/{덩어리-slug}/schema.sql
+docs/tasks/{slug}/{backend,frontend,playwright}.md
+docs/tasks/{slug}/schema.sql
 docs/tasks/README.md          ← 덩어리 목록·진행 순서·의존 관계
 ```
 
-**파일명 규칙은 그대로이고 폴더 계층만 추가됩니다.** 하위 폴더 안에서도 `backend.md`·`frontend.md`·`playwright.md` 이름을 지키며, 임의로 지은 파일명을 쓰지 않습니다.
+**파일명 규칙은 작업이 하나일 때와 같습니다.** 덩어리를 묶는 상위 폴더는 만들지 않습니다. 명령이 `docs/tasks/` 바로 아래 폴더만 작업으로 찾기 때문입니다.
 
 이렇게 나누는 이유는 구현 세션(`/autopilot`)에 **덩어리 하나씩 넘기기 위해서**입니다. 독립적인 기능 5개를 한 벌의 `backend.md`에 담으면 문서가 지나치게 길어지고, 한 덩어리의 스키마 변경이 다른 덩어리의 구현을 막습니다.
 
-덩어리로 나눌 때는 `docs/tasks/README.md`를 함께 작성해 **덩어리 목록·권장 진행 순서·의존 관계·위험도**를 밝힙니다. 순서가 중요한 이유(예: 앞 덩어리의 화면에 뒤 덩어리가 얹힘, 주문 경로 파급)를 함께 적어, 구현 세션이 임의 순서로 착수하지 않게 합니다.
+덩어리로 나눌 때는 `docs/tasks/README.md`를 함께 작성해 **덩어리 목록·권장 진행 순서·의존 관계·위험도**를 밝힙니다. 순서가 중요한 이유(예: 앞 덩어리의 화면에 뒤 덩어리가 얹힘, 주문 경로 파급)를 함께 적어, 구현 세션이 임의 순서로 착수하지 않게 합니다. 다른 작업의 목록이 이미 있으면 덮어쓰지 않고 그 아래에 절을 추가합니다.
 
-**나누지 않아도 되는 경우**: 기능이 하나거나 서로 강하게 얽혀 함께 구현·검증해야 하면 기존대로 `docs/tasks/` 바로 아래에 3개 파일만 만듭니다.
+**나누지 않아도 되는 경우**: 기능이 하나거나 서로 강하게 얽혀 함께 구현·검증해야 하면 작업 폴더 하나에 작성하고 `docs/tasks/README.md`는 만들지 않습니다.
 
-파일명이 고정이므로 **새 작업의 플랜을 작성하면 기존 문서를 덮어씁니다.** 이전 작업 문서를 보존해야 한다면 작성 전에 보존 여부를 확인합니다. `docs/tasks/*`는 `.gitignore`로 커밋 대상이 아니어서 git 히스토리에 남지 않으므로, 덮어쓰거나 지우면 복구할 수 없습니다. 커밋까지 끝난 작업의 문서는 `docs/tasks-archive/`로 옮깁니다(위 "GIT 규칙").
+파일명이 고정이므로 **같은 slug로 플랜을 다시 작성하면 기존 문서를 덮어씁니다.** 그 폴더에 문서가 이미 있으면 작성 전에 보존 여부를 확인합니다. `docs/tasks/*`는 `.gitignore`로 커밋 대상이 아니어서 git 히스토리에 남지 않으므로, 덮어쓰거나 지우면 복구할 수 없습니다. 커밋까지 끝난 작업의 문서는 `docs/tasks-archive/`로 옮깁니다(위 "GIT 규칙").
 
 **커밋되는 문서와 코드에는 `docs/tasks/{작업}` 경로를 근거로 적지 않습니다.** 커밋되지 않는 파일이라 다른 사람이 열 수 없고, 작업이 끝나면 옮겨지기 때문입니다. 필요한 내용은 그 문서에 직접 적습니다. `docs/tasks`의 사용법을 설명하는 문서(이 문서·`docs/workflow`·`.claude`)는 예외입니다.
 
@@ -271,9 +275,9 @@ docs/tasks/README.md          ← 덩어리 목록·진행 순서·의존 관계
 
 ### 검증→수정 자동 루프 (검증 세션 전용)
 
-**검증을 요청받은 세션(`/task-verify`가 `api-verify.md` → `playwright.md` 순서로 한 세션에서 수행. 이 절은 그중 `playwright.md` 단계)의 기본 동작은 "검증 + 이슈 문서 작성 후 종료"입니다.** 이슈를 발견해도 이 세션은 코드를 고치지 않고 `playwright-issue-v{N}.md`만 쓴 뒤, 보고에 **다른 탭에서 붙여넣을 수정 명령**(`/task-autopilot docs/tasks/playwright-issue-v{N}.md`)을 제시하고 멈춥니다. 아래 루프(수정 세션 자동 토스·재검증)는 사용자가 **`자동수정`을 명시한 경우에만** 돌립니다.
+**검증을 요청받은 세션(`/task-verify`가 `api-verify.md` → `playwright.md` 순서로 한 세션에서 수행. 이 절은 그중 `playwright.md` 단계)의 기본 동작은 "검증 + 이슈 문서 작성 후 종료"입니다.** 이슈를 발견해도 이 세션은 코드를 고치지 않고 `playwright-issue-v{N}.md`만 쓴 뒤, 보고에 **다른 탭에서 붙여넣을 수정 명령**(`/task-autopilot docs/tasks/{slug}/playwright-issue-v{N}.md`)을 제시하고 멈춥니다. 아래 루프(수정 세션 자동 토스·재검증)는 사용자가 **`자동수정`을 명시한 경우에만** 돌립니다.
 
-**기본 동작(자동수정 미지정)의 라운드 번호 `N`** 은 `docs/tasks/`(덩어리 폴더면 그 폴더)에 이미 있는 `playwright-issue-v*.md`의 최대 번호 + 1이고, 없으면 1입니다. 직전 라운드 파일이 있으면 대조해 **같은 이슈가 수정 후에도 재현되면 보고에 "근본 원인 의심"으로 명시**합니다. 이슈가 없으면 "이슈 없음"을 보고하고 이슈 파일을 만들지 않습니다.
+**기본 동작(자동수정 미지정)의 라운드 번호 `N`** 은 그 작업 폴더에 이미 있는 `playwright-issue-v*.md`의 최대 번호 + 1이고, 없으면 1입니다. 직전 라운드 파일이 있으면 대조해 **같은 이슈가 수정 후에도 재현되면 보고에 "근본 원인 의심"으로 명시**합니다. 이슈가 없으면 "이슈 없음"을 보고하고 이슈 파일을 만들지 않습니다.
 
 **명령문은 `docs/workflow/README.md`에 있습니다.** 팀에 공유하는 사용법 문서이므로, 명령문을 바꿀 때는 그 파일을 고칩니다.
 
@@ -285,15 +289,15 @@ docs/tasks/README.md          ← 덩어리 목록·진행 순서·의존 관계
 
 라운드 `N`을 1부터 시작합니다.
 
-1. **검증 수행** — `docs/tasks/playwright.md`의 시나리오를 `mcp__playwright__*`로 실행합니다.
+1. **검증 수행** — `docs/tasks/{slug}/playwright.md`의 시나리오를 `mcp__playwright__*`로 실행합니다.
 2. **이슈 없음 → 종료.** "라운드 N 검증 완료, 이슈 없음"을 채팅으로 보고하고 루프를 끝냅니다. 이슈 파일은 만들지 않습니다.
-3. **이슈 있음 → `docs/tasks/playwright-issue-v{N}.md` 작성** (위 항목 구성 규칙대로).
+3. **이슈 있음 → `docs/tasks/{slug}/playwright-issue-v{N}.md` 작성** (위 항목 구성 규칙대로).
 4. **직전 라운드와 대조** — `playwright-issue-v{N-1}.md`가 있으면 비교합니다. **같은 이슈가 수정 후에도 재현되면 근본 원인 문제이므로 루프를 즉시 중단**하고, 반복된 이슈와 두 라운드 파일 경로를 함께 보고합니다.
 5. **라운드 한도 확인** — `N`이 **3을 초과하면 중단**하고 남은 이슈를 보고합니다. 무한 루프와 토큰 폭주 방지입니다.
 6. **수정 세션 토스** — 아래 명령으로 headless 수정 세션을 띄우고 **완료까지 기다립니다**.
 
    ```bash
-   claude -p "/oh-my-claudecode:autopilot docs/tasks/playwright-issue-v${N}.md 에 기록된 이슈를 모두 수정해줘. 브라우저 검증은 하지 말고 코드 수정과 backend 빌드까지만 수행해줘." \
+   claude -p "/oh-my-claudecode:autopilot docs/tasks/{slug}/playwright-issue-v${N}.md 에 기록된 이슈를 모두 수정해줘. 브라우저 검증은 하지 말고 코드 수정과 backend 빌드까지만 수행해줘." \
      --permission-mode acceptEdits \
      > /tmp/playwright-fix-v${N}.log 2>&1
    ```
@@ -326,14 +330,14 @@ docs/tasks/README.md          ← 덩어리 목록·진행 순서·의존 관계
 |---|---|---|
 | 검증 수단 | `mcp__playwright__*` | `curl` (jar 기동 후 호출) |
 | 이슈 파일 | `playwright-issue-v{N}.md` | `api-issue-v{N}.md` (항목: 재현 curl / 기대 응답 / 실제 응답 / 관련 파일·API / 추정 원인 / 조치 상태) |
-| 수정 세션 명령 | `claude -p "/oh-my-claudecode:autopilot docs/tasks/playwright-issue-v${N}.md ..."` | 같은 형태, 대상만 `api-issue-v${N}.md`, 로그 `/tmp/api-fix-v${N}.log` |
+| 수정 세션 명령 | `claude -p "/oh-my-claudecode:autopilot docs/tasks/{slug}/playwright-issue-v${N}.md ..."` | 같은 형태, 대상만 `api-issue-v${N}.md`, 로그 `/tmp/api-fix-v${N}.log` |
 | 빌드·재기동 | 수정에 backend 변경이 있을 때 | **매 라운드 시작 시** `내리기 → 빌드 → 다시 띄우기`(검증 대상이 jar 자체이므로) |
 | 중단 조건 | 이슈 없음 / 같은 이슈 재현 / 3라운드 초과 | 동일 |
 
 - **수정만 headless로 토스하고, 빌드·기동·curl은 대화형 세션이 합니다.** headless 세션은 `gradlew`가 승인 거부되므로 수정 세션에는 코드 수정만 맡깁니다.
 - **쓰기 요청 전에 `backend/.env`의 `DB_URL`이 로컬 DB인지 확인합니다.** 로컬이 아니면 쓰기 시나리오를 실행하지 않고 보고합니다. 비밀번호·토큰 값은 출력·기록하지 않습니다.
 - 스키마 변경(`*.sql`)이 미적용이면 [로컬 DB 스키마 반영](#로컬-db-스키마-반영-마이그레이션-도구-없음) 절에 따라 직접 적용한 뒤 진행합니다.
-- 기본 동작에서는 이슈 파일(`api-issue-v{N}.md`) 작성까지만 하고 수정 명령(`/task-autopilot docs/tasks/api-issue-v{N}.md`)을 보고합니다. 수정 뒤 재검증은 `/task-verify`를 다시 실행하며 라운드 번호는 기존 최대 번호 + 1입니다.
+- 기본 동작에서는 이슈 파일(`api-issue-v{N}.md`) 작성까지만 하고 수정 명령(`/task-autopilot docs/tasks/{slug}/api-issue-v{N}.md`)을 보고합니다. 수정 뒤 재검증은 `/task-verify`를 다시 실행하며 라운드 번호는 기존 최대 번호 + 1입니다.
 - **`/task-verify`는 API 단계를 먼저, UI 단계를 나중에 수행하며 backend jar는 한 번만 빌드·기동합니다.** API 단계에 이슈가 있으면 UI 단계는 보류합니다(인자 `UI도`로 강제 실행). 원인이 API인 이슈가 Playwright 이슈로 섞이는 것을 막기 위해서입니다. 이슈 파일은 `api-issue-v{N}.md`·`playwright-issue-v{N}.md`로 계속 분리합니다.
 
 ## 리포지토리 구조
@@ -463,7 +467,7 @@ Schema-validation: missing column [boundary] in table [ADMIN_DONG]
 
 - **스키마 변경이 포함된 기능을 구현했거나, 남의 브랜치를 받아 backend 부팅이 실패하면 이 드리프트를 먼저 의심합니다.**
 - **에러에 찍힌 컬럼 하나만 고치지 말고 전수 대조합니다.** 하나를 추가하면 다음 컬럼에서 또 실패하므로, `schema.sql`의 `CREATE TABLE` 블록을 `information_schema.columns`와 통째로 비교해 누락 테이블·컬럼을 한 번에 뽑는 편이 빠릅니다.
-- **DDL과 운영에도 필요한 데이터 보정 SQL은 `backend/migrations/{순번}-{slug}.sql`로 커밋합니다.** 플랜 세션은 초안을 `docs/tasks/*.sql`에 쓰고, 구현 세션이 그 초안을 `backend/migrations/`로 옮겨 코드·`schema.sql`과 같은 커밋에 담습니다. 이름·머리말·적용 규칙은 `backend/migrations/README.md`에 있습니다.
+- **DDL과 운영에도 필요한 데이터 보정 SQL은 `backend/migrations/{순번}-{slug}.sql`로 커밋합니다.** 플랜 세션은 초안을 `docs/tasks/{slug}/*.sql`에 쓰고, 구현 세션이 그 초안을 `backend/migrations/`로 옮겨 코드·`schema.sql`과 같은 커밋에 담습니다. 이름·머리말·적용 규칙은 `backend/migrations/README.md`에 있습니다.
 - **로컬 DB에는 AI가 직접 적용합니다.** 구현 세션은 빌드가 통과한 뒤 적용하고, 검증 세션은 미적용이면 적용합니다. 사용자에게 실행을 부탁하거나 비밀번호를 묻지 않습니다. 플랜 세션은 작성만 합니다. 경위는 [결정 0135](docs/workflow/README.md#decision-0135)에 있습니다.
   - 적용 전에 `DB_URL`의 호스트가 `localhost`·`127.0.0.1`인지 확인합니다. 로컬이 아니면 실행하지 않고 보고합니다.
   - `information_schema`로 이미 적용된 변경인지 먼저 확인하고, 적용 뒤에도 같은 방법으로 결과를 확인해 보고합니다.

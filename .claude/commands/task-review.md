@@ -5,9 +5,9 @@ description: docs/tasks 스펙과 이전 판정 기록을 반영해 커밋 대�
 현재 커밋 대기 중인 변경(git status / git diff)을 리뷰해줘. 리뷰는 반드시 Skill 도구로 `oh-my-claudecode:review` 스킬을 호출해서 진행해. 아래 "대조 기준"·"재지적 금지"·"제약"·"보고 형식"·"추가 지시"는 모두 그 스킬에 넘기는 지시로 함께 전달해. 특히 "추가 지시"에 들어온 인자(스펙 파일 경로 등)가 빠지지 않게 스킬 호출 인자에 그대로 포함해.
 
 ## 대조 기준
-- 인자에 파일이 있으면 그것을 기준 스펙으로 쓰고, 없으면 docs/tasks/ 에서 이번 변경과 맞는 backend.md·frontend.md를 찾아 대조해.
-- docs/tasks/review-decisions.md가 있으면 먼저 읽어. 위치는 항상 이 한 곳이며, 스펙이 하위 폴더에 있어도 같아. 파일이 없으면 기록 없이 진행해.
-- 이번 리뷰의 기록은 덩어리 칸이 **기준 스펙 경로에서 `docs/tasks/` 바로 아래 첫 폴더 이름**(스펙이 루트면 `-`)과 같은 행이야. 하위 폴더 깊이는 무시해. 예: `docs/tasks/pg-confirm-recovery/07-review-followup-3/backend.md` → `pg-confirm-recovery`.
+- 인자에 파일이 있으면 그것을 기준 스펙으로 쓰고, 없으면 docs/tasks/{slug}/ 폴더들에서 이번 변경과 맞는 backend.md·frontend.md를 찾아 대조해.
+- docs/tasks/review-decisions.md가 있으면 먼저 읽어. 위치는 항상 이 한 곳이고 작업 폴더 안에는 없어. 파일이 없으면 기록 없이 진행해.
+- 이번 리뷰의 기록은 덩어리 칸이 **기준 스펙 경로에서 `docs/tasks/` 바로 아래 첫 폴더 이름**과 같은 행이야. 하위 폴더 깊이는 무시해. 예: `docs/tasks/pg-confirm-recovery/07-review-followup-3/backend.md` → `pg-confirm-recovery`.
 - 기준 스펙을 못 정했으면 변경 파일(git diff)과 가장 많이 맞는 스펙을, 그래도 같으면 가장 최근 수정된 폴더를 골라. 위치·덩어리를 사용자에게 되묻지 말고(AskUserQuestion 금지), 고른 근거를 보고에 한 줄로 적어.
 - 표의 열 순서는 파일 헤더를 따라.
 

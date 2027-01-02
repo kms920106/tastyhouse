@@ -5,8 +5,8 @@ description: docs/tasks 의 api-verify.md(curl) → playwright.md(MCP Playwright
 `docs/tasks`의 검증 문서를 기준으로 **backend API → frontend 화면 순서로 한 세션에서** 검증해줘. 빌드·기동·curl·Playwright 조작은 **이 대화형 세션이 직접** 하고, **기본 동작은 이슈 문서 작성 후 종료**야. 수정은 사람이 다른 탭에서 `/task-autopilot`으로 시작해. 규칙의 원문은 루트 `CLAUDE.md`의 "E2E 테스트 (MCP Playwright)"·"검증→수정 자동 루프"·"API 검증→수정 자동 루프" 절이 소유하니, 여기 없는 세부는 그 절을 따라.
 
 ## 인자 해석
-- 인자 없음 → `docs/tasks/`
-- `{덩어리-slug}` → `docs/tasks/{덩어리-slug}/`
+- `{slug}` → `docs/tasks/{slug}/`
+- slug나 경로가 없음(`api`·`ui`·시나리오 번호·`자동수정`만 준 경우 포함) → `docs/tasks/` 바로 아래 폴더 중 `api-verify.md`나 `playwright.md`가 있는 것을 찾아. 하나면 그 폴더를 쓰고 보고에 밝혀. 여러 개면 AskUserQuestion 선택지로 물어. 없으면 스펙(`backend.md`·`frontend.md`)이 있는 폴더를 같은 방법으로 골라 아래 0.2의 생략 사유를 확인해.
 - `docs/`로 시작하는 디렉터리 값은 그대로 사용해. `.md` 파일 경로를 주면 그 파일이 속한 단계(`api-verify.md`=API, `playwright.md`=UI)만 실행해.
 - `api` 또는 `ui`가 들어 있으면 그 단계만 실행해.
 - `A1, A3`·`E1, E5` 처럼 시나리오 번호가 들어 있으면 그 시나리오만 실행해(A는 API, E는 UI).
@@ -41,14 +41,14 @@ description: docs/tasks 의 api-verify.md(curl) → playwright.md(MCP Playwright
 ## 2. API 단계 (`api-verify.md`)
 1. 인증이 필요한 시나리오의 토큰은 Java 컨트롤러의 실제 로그인 엔드포인트를 읽어 발급받아. 스펙은 설계안이라 어긋날 수 있으니 경로·필드는 컨트롤러·응답 record와 대조해.
 2. 시나리오를 `curl -s -o ... -w '%{http_code}'`로 실행하고 상태코드·응답 필드·에러코드를 기대 결과와 대조해. 응답 본문은 필요한 필드만 인용해.
-3. 이슈가 있으면 `docs/tasks/api-issue-v{N}.md`를 작성해. **N**은 해당 위치에 이미 있는 `api-issue-v*.md`의 최대 번호 + 1이고 없으면 1이야. 이전 라운드 파일은 지우지 마. 건별 섹션에 **재현 요청(curl) / 기대 응답 / 실제 응답 / 관련 파일·API / 추정 원인 / 조치 상태**를 담아.
+3. 이슈가 있으면 `docs/tasks/{slug}/api-issue-v{N}.md`를 작성해. **N**은 해당 위치에 이미 있는 `api-issue-v*.md`의 최대 번호 + 1이고 없으면 1이야. 이전 라운드 파일은 지우지 마. 건별 섹션에 **재현 요청(curl) / 기대 응답 / 실제 응답 / 관련 파일·API / 추정 원인 / 조치 상태**를 담아.
 4. `api-issue-v{N-1}.md`와 같은 이슈가 재현되면 두 파일 경로와 함께 "근본 원인 의심"으로 보고해.
 
 ## 3. UI 단계 (`playwright.md`)
 **API 단계에 이슈가 있으면 UI 단계는 실행하지 말고 "API 이슈로 UI 단계 보류"라고 보고해.** API가 깨진 채 화면을 검증하면 원인이 API인 이슈가 Playwright 이슈로 섞이기 때문이야. 단, `UI도`가 지정됐으면 그대로 실행하고 이슈 파일 항목의 추정 원인에 "API 이슈 선행"을 적어.
 1. 필요한 개발 서버를 각 앱 디렉터리에서 `npm run dev`로 띄워(`npm run build`는 하지 마). 내가 띄운 프로세스는 내가 종료해.
 2. `playwright.md`의 시나리오를 `mcp__playwright__*`로 실행하고 정상 플로우·예외 케이스를 기대 결과와 대조해. 스냅샷·스크린샷은 판정에 필요할 때만 찍어 컨텍스트를 아껴.
-3. 이슈가 있으면 `docs/tasks/playwright-issue-v{N}.md`를 작성해. **N** 규칙은 API와 같고 **파일별로 따로 센다.** 건별 섹션에 **재현 절차 / 기대 동작 / 실제 동작 / 관련 파일·API / 추정 원인 / 조치 상태**를 담아.
+3. 이슈가 있으면 `docs/tasks/{slug}/playwright-issue-v{N}.md`를 작성해. **N** 규칙은 API와 같고 **파일별로 따로 센다.** 건별 섹션에 **재현 절차 / 기대 동작 / 실제 동작 / 관련 파일·API / 추정 원인 / 조치 상태**를 담아.
 4. `playwright-issue-v{N-1}.md`와 같은 이슈가 재현되면 "근본 원인 의심"으로 보고해.
 
 ## 4. 종료 (기본 동작)
@@ -56,14 +56,14 @@ description: docs/tasks 의 api-verify.md(curl) → playwright.md(MCP Playwright
 
 **반복 중단 판정** — 이슈가 있을 때, 이번 라운드 `N`이 3을 초과했거나 2.4·3.4에서 직전 라운드와 같은 이슈가 재현됐으면 이슈 파일은 그대로 쓰되 수정 명령을 내지 마. 보고에 반복된 이슈와 관련 라운드 파일 경로를 적고 "플랜 재검토 필요"라고 밝혀. 어느 쪽이든 아래 "다른 탭에서 실행할 명령" 절대로 응답을 끝내.
 
-수정 뒤 재검증은 `/task-verify`를 다시 실행하면 돼(1.4에서 최신 코드로 재빌드해). 아래 자동수정 루프는 `자동수정`일 때만 해.
+수정 뒤 재검증은 `/task-verify {slug}`를 다시 실행하면 돼(1.4에서 최신 코드로 재빌드해). 아래 자동수정 루프는 `자동수정`일 때만 해.
 
 ## 자동수정 루프 (`자동수정` 지정 시에만)
 라운드 `N`을 1부터 시작해 0~3단계를 돌리고, 이슈가 있으면 다음을 해.
 1. `N`이 3을 초과하면 중단하고 남은 이슈를 보고해. 같은 이슈가 두 라운드 연속 재현되면 즉시 중단하고 두 라운드 파일 경로와 함께 보고해.
 2. **수정 토스** — 이슈 파일마다(API 먼저) 아래 명령을 실행하고 **끝날 때까지 기다려.** 백그라운드로 넘기지 마.
    ```bash
-   claude -p "/oh-my-claudecode:autopilot docs/tasks/{api-issue|playwright-issue}-v${N}.md 에 기록된 이슈를 모두 수정해줘. 코드 수정만 하고, 빌드·서버 기동·브라우저·API 호출 검증은 하지 마. 응답은 한국어로 보고해줘." \
+   claude -p "/oh-my-claudecode:autopilot docs/tasks/{slug}/{api-issue|playwright-issue}-v${N}.md 에 기록된 이슈를 모두 수정해줘. 코드 수정만 하고, 빌드·서버 기동·브라우저·API 호출 검증은 하지 마. 응답은 한국어로 보고해줘." \
      --permission-mode acceptEdits \
      > /tmp/{api|playwright}-fix-v${N}.log 2>&1
    ```
@@ -81,7 +81,7 @@ description: docs/tasks 의 api-verify.md(curl) → playwright.md(MCP Playwright
 
 ## 다른 탭에서 실행할 명령
 보고 **맨 끝**에 `**다른 탭에서 실행할 명령**` 줄을 두고, 그 아래 코드 블록에 다음 명령을 한 줄에 하나씩 적어. 형식과 전체 대응표는 `docs/workflow/README.md`의 "세션 종료 시 다음 명령" 절이 소유해.
-- 이슈 있음 → 이슈 파일마다 한 줄(API 먼저): `/task-autopilot docs/tasks/api-issue-v{N}.md`, `/task-autopilot docs/tasks/playwright-issue-v{N}.md`(덩어리 폴더면 그 폴더 경로)
+- 이슈 있음 → 이슈 파일마다 한 줄(API 먼저): `/task-autopilot docs/tasks/{slug}/api-issue-v{N}.md`, `/task-autopilot docs/tasks/{slug}/playwright-issue-v{N}.md`
 - 이슈 있음 + 반복 중단 판정(같은 이슈 재현 또는 `N` > 3) → 코드 블록 대신 `다음 명령 없음: {같은 이슈 재현 | 3라운드 초과}, 플랜 재검토 필요` 한 줄
 - 이슈 없음 → 코드 블록 대신 `다음 명령 없음: 검증 완료, 커밋 가능` 한 줄(그 위에 추천 커밋 메시지)
 - 스키마 미적용·비로컬 DB·빌드 실패로 검증을 못 하고 멈춤 → 코드 블록 대신 `다음 명령 없음: {사유}` 한 줄

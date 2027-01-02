@@ -1,17 +1,17 @@
 ---
-description: docs/tasks 스펙을 autopilot으로 구현한다(인자 없음/all/{slug}는 backend.md → frontend.md 순차 실행, backend·frontend·이슈 파일 인자는 그 문서 하나만)
+description: docs/tasks 스펙을 autopilot으로 구현한다({slug}는 그 폴더의 backend.md → frontend.md 순차 실행, 인자 없음/all은 작업 폴더를 자동으로 찾음, backend·frontend·이슈 파일 인자는 그 문서 하나만)
 ---
 
 `docs/tasks`의 스펙 문서 또는 검증 이슈 파일을 기준으로 구현·수정을 진행해줘. 인자가 `backend.md`·`frontend.md` 묶음(아래 "묶음 실행")이면 두 문서를 순서대로, 그 밖에는 문서 하나만 처리해. 구현은 반드시 Skill 도구로 `oh-my-claudecode:autopilot` 스킬을 호출해서 진행하고, 아래에서 정한 스펙 경로를 스킬 인자에 넣어.
 
 ## 인자 해석
-- **묶음 실행**: 인자 없음 · `all` · `{덩어리-slug}` → 해당 폴더(`docs/tasks/` 또는 `docs/tasks/{덩어리-slug}/`)의 `backend.md` → `frontend.md` **순서로 있는 것만** 실행해. 둘 다 없으면 아래 "파일이 없으면" 규칙을 따라.
-- `backend` → `docs/tasks/backend.md`, `frontend` → `docs/tasks/frontend.md`
-- `{덩어리-slug}/backend`, `{덩어리-slug}/frontend` → `docs/tasks/{덩어리-slug}/backend.md` 등
-- `playwright-issue`·`api-issue`(예: `playwright-issue-v2`, `{덩어리-slug}/api-issue-v1`) → 해당 `docs/tasks/…-issue-v{N}.md`. 번호를 생략하면 같은 위치에서 번호가 가장 큰 파일을 써.
+- **작업 폴더 찾기**: 인자에 slug나 경로가 없으면 `docs/tasks/` 바로 아래 폴더 중 필요한 문서(스펙이면 `backend.md`나 `frontend.md`, 이슈면 `*-issue-v*.md`)가 있는 것을 찾아. 하나면 그 폴더를 쓰고 보고에 밝혀. 여러 개면 AskUserQuestion 선택지로 물어(`docs/tasks/README.md`가 있으면 진행 순서대로 보여 줘). 이미 구현된 작업이 남아 있을 수 있으니 짐작으로 고르지 마.
+- **묶음 실행**: `{slug}` · 인자 없음 · `all` → 작업 폴더 `docs/tasks/{slug}/`의 `backend.md` → `frontend.md` **순서로 있는 것만** 실행해. 둘 다 없으면 아래 "파일이 없으면" 규칙을 따라.
+- `{slug}/backend`, `{slug}/frontend` → `docs/tasks/{slug}/backend.md`, `docs/tasks/{slug}/frontend.md`. slug 없이 `backend`·`frontend`만 주면 위 방법으로 폴더를 찾아.
+- `playwright-issue`·`api-issue`(예: `{slug}/playwright-issue-v2`, `{slug}/api-issue-v1`) → 해당 `docs/tasks/{slug}/…-issue-v{N}.md`. 번호를 생략하면 같은 위치에서 번호가 가장 큰 파일을 써.
 - `docs/`로 시작하거나 `.md`로 끝나는 값은 경로로 그대로 사용해.
 - **파일이 없으면**(묶음 실행에서는 `backend.md`·`frontend.md`가 둘 다 없을 때, 개별 인자에서는 지정한 파일이 없을 때) 구현을 시작하지 말고, `docs/tasks` 아래에서 찾은 후보 경로를 보여주고 끝내. (AskUserQuestion 사용 시 선택지 체크리스트로)
-- 파일명이 `*-issue-v{N}.md`면 작업 설명은 "검증 이슈 수정"이야. 이슈를 건별로 수정하고, 이슈 파일의 각 항목 **조치 상태**를 갱신하는 것(이 파일 쓰기)만 예외로 허용해. 수정 후 backend 코드가 바뀌었으면 `backend`에서 `./gradlew :{모듈}:build`까지 수행하되 **실행 중인 jar가 있으면 먼저 내리고** 재기동은 하지 마. 빌드 뒤에는 리포 루트에서 `python3 backend/scripts/integration_guard.py run`도 통과시켜. 끝나면 "재검증은 `/task-verify`로 별도 실행"이라고 안내해.
+- 파일명이 `*-issue-v{N}.md`면 작업 설명은 "검증 이슈 수정"이야. 이슈를 건별로 수정하고, 이슈 파일의 각 항목 **조치 상태**를 갱신하는 것(이 파일 쓰기)만 예외로 허용해. 수정 후 backend 코드가 바뀌었으면 `backend`에서 `./gradlew :{모듈}:build`까지 수행하되 **실행 중인 jar가 있으면 먼저 내리고** 재기동은 하지 마. 빌드 뒤에는 리포 루트에서 `python3 backend/scripts/integration_guard.py run`도 통과시켜. 끝나면 "재검증은 `/task-verify {slug}`로 별도 실행"이라고 안내해.
 - 스펙이 `backend.md`면 "backend 구현", `frontend.md`면 "frontend 구현"을 스킬 인자의 작업 설명으로 함께 전달해.
 
 ## 묶음 실행 절차
@@ -33,10 +33,10 @@ description: docs/tasks 스펙을 autopilot으로 구현한다(인자 없음/all
 ## 다른 탭에서 실행할 명령
 autopilot 호출이 모두 끝난 뒤 **이 세션의 최종 보고 맨 끝**에 `**다른 탭에서 실행할 명령**` 줄을 두고, 그 아래 코드 블록에 다음 명령을 한 줄에 하나씩 적어. 형식과 전체 대응표는 `docs/workflow/README.md`의 "세션 종료 시 다음 명령" 절이 소유해.
 - 스펙 구현·빌드·통합 테스트 성공(대상 없음 포함) → 먼저 `docs/workflow/README.md`의 "리뷰 대상 판정" 절 명령을 리포 루트에서 실행해.
-  - 한 줄이라도 출력되면 → `/task-review-loop`(덩어리 폴더면 기준 스펙 경로를 붙여, 예: `/task-review-loop docs/tasks/{덩어리-slug}/backend.md`). 보고에 걸린 경로를 적고 "리뷰 대상 경로 변경으로 검증 전 리뷰"라고 밝혀.
-  - 출력이 없으면 → `/task-verify`(덩어리 폴더면 `/task-verify {덩어리-slug}`). 단, 대상 폴더(덩어리면 그 폴더, 아니면 `docs/tasks/`)에 `api-verify.md`와 `playwright.md`가 **둘 다 없으면** 코드 블록 대신 `다음 명령 없음: 검증 문서 없음(의도된 생략), 커밋 가능` 한 줄.
+  - 한 줄이라도 출력되면 → `/task-review-loop docs/tasks/{slug}/backend.md`(`backend.md`가 없으면 `frontend.md`). 보고에 걸린 경로를 적고 "리뷰 대상 경로 변경으로 검증 전 리뷰"라고 밝혀.
+  - 출력이 없으면 → `/task-verify {slug}`. 단, 작업 폴더에 `api-verify.md`와 `playwright.md`가 **둘 다 없으면** 코드 블록 대신 `다음 명령 없음: 검증 문서 없음(의도된 생략), 커밋 가능` 한 줄.
   - 어느 쪽이든 스키마 변경(`*.sql`)을 적용하지 못했으면 블록 바로 위에 "DB 적용 후 실행"이라고 적어.
-- 이슈 파일 수정·빌드·통합 테스트 성공(대상 없음 포함) → `/task-verify`(덩어리 폴더면 slug를 붙여).
+- 이슈 파일 수정·빌드·통합 테스트 성공(대상 없음 포함) → `/task-verify {slug}`.
 - 통합 테스트 실패(종료 1) → 코드 블록 대신 `다음 명령 없음: 통합 테스트 실패` 한 줄.
 - Docker 미기동(종료 2) → 코드 블록 대신 `다음 명령 없음: Docker 미기동으로 통합 테스트 미실행(Docker 기동 후 python3 backend/scripts/integration_guard.py run)` 한 줄.
 - 테스트 도중 대상 파일 변경(종료 3) → 코드 블록 대신 `다음 명령 없음: 통합 테스트 도중 대상 파일 변경, run 재실행 필요` 한 줄.

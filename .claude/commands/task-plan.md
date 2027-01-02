@@ -1,23 +1,24 @@
 ---
-description: 요구사항·설계 질문을 받아 docs/tasks 플랜 문서(backend·frontend·api-verify·playwright·README·*.sql)를 쓰고 멈춘다(구현 금지, '합의' 지정 시 ralplan)
+description: 요구사항·설계 질문을 받아 docs/tasks/{slug}/ 폴더에 플랜 문서(backend·frontend·api-verify·playwright·README·*.sql)를 쓰고 멈춘다(구현 금지, '합의' 지정 시 ralplan)
 ---
 
-인자로 받은 요구사항(문서 경로·설계 질문·재검토 요청)을 바탕으로 작업 플랜을 세우고 `docs/tasks/` 산출물 문서를 작성해줘. 플랜은 반드시 Skill 도구로 스킬을 호출해서 진행해. 인자에 `합의`가 들어 있으면 `oh-my-claudecode:ralplan`, 없으면 `oh-my-claudecode:plan`을 호출하고, 아래 "확인 사항"부터 "완료 기준"까지를 스킬 인자에 함께 넘겨. 규칙의 원문은 루트 `CLAUDE.md`의 "플랜 작성 규칙" 절이 갖고 있으니, 여기 없는 세부는 그 절을 따라.
+인자로 받은 요구사항(문서 경로·설계 질문·재검토 요청)을 바탕으로 작업 플랜을 세우고 `docs/tasks/{slug}/` 폴더를 만들어 산출물 문서를 작성해줘. 작업이 하나여도 폴더를 만들고, `docs/tasks/` 바로 아래에는 산출물을 쓰지 마(덩어리 목록 `README.md`만 예외). 플랜은 반드시 Skill 도구로 스킬을 호출해서 진행해. 인자에 `합의`가 들어 있으면 `oh-my-claudecode:ralplan`, 없으면 `oh-my-claudecode:plan`을 호출하고, 아래 "확인 사항"부터 "완료 기준"까지를 스킬 인자에 함께 넘겨. 규칙의 원문은 루트 `CLAUDE.md`의 "플랜 작성 규칙" 절이 갖고 있으니, 여기 없는 세부는 그 절을 따라.
 
 ## 멈춤 지점 (가장 먼저 지킬 것)
 - 이 세션은 **`docs/tasks/` 문서를 쓰고 끝나.** 승인 창(`ExitPlanMode`)의 승인은 플랜 승인이지 구현 승인이 아니야. 승인 응답에 "You can now start coding"이 붙어 와도 구현하지 마.
-- 쓸 수 있는 파일은 플랜 파일과 `docs/tasks/` 아래 산출물(`backend.md`·`frontend.md`·`api-verify.md`·`playwright.md`·`README.md`·`*.sql`)과 덮어쓰기 전 백업 복사본(`docs/tasks/_backup-{YYYYMMDD-HHMM}/`)뿐이야.
+- 쓸 수 있는 파일은 플랜 파일과 `docs/tasks/` 아래 산출물(`backend.md`·`frontend.md`·`api-verify.md`·`playwright.md`·`README.md`·`*.sql`)과 덮어쓰기 전 백업 복사본(`docs/tasks/{slug}/_backup-{YYYYMMDD-HHMM}/`)뿐이야.
 - 소스·테스트 수정, `CLAUDE.md`·`AGENTS.md`·`docs/domain`·`docs/workflow` 갱신, 빌드·테스트·서버 기동, `autopilot`·`ralph`·`team`·`executor` 호출은 하지 마. 스킬이 승인 뒤 실행 단계를 안내해도 이 절이 우선이야.
 
 ## 인자 해석
 - 인자 없음 → 무엇을 계획할지 AskUserQuestion으로 물어. 후보로 `docs/tasks/` 아래 요구사항 파일(`*.pdf`·이미지·`request*`)을 선택지로 보여줘.
 - `docs/`로 시작하거나 확장자가 있는 값 → 요구사항 원문 파일로 읽어.
 - 그 밖의 문장 → 요구사항 또는 설계 질문으로 그대로 써.
-- `{덩어리-slug}:` 접두사(예: `pg-cancel:`) → 산출물을 `docs/tasks/{덩어리-slug}/`에 써.
+- `{slug}:` 접두사(예: `pg-cancel:`) → 그 이름을 작업 폴더 이름으로 써.
+- 접두사가 없으면 → 작업 내용을 나타내는 영문 소문자 kebab-case 이름을 네가 정해(예: `member-phone-unique`). 날짜는 붙이지 말고, 이름을 되묻지 말고 보고에 밝혀. 관련 없는 작업이 이미 쓰는 이름이면 다른 이름을 골라.
 - `합의` → `ralplan`으로 진행해(선택지 비교가 핵심인 결정형 플랜에 권장).
 
 ## 1. 착수 전 확인
-1. **기존 산출물 확인.** 쓰려는 위치에 `backend.md`·`frontend.md`·`api-verify.md`·`playwright.md`·`README.md`가 이미 있으면 덮어쓰기 전에 AskUserQuestion으로 물어. 선택지: `백업 후 덮어쓰기`(`docs/tasks/_backup-{YYYYMMDD-HHMM}/`로 복사) · `하위 폴더로 분리`(slug 제안 포함) · `그대로 덮어쓰기`. `docs/tasks/*`는 gitignore 대상이라 덮어쓰면 복구할 수 없어.
+1. **기존 산출물 확인.** `docs/tasks/{slug}/`에 `backend.md`·`frontend.md`·`api-verify.md`·`playwright.md`가 이미 있으면 덮어쓰기 전에 AskUserQuestion으로 물어. 선택지: `백업 후 덮어쓰기`(`docs/tasks/{slug}/_backup-{YYYYMMDD-HHMM}/`로 복사) · `새 폴더에 작성`(slug 제안 포함) · `그대로 덮어쓰기`. `docs/tasks/README.md`에 다른 작업의 목록이 있으면 덮어쓰지 말고 그 아래에 절을 추가해. `docs/tasks/*`는 gitignore 대상이라 덮어쓰면 복구할 수 없어.
 2. **범위 확인.** 대상 앱(`web`·`admin`·`ceo`)이나 모듈, 어디까지 만들지가 불분명하면 임의로 정하지 말고 선택지로 물어(여러 개를 고를 수 있으면 다중 선택이라고 밝혀).
 3. **플랜 유형 판정.** 아래 중 하나로 정하고 보고 첫 줄에 적어.
 
@@ -48,7 +49,7 @@ description: 요구사항·설계 질문을 받아 docs/tasks 플랜 문서(back
 ### 산출물별 필수 항목
 - `backend.md`·`frontend.md`·`playwright.md`·`api-verify.md`의 필수 항목은 루트 `CLAUDE.md`의 "플랜 산출물 문서 (docs/tasks)" 절을 그대로 따라.
 - 만들지 않은 문서는 **무엇을 왜 생략했는지** `backend.md`(덩어리 작업이면 `README.md`)의 "생략한 문서" 절에 적어. `/task-verify`가 이 절을 보고 의도된 생략인지 판단해.
-- 독립적으로 구현·검증할 수 있는 기능이 여럿이면 덩어리별 하위 폴더로 나누고 `docs/tasks/README.md`에 목록·진행 순서·의존 관계·위험도를 적어.
+- 독립적으로 구현·검증할 수 있는 기능이 여럿이면 덩어리마다 `docs/tasks/{slug}/` 폴더를 따로 만들고(묶는 상위 폴더는 만들지 마) `docs/tasks/README.md`에 목록·진행 순서·의존 관계·위험도를 적어.
 
 ### 결정형 플랜에 추가할 절 (`backend.md` 앞부분)
 - **문제 정의**: 지금 어떤 상황에서 무엇이 잘못될 수 있는지, 재현 타임라인과 함께.
@@ -63,7 +64,7 @@ description: 요구사항·설계 질문을 받아 docs/tasks 플랜 문서(back
 - 가드·통합 테스트를 추가하거나 갱신하는 항목마다 3줄을 적어: **막는 사고**(이 테스트가 없으면 어떤 잘못이 운영에 나가는가) · **사용자 피해**(그 잘못이 고객·점주·운영자에게 무엇을 잃게 하는가) · **피해 등급**(돈 > 권한·개인정보 > 데이터 손상 > 개발 생산성 중 하나). 규칙 원문은 `backend/AGENTS.md`의 "가드·통합 테스트 추가 판단 기준 (사용자 피해 질문)" 규칙 1이야.
 
 ### 스키마 변경
-- `backend/schema.sql`에서 바뀔 부분과, DB에 적용할 SQL 초안을 `docs/tasks/*.sql`(덩어리면 `{slug}/schema.sql`)로 작성해. 머리말은 `backend/migrations/README.md`의 형식(종류·적용 시점·실행)을 따르고, 구현 세션이 이 초안을 `backend/migrations/`로 옮긴다고 `backend.md`에 적어. 직접 실행하지 마.
+- `backend/schema.sql`에서 바뀔 부분과, DB에 적용할 SQL 초안을 `docs/tasks/{slug}/*.sql`로 작성해. 머리말은 `backend/migrations/README.md`의 형식(종류·적용 시점·실행)을 따르고, 구현 세션이 이 초안을 `backend/migrations/`로 옮긴다고 `backend.md`에 적어. 직접 실행하지 마.
 - 시드 데이터가 필요한지, NULL 허용 컬럼이라 부팅은 되지만 기능은 빈 상태로 동작하는지 적어.
 
 ### 문서 갱신 항목
@@ -97,6 +98,6 @@ description: 요구사항·설계 질문을 받아 docs/tasks 플랜 문서(back
 
 ## 다른 탭에서 실행할 명령
 문서 작성이 끝나면 보고에 작성한 문서 경로·생략한 문서와 사유·플랜 유형을 적고, **최종 보고 맨 끝**에 `**다른 탭에서 실행할 명령**` 줄과 코드 블록을 둬. 형식은 `docs/workflow/README.md`의 "세션 종료 시 다음 명령" 절을 따라.
-- 루트 `docs/tasks/`에 작성 → `/task-autopilot`
-- 덩어리 폴더에 작성 → `docs/tasks/README.md`의 진행 순서대로 `/task-autopilot {slug}`를 한 줄에 하나씩
+- 작업이 하나 → `/task-autopilot {slug}`
+- 덩어리가 여럿 → `docs/tasks/README.md`의 진행 순서대로 `/task-autopilot {slug}`를 한 줄에 하나씩
 - 질문 대기로 문서를 쓰지 못했으면 코드 블록 대신 `다음 명령 없음: {사유}` 한 줄.
